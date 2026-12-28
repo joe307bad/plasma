@@ -9,15 +9,14 @@ This page builds a counter for the Mac. It assumes you have [installed](/install
 
 ```sh
 mkdir counter && cd counter && git init
-git submodule add https://github.com/joe307bad/plasma.git plasma
 mkdir -p app mac
 ```
 
-`workspace.blood` names every package:
+`workspace.blood` names your two packages. Plasma is fetched, not copied in:
 
 ```blood
 Workspace {
-    members: ["plasma/core", "plasma/mac", "app", "mac"]
+    members: ["app", "mac"]
     toolchain: "0.0.23"
 }
 ```
@@ -31,7 +30,7 @@ Package {
     name: "counter"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma" }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }]
 }
 ```
 
@@ -100,7 +99,11 @@ Package {
     src: "."
     entry: "counter.mac.main"
     caps: []
-    deps: [Dep { name: "counter" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+    deps: [
+        Dep { name: "counter" }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "mac" } }
+    ]
 }
 ```
 
@@ -144,4 +147,4 @@ Add `place: u64 = 0` to the model, set it in `on` when a `GO` arrives, and let `
 
 ## Make it an app
 
-`plasma/mac/bundle.sh` wraps the program in a sandboxed `.app` with an icon, ready for TestFlight. [Shipping an app](/shipping/) covers it.
+`mac/bundle.sh`, in Plasma's repository, wraps the program in a sandboxed `.app` with an icon, ready for TestFlight. [Shipping an app](/shipping/) covers it.

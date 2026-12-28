@@ -258,25 +258,41 @@ fn str_of(text: str) -> Obj needs { Kit } {
 
 /// Table rows and toolbar items are built beforehand and attached to the delegate, so the
 /// callbacks only look things up.
-@c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 {
-    provide { Kit } { match Kit.attached(this, Kit.sel(c"plasmaRows")) { .Some(rows) => Kit.count(rows).to_i64(), .None => 0 } }
+/// What the callbacks AppKit makes may call. Kept apart from `Kit` so that a callback can name it in
+/// `needs`, which Blood allows in a fetched package, where a callback may not `provide` a layer.
+@target(os: "macos")
+pub extern service Calls {
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
+    fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
+    fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
+    fn attached(o: Obj, key: Sel) -> Option<Obj> = "objc_getAssociatedObject"
+    @objc("count") fn count(a: Obj) -> u64
+    @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
+    @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
+    @objc("absoluteString") fn address(u: Obj) -> Obj
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
+    @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
 }
-@c_fn("plasma_row_view") pub fn row_view(this: Obj, _cmd: Sel, _table: Obj, _column: Option<Obj>, row: i64) -> Option<Obj> {
-    provide { Kit } {
-        let rows = Kit.attached(this, Kit.sel(c"plasmaRows")) ?? return .None
-        if row < 0 || row.to_u64() >= Kit.count(rows) { .None } else { .Some(Kit.at(rows, row.to_u64())) }
-    }
+@c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {
+    match Calls.attached(this, Calls.sel(c"plasmaRows")) { .Some(rows) => Calls.count(rows).to_i64(), .None => 0 }
 }
-@c_fn("plasma_tool_names") pub fn tool_names(this: Obj, _cmd: Sel, _bar: Obj) -> Option<Obj> {
-    provide { Kit } { Kit.attached(this, Kit.sel(c"plasmaNames")) }
+@c_fn("plasma_row_view") pub fn row_view(this: Obj, _cmd: Sel, _table: Obj, _column: Option<Obj>, row: i64) -> Option<Obj> needs { Calls } {
+    let rows = Calls.attached(this, Calls.sel(c"plasmaRows")) ?? return .None
+    if row < 0 || row.to_u64() >= Calls.count(rows) { .None } else { .Some(Calls.at(rows, row.to_u64())) }
 }
-@c_fn("plasma_tool_item") pub fn tool_item(this: Obj, _cmd: Sel, _bar: Obj, name: Obj, _shown: bool) -> Option<Obj> {
-    provide { Kit } { Kit.get(Kit.attached(this, Kit.sel(c"plasmaItems")) ?? return .None, name) }
+@c_fn("plasma_tool_names") pub fn tool_names(this: Obj, _cmd: Sel, _bar: Obj) -> Option<Obj> needs { Calls } {
+    Calls.attached(this, Calls.sel(c"plasmaNames"))
+}
+@c_fn("plasma_tool_item") pub fn tool_item(this: Obj, _cmd: Sel, _bar: Obj, name: Obj, _shown: bool) -> Option<Obj> needs { Calls } {
+    Calls.get(Calls.attached(this, Calls.sel(c"plasmaItems")) ?? return .None, name)
 }
 /// Somebody opened a link that this app says it handles. It waits on the app for the
 /// event loop, which is asleep and has to be woken: AppKit handles links without telling it.
-@c_fn("plasma_links") pub fn links(_this: Obj, _cmd: Sel, app: Obj, all: Obj) {
-    provide { Kit } { if Kit.count(all) > 0 { Kit.attach(app, Kit.sel(c"plasmaLink"), .Some(Kit.address(Kit.at(all, 0))), 1); Kit.post(app, Kit.own_event(class(c"NSEvent"), 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false) } }
+@c_fn("plasma_links") pub fn links(_this: Obj, _cmd: Sel, app: Obj, all: Obj) needs { Calls } {
+    if Calls.count(all) > 0 {
+        Calls.attach(app, Calls.sel(c"plasmaLink"), .Some(Calls.address(Calls.at(all, 0))), 1)
+        Calls.post(app, Calls.own_event(Calls.class_named(c"NSEvent") ?? return, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
+    }
 }
 @c_fn("plasma_yes") pub fn yes(_this: Obj, _cmd: Sel) -> bool { true }
 

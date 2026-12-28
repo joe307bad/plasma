@@ -8,6 +8,22 @@ namespace plasma.phone
 @derive(Copy) @repr(C) pub struct Insets { top: f64, leading: f64, bottom: f64, trailing: f64 }
 
 /// Blood counts iOS as part of the Mac family here; only iPhone builds link this.
+/// What the callbacks UIKit makes may call. Kept apart from `Kit` so that a callback can name it in
+/// `needs`, which Blood allows in a fetched package, where a callback may not `provide` a layer.
+@target(os: "macos")
+pub extern service Calls {
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
+    fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
+    fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
+    fn attached(o: Obj, key: Sel) -> Option<Obj> = "objc_getAssociatedObject"
+    @objc("alloc") fn alloc(c: Obj) -> Obj
+    @objc("init") fn init(o: Obj) -> Obj
+    @objc("count") fn count(a: Obj) -> u64
+    @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
+    @objc("row") fn row(path: Obj) -> i64
+    @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+}
+
 @target(os: "macos")
 pub extern service Kit {
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"

@@ -23,9 +23,9 @@ An iPad runs the iPhone app, with the iPhone's layout. There is no iPad layout, 
 
 You can write screens, test them, audit them and type-check the renderers on Linux. Linking a Mac or iPhone app needs a Mac with Xcode 26.
 
-## Why is Plasma a submodule, not a dependency?
+## How does a fetched package get to call AppKit?
 
-The renderers call Apple's frameworks through Blood's foreign-function interface. Blood allows that only for packages in your own workspace, never for ones it fetches, so a dependency can't smuggle system access into your app. The description, `plasma` alone, has no FFI and can be an ordinary dependency. [Install](/install/) shows both.
+Only because you say so. Blood refuses a dependency that calls C or Objective-C unless its `Dep` has `allow_ffi: true`, and one that the system calls back unless `allow_callbacks` names each callback. `plasma` alone, the description, needs neither. [Install](/install/) shows both.
 
 ## Will an app built with it pass App Store review?
 

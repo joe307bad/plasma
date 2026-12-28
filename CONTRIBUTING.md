@@ -25,6 +25,7 @@ blood test examples/tour/core
 sh refusals/check.sh
 blood build tour.mac.main -o target/tour-mac
 blood check plasma.phone
+git commit ... && sh tools/fetched.sh          # builds an app that fetches this commit
 robot --outputdir target/robot .garden/tests   # on a Mac
 ```
 
@@ -33,7 +34,7 @@ A change to how something looks needs a screenshot of the tour, on a Mac and, fo
 ## Where things go
 
 - **`core/`** is the description of a screen. It has no capabilities and no FFI, and must stay that way: everything in it runs on Linux.
-- **`mac/` and `phone/`** draw that description. They may only use Apple's own controls. A new Objective-C selector must be added to the package's `ffi.symbols` list, which is reviewed.
+- **`mac/` and `phone/`** draw that description. They may only use Apple's own controls. A new Objective-C selector must be added to the package's `ffi.symbols` list, which is reviewed. Other projects fetch them as dependencies, and Blood forbids a fetched package's callbacks from setting up a service with `provide`. So a function AppKit or UIKit calls (`@c_fn`) says `needs { Calls }` and uses only the small `Calls` service beside `Kit`; work it can't do with that is done beforehand and attached to the object it is called on. `tools/fetched.sh` proves it. A new callback must also be added to the `allow_callbacks` lists in `tools/fetched.sh`, `site/content/install.md` and the README.
 - **`examples/tour/`** should use every view Plasma has. A new view gets a place in the tour and a test there.
 - **`refusals/`** holds one program per compile-time rule.
 - **`site/`** is the documentation at [plasma.joebad.com](https://plasma.joebad.com).

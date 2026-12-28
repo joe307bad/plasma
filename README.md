@@ -85,21 +85,18 @@ sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour targ
 
 ### Add Plasma to your project
 
-Add Plasma as a git submodule, pinned to a commit, and list its packages in your `workspace.blood`. The renderers call AppKit and UIKit, and Blood allows that only for packages in your own workspace, not for ones fetched as dependencies:
-
-```sh
-git submodule add https://github.com/joe307bad/plasma.git plasma
-git -C plasma checkout COMMIT && git add plasma
-```
+Plasma is an ordinary Blood package, fetched from this repository at a release tag. Your app's own package depends on `plasma` alone, with no `allow_ffi` and no capabilities, so it can only describe screens:
 
 ```blood
-Workspace {
-    members: ["plasma/core", "plasma/mac", "plasma/phone", "myapp", "myapp/mac"]
-    toolchain: "0.0.23"
+Package {
+    name: "myapp"
+    src: "."
+    caps: []
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }]
 }
 ```
 
-Your app's own package depends on `plasma` alone, with no `allow_ffi` and no capabilities, so it can only describe screens. The package with `main` adds the renderer:
+The package with `main` adds the renderer. It reaches AppKit, so it needs `allow_ffi`, and AppKit calls back into it, so it names those callbacks:
 
 ```blood
 Package {
@@ -107,11 +104,15 @@ Package {
     src: "."
     entry: "myapp.mac.main"
     caps: []
-    deps: [Dep { name: "myapp" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+    deps: [
+        Dep { name: "myapp" }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "mac" } }
+    ]
 }
 ```
 
-`plasma` alone has no FFI, so a package that only describes screens, such as a shared model with its tests, can also take it as an ordinary git dependency: `Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", rev: "COMMIT", path: "core" } }`, recorded by `blood pkg lock`.
+`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
 
 ## A screen in Plasma
 

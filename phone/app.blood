@@ -3,23 +3,22 @@
 namespace plasma.phone
 
 @c_fn("plasma_phone_ready") pub fn ready(_this: Obj, _cmd: Sel, _app: Obj, _options: Option<Obj>) -> bool { true }
-@c_fn("plasma_phone_rows") pub fn rows(this: Obj, _cmd: Sel, _table: Obj, _section: i64) -> i64 {
-    provide { Kit } { match Kit.attached(this, Kit.sel(c"plasmaCells")) { .Some(c) => Kit.count(c).to_i64(), .None => 0 } }
+@c_fn("plasma_phone_rows") pub fn rows(this: Obj, _cmd: Sel, _table: Obj, _section: i64) -> i64 needs { Calls } {
+    match Calls.attached(this, Calls.sel(c"plasmaCells")) { .Some(c) => Calls.count(c).to_i64(), .None => 0 }
 }
-@c_fn("plasma_phone_row") pub fn row(this: Obj, _cmd: Sel, _table: Obj, path: Obj) -> Obj {
-    provide { Kit } {
-        let i = Kit.row(path)
-        let cells = Kit.attached(this, Kit.sel(c"plasmaCells")) ?? return make(c"UITableViewCell")
-        if i < 0 || i.to_u64() >= Kit.count(cells) { make(c"UITableViewCell") } else { Kit.at(cells, i.to_u64()) }
-    }
+@c_fn("plasma_phone_row") pub fn row(this: Obj, _cmd: Sel, _table: Obj, path: Obj) -> Obj needs { Calls } {
+    let i = Calls.row(path)
+    let cells = Calls.attached(this, Calls.sel(c"plasmaCells")) ?? return blank_cell()
+    if i < 0 || i.to_u64() >= Calls.count(cells) { blank_cell() } else { Calls.at(cells, i.to_u64()) }
 }
+fn blank_cell() -> Obj needs { Calls } { Calls.init(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? Obj { raw: 0 })) }
 
 /// Another main view was chosen: from now on its screens are the ones on top.
-@c_fn("plasma_phone_tab") pub fn tab(this: Obj, _cmd: Sel, _tabs: Obj, chosen: Obj) { provide { Kit } { Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(chosen), 1) } }
+@c_fn("plasma_phone_tab") pub fn tab(this: Obj, _cmd: Sel, _tabs: Obj, chosen: Obj) needs { Calls } { Calls.attach(this, Calls.sel(c"plasmaNavigation"), .Some(chosen), 1) }
 
 /// The app is about to be seen, at first or again: a good moment for what `keep_fresh` asked for.
-@c_fn("plasma_phone_awake") pub fn awake(this: Obj, _cmd: Sel, _scene: Obj) {
-    provide { Kit } { if Kit.attached(this, Kit.sel(c"plasmaFresh")) is .Some(m) { Kit.later(this, Kit.sel(c"plasmaPress:"), m, 0.3) } }
+@c_fn("plasma_phone_awake") pub fn awake(this: Obj, _cmd: Sel, _scene: Obj) needs { Calls } {
+    if Calls.attached(this, Calls.sel(c"plasmaFresh")) is .Some(m) { Calls.later(this, Calls.sel(c"plasmaPress:"), m, 0.3) }
 }
 /// Has the app told `m`, as if it had been pressed, shortly after each time it comes into view.
 pub fn keep_fresh(this: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(this, Kit.sel(c"plasmaFresh"), .Some(packed(m)), 1) }

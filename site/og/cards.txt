@@ -1,5 +1,5 @@
 index	Start	Plasma	Native Mac and iPhone apps written only in Blood, drawn with Apple's own controls, with Apple's guidelines enforced by the compiler.
-install	Start	Install	What you need, how to try the tour, and how to add Plasma to your own project as a pinned submodule.
+install	Start	Install	What you need, how to try the tour, and how to add Plasma to your own project as a dependency.
 first-app	Start	Your first app	Build a small Mac app with a counter, a sidebar and a test, from an empty folder.
 concepts	Start	How Plasma works	Models, messages and drawing; why screens are data; and how the description reaches AppKit and UIKit.
 comparison	Start	Compared with others	How Plasma differs from the other interface toolkits for Blood, with a matrix of what each one trades.

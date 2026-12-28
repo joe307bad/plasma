@@ -33,6 +33,8 @@ jobs:
           blood build plasma.window.main -o target/bin/plasma-window
           blood check plasma.phone
           blood check tour.phone
+      - name: Plasma works as a fetched package, as other projects use it
+        run: sh tools/fetched.sh
       - name: Use cases
         run: |
           python3 -m venv target/venv

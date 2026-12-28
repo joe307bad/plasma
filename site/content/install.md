@@ -1,6 +1,6 @@
 ---
 title: Install
-description: What you need, how to try the tour, and how to add Plasma to your own project as a pinned submodule.
+description: What you need, how to try the tour, and how to add Plasma to your own project as a dependency.
 ---
 
 ## Requirements
@@ -39,24 +39,13 @@ sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour targ
 
 ## Add Plasma to a project
 
-The renderers call AppKit and UIKit through Blood's foreign-function interface. Blood allows that only for packages in your own workspace, never for ones it fetches as dependencies. So Plasma goes into your project as a git submodule, pinned to a commit:
-
-```sh
-git submodule add https://github.com/joe307bad/plasma.git plasma
-git -C plasma checkout COMMIT
-git add plasma .gitmodules
-```
-
-Then list its packages as members of your workspace:
+Plasma is an ordinary Blood package. Every commit to `main` that passes its tests is released with a tag, `v0.0.1`, `v0.0.2` and so on, and the [releases](https://github.com/joe307bad/plasma/releases) list what changed. Name the packages you use with a tag and the folder each lives in:
 
 ```blood
-Workspace {
-    members: ["plasma/core", "plasma/mac", "plasma/phone", "myapp", "myapp/mac"]
-    toolchain: "0.0.23"
-}
+Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
 ```
 
-Anyone who clones your project runs `git submodule update --init` once. To move to a newer Plasma, check out another commit inside `plasma/` and commit the change: your history then records exactly which Plasma each build used.
+`blood pkg lock` fetches it and records the commit and a hash of what it fetched in `package.lock`, so every build uses exactly that Plasma. To move to a newer one, change the tag and lock again.
 
 ## Split your app in two
 
@@ -67,7 +56,7 @@ Package {
     name: "myapp"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma" }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }]
 }
 ```
 
@@ -79,16 +68,17 @@ Package {
     src: "."
     entry: "myapp.mac.main"
     caps: []
-    deps: [Dep { name: "myapp" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+    deps: [
+        Dep { name: "myapp" }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "mac" } }
+    ]
 }
 ```
 
-## Only the description, as a dependency
-
-`plasma` itself has no FFI. A package that only describes screens, such as a shared model in another repository, can take it as an ordinary git dependency:
+`allow_ffi` lets `plasma.mac` call AppKit, and `allow_callbacks` names the functions AppKit calls back: a table's rows, the toolbar's items and links opened from elsewhere. Blood refuses to build until both are granted, so no dependency reaches the system without your say. An iPhone app depends on `plasma.phone` the same way, with `path: "phone"` and:
 
 ```blood
-Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", rev: "COMMIT", path: "core" } }
+allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
 ```
 
-`blood pkg lock` records the commit and a hash of what it fetched.

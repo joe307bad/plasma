@@ -3,6 +3,14 @@ title: Shipping an app
 description: Mac and iPhone bundles, the sandbox, signing in the cloud, TestFlight, and a notarized download for a release.
 ---
 
+The scripts on this page live in Plasma's repository, not in its packages. Check out the same tag your `package.lock` uses, beside your build:
+
+```sh
+git clone --depth 1 --branch v0.0.4 https://github.com/joe307bad/plasma.git plasma
+```
+
+They find their own files from where they are, and build your packages from the folder you run them in.
+
 ## The Mac bundle
 
 ```sh
