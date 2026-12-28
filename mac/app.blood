@@ -143,11 +143,12 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
     Kit.add_split(split, side)
     Kit.add_split(split, Kit.content_item(class(c"NSSplitViewItem"), controller(view)))
 
-    // titled, closable, miniaturizable, resizable, content runs under the glass
-    let w = Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: 980.0, height: 660.0 }, 32783, 2, false)
+    // titled, closable, miniaturizable, resizable: the toolbar spans the window, and the sidebar
+    // and page both start below it
+    let w = Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: 980.0, height: 576.0 }, 15, 2, false)
     Kit.keep_when_closed(w, false)
     Kit.set_controller(w, split)
-    Kit.set_size(w, Size { width: 980.0, height: 660.0 })
+    Kit.set_size(w, Size { width: 980.0, height: 576.0 }) // 660 with the toolbar
     Kit.set_min_size(w, Size { width: 720.0, height: 400.0 })
     let clip = Kit.content_view(view)
     Kit.set_active(Kit.pin(Kit.top(page), Kit.top(clip), 0.0), true)
