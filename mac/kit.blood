@@ -182,7 +182,14 @@ pub extern service Kit {
     @objc("setFromValue:") fn set_from(a: Obj, n: Obj)
     @objc("setToValue:") fn set_to(a: Obj, n: Obj)
     @objc("setDuration:") fn set_duration(a: Obj, seconds: f64)
-    @objc("setAutoreverses:") fn set_reverses(a: Obj, yes: bool)
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("setFrame:") fn set_layer_frame(l: Obj, move r: Rect)
+    @objc("setBorderWidth:") fn set_line(l: Obj, points: f64)
+    @objc("setBorderColor:") fn set_line_color(l: Obj, c: Obj)
+    @objc("setBackgroundColor:") fn set_fill_color(l: Obj, c: Obj)
+    @objc("setOpacity:") fn set_opacity(l: Obj, n: f32)
+    @objc("addSublayer:") fn add_layer(l: Obj, inner: Obj)
+    @objc("setRemovedOnCompletion:") fn set_ends(a: Obj, yes: bool)
     @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
     @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj

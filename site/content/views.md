@@ -148,7 +148,7 @@ A picture or video from a file on the device, scaled to fit. A video plays with 
 s.live = .Some(plasma.Live { title: "Tests Running", message: plasma.Msg { kind: RUN } })
 ```
 
-A screen's `live` is for what goes on by itself, such as a test run. A small green dot pulses beside the app's main views on a Mac, and in the top bar on an iPhone. Pressing it sends `message`, which leads to what is happening. It keeps still for people who reduce motion.
+A screen's `live` is for what goes on by itself, such as a test run. A small dot sits beside the app's main views on a Mac, and in the top bar on an iPhone. It is green, and rings ripple from its edge; with `on: false` it is grey and still, for when nothing is happening. Pressing it sends `message`, which leads to what is happening, or to what last did. For people who reduce motion there are no rings.
 
 ## Toasts
 

@@ -25,7 +25,7 @@ pub struct Screen {
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
     pub toast: Option<Toast> = .None
-    pub live: Option<Live> = .None           // struct Live { title: str, message: Msg }
+    pub live: Option<Live> = .None           // struct Live { title: str, message: Msg, on: bool = true }
 }
 ```
 

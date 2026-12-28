@@ -115,12 +115,16 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
-    // What is happening now: a dot that pulses, at the end of the row so the others stay in place.
+    // What is happening now: a dot at the end of the row, so the others stay in place.
     if s.live is .Some(l) {
-        let dot = bar_button(plasma.Button.icon(.Dot, if l.title == "" { "More" } else { l.title }, l.message), false, p)
-        Kit.set_tint(dot, color(.Good))
-        if !Kit.still() { Kit.add_effect(dot, Kit.effect(class(c"NSSymbolPulseEffect"))) }
-        Kit.push(buttons, dot)
+        let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
+        Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP), true)
+        Kit.set_active(Kit.exactly(Kit.height(b), SMALLEST_TAP), true)
+        Kit.set_spoken(b, .Some(str_of(if l.title == "" { "More" } else { l.title })))
+        ripple(Kit.layer(b), SMALLEST_TAP, l.on, Kit.still())
+        note_press(b, l.message, p)
+        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
@@ -147,6 +151,40 @@ fn edges(a: Obj, b: Obj) needs { Kit } {
 }
 
 /// The bar gives these their glass. The main action uses the prominent style.
+/// A still dot in the middle of a square layer, `side` points wide. With `on` it is green, and a
+/// ring leaves its edge, grows and fades, over and over; otherwise it is grey.
+fn ripple(all: Obj, side: f64, on: bool, still: bool) needs { Kit } {
+    let tone = Kit.cg_color(color(if on { .Good } else { .Secondary }))
+    let at = (side - LIVE_DOT) / 2.0
+    if on && !still {
+        let ring = Kit.layer(class(c"CALayer"))
+        Kit.set_layer_frame(ring, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+        Kit.set_radius(ring, LIVE_DOT / 2.0)
+        Kit.set_line(ring, 1.0)
+        Kit.set_line_color(ring, tone)
+        // Unseen but for the animation.
+        Kit.set_opacity(ring, 0.0)
+        let grows: Vec<(str, f64, f64)> = [("transform.scale", 1.0, 2.6), ("opacity", 0.9, 0.0)]
+        for (what, from, to) in grows {
+            let a = Kit.animation(class(c"CABasicAnimation"), str_of(what))
+            Kit.set_from(a, Kit.decimal(class(c"NSNumber"), from))
+            Kit.set_to(a, Kit.decimal(class(c"NSNumber"), to))
+            Kit.set_duration(a, 1.6)
+            Kit.set_repeats(a, 1.0e9)
+            // It goes on after the app was away.
+            Kit.set_ends(a, false)
+            Kit.animate(ring, a, str_of(what))
+        }
+        Kit.add_layer(all, ring)
+    }
+    let dot = Kit.layer(class(c"CALayer"))
+    Kit.set_layer_frame(dot, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+    Kit.set_radius(dot, LIVE_DOT / 2.0)
+    Kit.set_background(dot, tone)
+    Kit.add_layer(all, dot)
+}
+const LIVE_DOT: f64 = 10.0
+
 fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } {
     let style: i64 = if main { 2 } else { 0 }
     let action = Kit.sel(c"plasmaPress:")

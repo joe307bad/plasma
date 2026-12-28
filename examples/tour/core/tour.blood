@@ -157,7 +157,8 @@ pub fn draw(m: Model) -> plasma.Screen {
     let s = screen(m)
     s.toast = toast(m)
     // A count that has begun and isn't done goes on wherever the person is.
-    if m.count > 0 && m.count < m.goal { s.live = .Some(plasma.Live { title: "Counting", message: plasma.Msg { kind: GO, arg: 1 } }) }
+    let counting = m.count > 0 && m.count < m.goal
+    s.live = .Some(plasma.Live { title: if counting { "Counting" } else { "Not Counting" }, message: plasma.Msg { kind: GO, arg: 1 }, on: counting })
     s
 }
 
@@ -314,13 +315,13 @@ test "the counter, the greeting, the table and the sections change what is shown
 
 test "a count that goes on says so everywhere, and leads to itself" {
     let m = Model {}
-    assert draw(m).live is .None
+    assert !(draw(m).live ?? return assert false).on
     m.go("counting")
     let l = draw(m).live ?? return assert false
     on(mut m, l.message)
     assert m.place == 1 && plasma.audit(draw(m)) == []
     m.count = m.goal
-    assert draw(m).live is .None
+    assert !(draw(m).live ?? return assert false).on
 }
 
 test "the tasks turn round and fold away" {
