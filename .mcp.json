@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "garden": { "command": "garden", "args": ["mcp"] }
+  }
+}

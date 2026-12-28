@@ -85,6 +85,13 @@ Every push to `main` that passes CI becomes a GitHub release, `v0.0.N`, whose no
 
 Everything Garden reads is in [`.garden/`](.garden). What Plasma must do is in [`.garden/garden.toml`](.garden/garden.toml), as scenarios and use cases. Change it in the same pull request as the code it is about. A Robot test in [`.garden/tests/`](.garden/tests) proves a use case when it is tagged `case:plasma/SCENARIO/CASE`. Garden reads the file at a commit and keeps each result against the commit it tested.
 
+An agent working in this checkout reaches Garden through [`.mcp.json`](.mcp.json), which runs `garden mcp`. Build `garden` from [Blood](https://github.com/joe307bad/blood) with `blood build garden.cli.main -o ~/.local/bin/garden`, and install Robot Framework. Then:
+
+1. `sync_app` with `joe307bad/plasma`, after `.garden/garden.toml` changes on `main`.
+2. `tickets` and `show_ticket` for what to work on next.
+3. `start_run` with `plasma` for a turn on this machine. It prints the `robot` command that records each test's screenshots and video.
+4. `add_evidence` with the run's `output.xml`, then `end_run`.
+
 ## Style
 
 - Doc comments say what something is for, in plain words; names are words, not abbreviations.
