@@ -1,11 +1,13 @@
 # Every push and pull request, on a Mac with macOS 26: the tests, the refusals, the tour built and
-# opened, and its use cases run with Robot Framework.
+# opened, and its use cases run with Robot Framework. Every push to main that passes is released as
+# v0.0.N, with the changes since the release before.
 name: ci
 on:
   push: { branches: [main] }
   pull_request:
   workflow_dispatch:
-concurrency: { group: "ci-${{ github.head_ref || github.ref_name }}", cancel-in-progress: true }
+# Pull requests keep only their newest run. On main every push runs to the end, so each gets its release.
+concurrency: { group: "ci-${{ github.head_ref || github.run_id }}", cancel-in-progress: true }
 permissions: { contents: read }
 
 jobs:
@@ -38,3 +40,32 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: robot, path: target/robot, if-no-files-found: ignore }
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: mac
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # One release at a time, in the order of the pushes, so two never take the same number.
+    concurrency: { group: release, cancel-in-progress: false }
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Release this commit with the changes since the last release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git fetch --force --tags
+          last=$(git tag --list 'v0.0.*' --sort=-v:refname | head -1)
+          if [ -n "$last" ] && [ "$(git rev-list -n 1 "$last")" = "$GITHUB_SHA" ]; then echo "$last is already this commit"; exit 0; fi
+          n=$(( ${last#v0.0.} + 0 )); next="v0.0.$((n + 1))"
+          range=${last:+$last..}$GITHUB_SHA
+          {
+            if [ -n "$last" ]; then echo "## Changes since $last"; else echo "## Changes"; fi
+            echo
+            git log --reverse --no-merges --format='- %s ([%h](https://github.com/${{ github.repository }}/commit/%H))' "$range"
+            echo
+            if [ -n "$last" ]; then echo "**Full diff:** https://github.com/${{ github.repository }}/compare/$last...$next"; fi
+          } > notes.md
+          cat notes.md
+          gh release create "$next" --target "$GITHUB_SHA" --title "$next" --notes-file notes.md

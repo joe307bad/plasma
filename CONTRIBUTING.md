@@ -61,6 +61,10 @@ python3 -m http.server -d target/site-dist 4173
 
 A change to the API changes the pages that describe it, in the same pull request. A merge to `main` that changes `site/` deploys it to Fly.io.
 
+## Releases
+
+Every push to `main` that passes CI becomes a GitHub release, `v0.0.N`, whose notes list each commit since the release before. Write commit subjects that read well in that list. A commit whose CI fails isn't released; its changes go out with the next one that passes.
+
 ## Use cases and Garden
 
 Everything Garden reads is in [`.garden/`](.garden). What Plasma must do is in [`.garden/garden.toml`](.garden/garden.toml), as scenarios and use cases. Change it in the same pull request as the code it is about. A Robot test in [`.garden/tests/`](.garden/tests) proves a use case when it is tagged `case:plasma/SCENARIO/CASE`. Garden reads the file at a commit and keeps each result against the commit it tested.
