@@ -16,7 +16,13 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.attach(this, Kit.sel(c"plasmaToastSaid"), .Some(str_of(said)), 1)
     if Kit.attached(this, Kit.sel(c"plasmaToast")) is .Some(old) { Kit.remove_view(old) }
     Kit.attach(this, Kit.sel(c"plasmaToast"), .None, 1)
+    Kit.attach(this, Kit.sel(c"plasmaToastKind"), .None, 1)
     let toast = t ?? return
+    // What it is, for `showing_toast`.
+    let (kind, m) = match toast { .Working { start, .. } => (1u64, start), .Done { hide, .. } => (2u64, hide), .Failed { dismiss, .. } => (3u64, dismiss) }
+    Kit.attach(this, Kit.sel(c"plasmaToastKind"), .Some(Kit.number(class(c"NSNumber"), kind)), 1)
+    Kit.attach(this, Kit.sel(c"plasmaToastText"), .Some(str_of(toast.text())), 1)
+    Kit.attach(this, Kit.sel(c"plasmaToastMessage"), .Some(packed(m)), 1)
     let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return
     let row = line(false, 10.0)
     match toast {
@@ -82,4 +88,13 @@ fn mark(s: plasma.Symbol, tone: plasma.Color, spoken: str) -> Obj needs { Kit } 
 fn toast_message(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"NSNumber")) || Kit.tag(control) != TOAST { return .None }
     .Some(unpacked(Kit.attached(this, Kit.sel(c"plasmaToastDismiss")) ?? return .None))
+}
+
+/// The toast showing now, if any. UIKit calls an app back with nothing kept between calls, so an
+/// app that draws its screens again from what it has stored can keep the toast with this.
+pub fn showing_toast(this: Obj) -> Option<plasma.Toast> needs { Kit } {
+    let kind = Kit.value(Kit.attached(this, Kit.sel(c"plasmaToastKind")) ?? return .None)
+    let text = told(Kit.attached(this, Kit.sel(c"plasmaToastText")))
+    let m = unpacked(Kit.attached(this, Kit.sel(c"plasmaToastMessage")) ?? return .None)
+    match kind { 1 => .Some(.Working { text, start: m }), 2 => .Some(.Done { text, hide: m }), 3 => .Some(.Failed { text, dismiss: m }), _ => .None }
 }

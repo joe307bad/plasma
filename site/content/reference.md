@@ -152,6 +152,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `open(this, scene, name, screens)` | Shows the first screen of each main view |
 | `enter(this, msg, screen, animated)` | Pushes a screen |
 | `update(this, msg, screen)` | Redraws the screen on top |
+| `showing_toast(this) -> Option<plasma.Toast>` | The toast on screen now, for an app that draws its screens again from what it stored |
 | `renew(this, i, name, screen)` | Redraws main view `i`'s first screen |
 | `turn(this, i)` | Changes main view |
 | `home(this)` | Goes back to the first screen |
