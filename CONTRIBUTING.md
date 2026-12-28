@@ -1,0 +1,67 @@
+# Contributing to Plasma
+
+Thanks for helping. Plasma is small on purpose, and every part of it is checked, so a change usually comes with a test, a refused program, or a use case.
+
+## Setting up
+
+1. Install [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). On a Mac: `sh .github/blood.sh` installs it the way CI does (set `RUNNER_TEMP` and `GITHUB_PATH` to folders of your own), or follow Blood's instructions.
+2. For anything that opens a window: a Mac with Apple silicon and macOS 26. For the iPhone renderer, bundles and signing: Xcode 26.
+3. For the use cases: `python3 -m pip install robotframework`.
+
+```sh
+git clone https://github.com/joe307bad/plasma && cd plasma
+blood test core && blood test examples/tour/core
+sh refusals/check.sh
+blood build tour.mac.main -o target/tour-mac && target/tour-mac
+```
+
+## Before you open a pull request
+
+Run what CI runs:
+
+```sh
+blood test core
+blood test examples/tour/core
+sh refusals/check.sh
+blood build tour.mac.main -o target/tour-mac
+blood check plasma.phone
+robot --outputdir target/robot tests        # on a Mac
+```
+
+A change to how something looks needs a screenshot of the tour, on a Mac and, for `phone/`, from `phone/photograph.sh`. Take it of the window only (`screencapture -l WINDOW_ID`), not the whole screen.
+
+## Where things go
+
+- **`core/`** is the description of a screen. It has no capabilities and no FFI, and must stay that way: everything in it runs on Linux.
+- **`mac/` and `phone/`** draw that description. They may only use Apple's own controls. A new Objective-C selector must be added to the package's `ffi.symbols` list, which is reviewed.
+- **`examples/tour/`** should use every view Plasma has. A new view gets a place in the tour and a test there.
+- **`refusals/`** holds one program per compile-time rule.
+
+## Adding a view
+
+1. Add the variant to `View` in [`core/view.blood`](core/view.blood), with a doc comment saying what it is for.
+2. Add the rules that keep it within Apple's guidelines to [`core/audit.blood`](core/audit.blood): names that must not be empty, colours that must not carry meaning alone.
+3. Draw it in [`mac/draw.blood`](mac/draw.blood) and [`phone/draw.blood`](phone/draw.blood), with the system's own control. If one platform can't show it yet, say so in its doc comment and draw the closest thing.
+4. Use it in the tour, with a test.
+
+## Adding a guideline rule
+
+If the rule can be in the types, make it so, and add a program to [`refusals/`](refusals) that breaks it. Its first line says why, as `//! refused: ...`. `refusals/check.sh` requires it to be refused, and `control.blood` must still compile. If the rule depends on real text or layout, add it to the audit, with a test that a screen breaking it is found.
+
+## Use cases and Garden
+
+What Plasma must do is in [`garden.toml`](garden.toml), as scenarios and use cases. Change it in the same pull request as the code it is about. A Robot test in [`tests/`](tests) proves a use case when it is tagged `case:plasma/SCENARIO/CASE`. Garden reads the file at a commit and keeps each result against the commit it tested.
+
+## Style
+
+- Doc comments say what something is for, in plain words; names are words, not abbreviations.
+- Text people see is short and follows Apple's capitalisation: title case for buttons, sentence case for notes.
+- Keep commits focused, and say in the message what changed and why.
+
+## Reporting a problem
+
+Open an issue with what you did, what you expected, what happened, and your macOS or iOS version and Blood version. A crash report or a screenshot of the window helps.
+
+## License
+
+By contributing, you agree that your contribution is licensed under the [MIT License](LICENSE).

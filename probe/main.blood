@@ -1,0 +1,70 @@
+namespace plasma.probe
+
+/// Any Objective-C object. Views live as long as the app, so nothing here is released.
+@derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
+
+/// A selector: the name of a message.
+@derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
+
+/// `CGRect` as C lays it out.
+@derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
+fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect { Rect { x, y, width, height } }
+
+@target(os: "macos")
+priv extern service App {
+    @objc_class("NSApplication") fn app_class() -> Obj
+    @objc_class("NSWindow") fn window_class() -> Obj
+    @objc_class("NSGlassEffectView") fn glass_class() -> Obj
+    @objc_class("NSButton") fn button_class() -> Obj
+    @objc_class("NSTextField") fn field_class() -> Obj
+    @objc_class("NSString") fn string_class() -> Obj
+    @objc_class("NSView") fn view_class() -> Obj
+    @objc("sharedApplication") fn shared(c: Obj) -> Obj
+    @objc("setActivationPolicy:") fn set_policy(a: Obj, policy: i64) -> bool
+    @objc("activateIgnoringOtherApps:") fn activate(a: Obj, yes: bool)
+    @objc("run") fn run(a: Obj)
+    @objc("alloc") fn alloc(c: Obj) -> Obj
+    @objc("initWithContentRect:styleMask:backing:defer:") fn init_window(w: Obj, move r: Rect, style: u64, backing: u64, later: bool) -> Obj
+    @objc("setTitle:") fn set_title(w: Obj, t: Obj)
+    @objc("makeKeyAndOrderFront:") fn show(w: Obj, sender: Option<Obj>)
+    @objc("contentView") fn content(w: Obj) -> Obj
+    @objc("addSubview:") fn add(v: Obj, child: Obj)
+    @objc("initWithFrame:") fn init_view(v: Obj, move r: Rect) -> Obj
+    @objc("setContentView:") fn set_content(g: Obj, v: Obj)
+    @objc("setCornerRadius:") fn set_radius(g: Obj, r: f64)
+    @objc("labelWithString:") fn label(c: Obj, t: Obj) -> Obj
+    @objc("setFrame:") fn set_frame(v: Obj, move r: Rect)
+    @objc("buttonWithTitle:target:action:") fn button(c: Obj, t: Obj, target: Option<Obj>, action: Option<Sel>) -> Obj
+    @objc("setBezelStyle:") fn set_bezel(b: Obj, style: u64)
+    @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
+}
+
+fn text(s: std.ffi.CStr) -> Obj needs { App } { App.string(App.string_class(), s) }
+
+pub fn main() needs { std.sys.Stdio } {
+    provide { App } {
+        let app = App.shared(App.app_class())
+        let _ = App.set_policy(app, 0)
+        // titled | closable | miniaturizable | resizable, buffered
+        let window = App.init_window(App.alloc(App.window_class()), rect(200.0, 200.0, 640.0, 400.0), 15, 2, false)
+        App.set_title(window, text(c"Plasma probe: only Blood"))
+        let root = App.content(window)
+        let glass = App.init_view(App.alloc(App.glass_class()), rect(170.0, 150.0, 300.0, 120.0))
+        App.set_radius(glass, 24.0)
+        let inside = App.init_view(App.alloc(App.view_class()), rect(0.0, 0.0, 300.0, 120.0))
+        let label = App.label(App.field_class(), text(c"Liquid Glass from Blood"))
+        App.set_frame(label, rect(70.0, 50.0, 200.0, 20.0))
+        App.add(inside, label)
+        App.set_content(glass, inside)
+        App.add(root, glass)
+        let b = App.button(App.button_class(), text(c"Run"), .None, .None)
+        // NSBezelStyleGlass
+        App.set_bezel(b, 16)
+        App.set_frame(b, rect(270.0, 80.0, 100.0, 36.0))
+        App.add(root, b)
+        App.show(window, .None)
+        App.activate(app, true)
+        std.sys.Stdio.eprintln("probe: window shown")
+        App.run(app)
+    }
+}

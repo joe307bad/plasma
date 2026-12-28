@@ -1,0 +1,2 @@
+//! refused: getting round a button's constructor
+fn bad() -> plasma.Button { plasma.Button { title: "", symbol: .None, message: plasma.Msg { kind: 1 }, confirm: .None, enabled: true } }

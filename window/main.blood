@@ -1,0 +1,59 @@
+namespace plasma.window
+
+@derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
+
+@target(os: "macos")
+priv extern service Screen {
+    fn windows(options: u32, relative: u32) -> Option<Obj> = "CGWindowListCopyWindowInfo"
+    fn release(o: Obj) = "CFRelease"
+    fn push() -> Pool = "objc_autoreleasePoolPush"
+    fn pop(p: Pool) = "objc_autoreleasePoolPop"
+    @objc_class("NSString") fn string_class() -> Obj
+    @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
+    @objc("count") fn count(a: Obj) -> u64
+    @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
+    @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
+    @objc("isEqualToString:") fn same(a: Obj, b: Obj) -> bool
+    @objc("intValue") fn int(n: Obj) -> i32
+}
+
+/// Whether the app called `owner` has an ordinary window (layer 0) on screen.
+fn shows(owner: str) -> bool needs { Screen } {
+    let pool = Screen.push()
+    let found = false
+    if Screen.windows(1, 0) is .Some(all) {
+        provide { std.mem.Arena } {
+            let s = Screen.string_class()
+            let wanted = Screen.string(s, std.ffi.CStr.from_str(owner) ?? c"")
+            for i in 0..Screen.count(all) {
+                let w = Screen.at(all, i)
+                let layer: i32 = if Screen.get(w, Screen.string(s, c"kCGWindowLayer")) is .Some(n) { Screen.int(n) } else { 1 }
+                if layer == 0 { if Screen.get(w, Screen.string(s, c"kCGWindowOwnerName")) is .Some(name) { if Screen.same(name, wanted) { found = true } } }
+            }
+        }
+        Screen.release(all)
+    }
+    Screen.pop(pool)
+    found
+}
+
+/// `plasma-window OWNER COMMAND...`: runs the command, waits for the window, prints milliseconds.
+pub fn main() -> u8 {
+    provide { std.sys.Host, Screen } {
+        let argv = std.os.args()
+        if argv.len() < 2 { std.sys.Stdio.eprintln("usage: plasma-window OWNER COMMAND..."); return 2 }
+        if shows(argv[0]) { std.sys.Stdio.eprintln("${argv[0]} already has a window"); return 1 }
+        let cmd = std.sys.command(argv[1])
+        cmd.args = argv.slice(2, argv.len())
+        let from = std.sys.Clock.now()
+        let done = std.sys.Process.run_status(cmd) catch { e => { std.sys.Stdio.eprintln("$e"); return 1 } }
+        if !(done.status is .Code { code: 0 }) { std.sys.Stdio.eprintln("${argv[1]} failed"); return 1 }
+        while !shows(argv[0]) {
+            if std.sys.Clock.now() - from > 20_000_000_000 { std.sys.Stdio.eprintln("${argv[0]} showed no window in 20 s"); return 1 }
+            std.sys.Clock.sleep(std.time.millis(2))
+        }
+        std.sys.Stdio.write_out("${std.text.fmt_f64_fixed((std.sys.Clock.now() - from).to_f64() / 1000000.0, 2)}\n") ?? ()
+        0
+    }
+}

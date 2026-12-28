@@ -1,0 +1,361 @@
+/// `plasma.View`s as AppKit controls.
+namespace plasma.mac
+
+/// What a drawing pass collects: `tag - 1` indexes the button that was pressed.
+struct Pressables { queue: Obj, buttons: Vec<Press> }
+struct Press { message: plasma.Msg, confirm: Option<plasma.Confirmation> }
+
+/// How tall a picture or a video is drawn: enough to read a screenshot, and room for more below.
+const MEDIA_HEIGHT: f64 = 320.0
+
+fn color(c: plasma.Color) -> Obj needs { Kit } {
+    let k = class(c"NSColor")
+    match c { .Label => Kit.color_label(k), .Secondary => Kit.color_secondary(k), .Accent => Kit.color_accent(k), .Good => Kit.color_green(k), .Caution => Kit.color_orange(k), .Bad => Kit.color_red(k), .Pending => Kit.color_yellow(k) }
+}
+
+fn font(s: plasma.TextStyle) -> Obj needs { Kit } {
+    let name = match s {
+        .LargeTitle => c"UICTFontTextStyleTitle0", .Title => c"UICTFontTextStyleTitle1", .Title2 => c"UICTFontTextStyleTitle2"
+        .Title3 => c"UICTFontTextStyleTitle3", .Headline => c"UICTFontTextStyleHeadline", .Body => c"UICTFontTextStyleBody"
+        .Callout => c"UICTFontTextStyleCallout", .Footnote => c"UICTFontTextStyleFootnote", .Caption => c"UICTFontTextStyleCaption1"
+    }
+    Kit.font(class(c"NSFont"), Kit.string(class(c"NSString"), name), Kit.dictionary(class(c"NSDictionary")))
+}
+
+fn symbol(s: plasma.Symbol, spoken: str) -> Option<Obj> needs { Kit } {
+    Kit.symbol(class(c"NSImage"), str_of(s.name()), if spoken == "" { .None } else { .Some(str_of(spoken)) })
+}
+
+fn words(text: str, style: plasma.TextStyle, tone: plasma.Color, wraps: bool) -> Obj needs { Kit } {
+    let l = if wraps { Kit.wrapping(class(c"NSTextField"), str_of(text)) } else { Kit.label(class(c"NSTextField"), str_of(text)) }
+    Kit.set_selectable(l, false)
+    Kit.set_font(l, font(style))
+    Kit.set_text_color(l, color(tone))
+    l
+}
+
+/// Records what pressing `b` means and points the control at the queue: AppKit then adds the
+/// pressed control to that array itself.
+fn wire(control: Obj, b: plasma.Button, mut p: Pressables) needs { Kit } {
+    p.buttons.push(Press { message: b.message(), confirm: b.confirmation() })
+    Kit.set_tag(control, p.buttons.len().to_i64())
+    Kit.set_target(control, .Some(p.queue))
+    Kit.set_action(control, Kit.sel(c"addObject:"))
+    Kit.set_enabled(control, b.is_enabled())
+}
+
+fn press(b: plasma.Button, mut p: Pressables) -> Obj needs { Kit } {
+    let v = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
+    if b.symbol() is .Some(s) { Kit.set_image(v, symbol(s, b.title())); Kit.set_image_position(v, 1); Kit.set_tip(v, str_of(b.title())) }
+    if b.confirmation() is .Some(_) { Kit.set_destructive(v, true) }
+    wire(v, b, mut p)
+    v
+}
+
+/// How wide the list of a page's sections is.
+const SECTIONS_WIDTH: f64 = 170.0
+
+/// How wide each of a table's columns after the first is.
+const CELL_WIDTH: f64 = 72.0
+
+/// A table's line: its first column, which takes the room left, then its cells.
+fn table_row(first: Obj) -> Obj needs { Kit } {
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_alignment(row, 10)
+    // Fill: the first column takes what the cells leave, so every line's cells sit under the names.
+    Kit.set_distribution(row, 0)
+    Kit.set_spacing(row, 4.0)
+    Kit.set_insets(row, Insets { top: 20.0, left: 4.0, bottom: 20.0, right: 4.0 })
+    Kit.set_hug(first, 1.0, 0)
+    Kit.set_resist(first, 250.0, 0)
+    Kit.add_arranged(row, first)
+    row
+}
+/// One cell, in the middle of its column.
+fn centered(v: Obj) -> Obj needs { Kit } {
+    let cell = make(c"NSStackView")
+    Kit.add_in_gravity(cell, v, 2)
+    Kit.set_active(Kit.exactly(Kit.width(cell), CELL_WIDTH), true)
+    cell
+}
+
+/// How a view sits in a column: as wide as the column, or as wide as it needs.
+fn fills(v: plasma.View) -> bool { match v { .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
+
+fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p: Pressables) -> Obj needs { Kit } {
+    let s = make(c"NSStackView")
+    Kit.set_way(s, if vertical { 1 } else { 0 })
+    Kit.set_alignment(s, if vertical { 5 } else { 10 })
+    Kit.set_spacing(s, space)
+    Kit.set_insets(s, Insets { top: inset, left: inset, bottom: inset, right: inset })
+    if vertical { add_parts(s, items, inset, mut p) } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
+    s
+}
+
+/// Puts `items` at the end of a vertical stack.
+fn add_parts(s: Obj, items: Vec<plasma.View>, inset: f64, mut p: Pressables) needs { Kit } {
+    for i in items {
+        let v = draw(i, mut p)
+        Kit.add_arranged(s, v)
+        if fills(i) { Kit.set_active(Kit.pin(Kit.width(v), Kit.width(s), -2.0 * inset), true) }
+    }
+}
+
+pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
+    match v {
+        .Text { text, style, color: tone } => words(text, style, tone, true)
+        .Image { symbol: s, color: tone, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+            let i = symbol(s, said) ?? return make(c"NSView")
+            let view = Kit.image_view(class(c"NSImageView"), i)
+            Kit.set_tint(view, color(tone))
+            if said == "" { Kit.set_is_spoken(view, false) }
+            Kit.set_hug(view, 750.0, 0)
+            view
+        }
+        .Row { items, space } => stack(items, false, space.points(), 0.0, mut p)
+        .Column { items, space } => stack(items, true, space.points(), 0.0, mut p)
+        .Group { title, items } => {
+            let box = make(c"NSBox")
+            Kit.set_title_position(box, 0)
+            Kit.set_content(box, stack(items, true, 10.0, 12.0, mut p))
+            if title == "" { return box }
+            // The box's own title is a small caption; a heading over it reads better, with room below.
+            let column = make(c"NSStackView")
+            Kit.set_way(column, 1)
+            Kit.set_alignment(column, 5)
+            Kit.set_spacing(column, 8.0)
+            Kit.add_arranged(column, words(title, .Title3, .Label, false))
+            Kit.add_arranged(column, box)
+            Kit.set_active(Kit.pin(Kit.width(box), Kit.width(column), 0.0), true)
+            column
+        }
+        .Meter { label, value, most, reads, color: tone } => {
+            let row = make(c"NSStackView")
+            Kit.set_way(row, 0)
+            Kit.set_spacing(row, 12.0)
+            let name = words(label, .Body, .Label, false)
+            Kit.set_active(Kit.exactly(Kit.width(name), 110.0), true)
+            let bar = make(c"NSLevelIndicator")
+            Kit.set_level_style(bar, 1)
+            Kit.set_min(bar, 0.0)
+            Kit.set_max(bar, most)
+            Kit.set_value(bar, value)
+            Kit.set_fill(bar, color(tone))
+            Kit.set_spoken(bar, .Some(str_of("$label: $reads")))
+            Kit.set_hug(bar, 1.0, 0)
+            let said = words(reads, .Callout, .Secondary, false)
+            Kit.set_active(Kit.exactly(Kit.width(said), 150.0), true)
+            Kit.add_arranged(row, name)
+            Kit.add_arranged(row, bar)
+            Kit.add_arranged(row, said)
+            row
+        }
+        .Press { button } => press(button, mut p)
+        .Field { label, value, hint } => {
+            let all = make(c"NSStackView")
+            Kit.set_way(all, 1)
+            Kit.set_alignment(all, 5)
+            Kit.set_spacing(all, 4.0)
+            Kit.add_arranged(all, words(label, .Callout, .Secondary, true))
+            let box = make(c"NSTextField")
+            Kit.set_font(box, font(.Body))
+            Kit.set_typed(box, str_of(value))
+            Kit.set_hint(box, str_of(hint))
+            Kit.set_spoken(box, .Some(str_of(label)))
+            Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(box), 1)
+            Kit.add_arranged(all, box)
+            Kit.set_active(Kit.pin(Kit.width(box), Kit.width(all), 0.0), true)
+            all
+        }
+        .Sections { items, chosen, body } => {
+            // The list down the side: plain buttons, the open one in the accent colour.
+            let side = make(c"NSStackView")
+            Kit.set_way(side, 1)
+            Kit.set_alignment(side, 1)
+            Kit.set_spacing(side, 2.0)
+            for i in 0..items.len() {
+                let t = items[i]
+                let b = Kit.button(class(c"NSButton"), str_of(t.title), .None, .None)
+                Kit.set_bordered(b, false)
+                Kit.set_font(b, font(if i == chosen { .Headline } else { .Body }))
+                Kit.set_tint(b, color(if i == chosen { .Accent } else { .Secondary }))
+                if i == chosen { Kit.set_spoken(b, .Some(str_of("${t.title}, open"))) }
+                wire(b, plasma.Button.new(t.title, t.message), mut p)
+                Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
+                Kit.add_arranged(side, b)
+            }
+            Kit.set_active(Kit.exactly(Kit.width(side), SECTIONS_WIDTH), true)
+            // What the open one shows, taking the room left.
+            let main = make(c"NSStackView")
+            Kit.set_way(main, 1)
+            Kit.set_alignment(main, 5)
+            Kit.set_spacing(main, 16.0)
+            add_parts(main, body, 0.0, mut p)
+            let all = make(c"NSStackView")
+            Kit.set_way(all, 0)
+            Kit.set_alignment(all, 3)
+            Kit.set_distribution(all, 0)
+            Kit.set_spacing(all, 24.0)
+            Kit.add_arranged(all, side)
+            Kit.add_arranged(all, main)
+            Kit.set_hug(main, 1.0, 0)
+            all
+        }
+        .Editor { label, value } => {
+            let all = make(c"NSStackView")
+            Kit.set_way(all, 1)
+            Kit.set_alignment(all, 5)
+            Kit.set_spacing(all, 4.0)
+            Kit.add_arranged(all, words(label, .Callout, .Secondary, true))
+            let scroll = Kit.scrollable_text(class(c"NSTextView"))
+            let box = Kit.document_of(scroll)
+            Kit.set_rich_text(box, false)
+            Kit.set_undo(box, true)
+            Kit.set_font(box, font(.Body))
+            Kit.set_string(box, str_of(value))
+            Kit.set_spoken(box, .Some(str_of(label)))
+            Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(box), 1)
+            Kit.add_arranged(all, scroll)
+            Kit.set_active(Kit.pin(Kit.width(scroll), Kit.width(all), 0.0), true)
+            Kit.set_active(Kit.exactly(Kit.height(scroll), 240.0), true)
+            all
+        }
+        .Link { title, note, symbol: s, color: tone, spoken, message } => {
+            let row = make(c"NSStackView")
+            Kit.set_way(row, 0)
+            Kit.set_spacing(row, 8.0)
+            Kit.add_arranged(row, draw(plasma.View.Image { symbol: s, color: tone, spoken: spoken.clone() }, mut p))
+            let b = plasma.Button.new(if title == "" { "More" } else { title }, message)
+            let name = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
+            Kit.set_bordered(name, false)
+            // Without a colour of its own, a title without a border looks disabled.
+            Kit.set_tint(name, color(.Label))
+            Kit.set_font(name, font(.Body))
+            Kit.set_resist(name, 400.0, 0)
+            Kit.set_break(name, 4)
+            Kit.set_tip(name, str_of(title))
+            wire(name, b, mut p)
+            Kit.add_arranged(row, name)
+            let gap = make(c"NSView")
+            Kit.set_hug(gap, 1.0, 0)
+            Kit.add_arranged(row, gap)
+            if note != "" { Kit.add_arranged(row, words(note, .Callout, .Secondary, false)) }
+            Kit.add_arranged(row, draw(plasma.View.Image { symbol: .Forward, color: .Secondary, spoken: .Decorative }, mut p))
+            row
+        }
+        .Steps { items } => {
+            let row = make(c"NSStackView")
+            Kit.set_way(row, 0)
+            // Tops in line, equal widths: a long name wraps instead of pushing the others.
+            Kit.set_alignment(row, 3)
+            Kit.set_distribution(row, 1)
+            Kit.set_spacing(row, 10.0)
+            for i in items {
+                // One view with its symbol in the text: there can be many of these on a page.
+                let how = make(c"NSMutableDictionary")
+                Kit.put(how, font(.Callout), str_of("NSFont"))
+                Kit.put(how, color(.Label), str_of("NSColor"))
+                let text = Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), how)
+                if symbol(i.symbol, "") is .Some(image) {
+                    let mark = make(c"NSTextAttachment")
+                    Kit.set_image(mark, .Some(Kit.configured(image, Kit.in_color(class(c"NSImageSymbolConfiguration"), color(i.color)))))
+                    Kit.append(text, Kit.inline(class(c"NSAttributedString"), mark))
+                }
+                Kit.append(text, Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(" ${i.title}"), how))
+                let name = words("", .Callout, .Label, true)
+                Kit.set_rich(name, text)
+                Kit.set_spoken(name, .Some(str_of("${i.title}: ${i.state}")))
+                Kit.set_resist(name, 250.0, 0)
+                Kit.add_arranged(row, name)
+            }
+            row
+        }
+        .Table { first, columns, lines } => {
+            let all = make(c"NSStackView")
+            Kit.set_way(all, 1)
+            Kit.set_alignment(all, 5)
+            Kit.set_spacing(all, 0.0)
+            let rows: Vec<Obj> = []
+            let head = table_row(words(first, .Caption, .Secondary, false))
+            for c in columns {
+                let name = words(c.title, .Caption, .Secondary, true)
+                if c.about != "" { Kit.set_tip(name, str_of(c.about)); Kit.set_spoken(name, .Some(str_of(c.about))) }
+                Kit.add_arranged(head, centered(name))
+            }
+            rows.push(head)
+            for l in lines {
+                let title = make(c"NSStackView")
+                Kit.set_way(title, 1)
+                Kit.set_alignment(title, 5)
+                Kit.set_spacing(title, 4.0)
+                let b = plasma.Button.new(l.title, l.message)
+                let name = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
+                Kit.set_bordered(name, false)
+                Kit.set_tint(name, color(.Label))
+                Kit.set_font(name, font(.Headline))
+                Kit.set_break(name, 4)
+                Kit.set_tip(name, str_of(l.title))
+                wire(name, b, mut p)
+                Kit.add_arranged(title, name)
+                if l.note != "" { let n = words(l.note, .Footnote, .Secondary, false); Kit.set_break(n, 4); Kit.add_arranged(title, n) }
+                let row = table_row(title)
+                for i in 0..l.cells.len() {
+                    let said = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
+                    match l.cells[i] {
+                        .Dot { color: tone, spoken, message } => {
+                            // A dot that leads somewhere is a plain button with the dot as its picture.
+                            let dot = match message {
+                                .Some(m) => {
+                                    let b = Kit.button(class(c"NSButton"), str_of(""), .None, .None)
+                                    Kit.set_image(b, symbol(.Dot, "$said: $spoken"))
+                                    Kit.set_image_position(b, 1)
+                                    Kit.set_bordered(b, false)
+                                    Kit.set_tint(b, color(tone))
+                                    wire(b, plasma.Button.icon(.Dot, "$said: $spoken", m), mut p)
+                                    b
+                                }
+                                .None => draw(plasma.View.Image { symbol: .Dot, color: tone, spoken: .Says { text: "$said: $spoken" } }, mut p)
+                            }
+                            Kit.set_tip(dot, str_of("$said: $spoken"))
+                            Kit.add_arranged(row, centered(dot))
+                        }
+                        .Words { text } => Kit.add_arranged(row, centered(words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false)))
+                    }
+                }
+                rows.push(draw(.Divider, mut p))
+                rows.push(row)
+            }
+            for r in rows {
+                Kit.add_arranged(all, r)
+                Kit.set_active(Kit.pin(Kit.width(r), Kit.width(all), 0.0), true)
+            }
+            all
+        }
+        .Picture { file, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+            let image: Option<Obj> = if file == "" { .None } else { Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(file)) }
+            let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary, true)
+            let view = Kit.image_view(class(c"NSImageView"), i)
+            // Smaller to fit, never bigger, and never wider than the column.
+            Kit.set_scaling(view, 0)
+            Kit.set_spoken(view, .Some(str_of(said)))
+            Kit.set_resist(view, 1.0, 0)
+            Kit.set_resist(view, 1.0, 1)
+            Kit.set_active(Kit.exactly(Kit.height(view), MEDIA_HEIGHT), true)
+            view
+        }
+        .Video { file, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+            if file == "" { return words(if said == "" { "A video that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary, true) }
+            let view = make(c"AVPlayerView")
+            Kit.set_player(view, Kit.player(class(c"AVPlayer"), Kit.file_url(class(c"NSURL"), str_of(file))))
+            Kit.set_spoken(view, .Some(str_of(said)))
+            Kit.set_active(Kit.exactly(Kit.height(view), MEDIA_HEIGHT), true)
+            view
+        }
+        .Divider => { let box = make(c"NSBox"); Kit.set_box_type(box, 2); box }
+        .Gap => { let g = make(c"NSView"); Kit.set_hug(g, 1.0, 0); g }
+    }
+}

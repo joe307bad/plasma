@@ -1,0 +1,2 @@
+//! refused: spacing in points instead of a token
+fn bad() -> plasma.View { .Row { items: [], space: 7.5 } }

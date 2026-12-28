@@ -1,0 +1,6 @@
+//! refused: a second main action on a screen
+fn bad() -> plasma.Screen {
+    let a = plasma.Primary.action(plasma.Button.new("Run", plasma.Msg { kind: 1 }))
+    let b = plasma.Primary.action(plasma.Button.new("Stop", plasma.Msg { kind: 2 }))
+    plasma.Screen.new("Both", a)
+}

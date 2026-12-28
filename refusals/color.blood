@@ -1,0 +1,2 @@
+//! refused: a colour that isn't a semantic one
+fn bad() -> plasma.View { .Text { text: "Hi", style: .Body, color: "#ff0000" } }

@@ -1,0 +1,150 @@
+/// A tour of Plasma: one screen description, drawn by Apple's own controls. Each place in the
+/// sidebar shows one part: words, controls, a table and a page in sections.
+namespace tour
+
+pub const NAME: str = "Plasma Tour"
+
+/// What the app remembers. Everything it shows comes from this, through `draw`.
+@derive(Eq, Show)
+pub struct Model {
+    pub place: u64 = 0
+    pub count: u64 = 0
+    pub name: str = ""
+    pub part: u64 = 0
+    /// Which of the table's tasks are done.
+    pub done: Vec<bool> = [true, false, false]
+}
+
+/// What can happen. `arg` says which, where there are several.
+pub const GO: u32 = 1
+pub const ADD: u32 = 2
+pub const RESET: u32 = 3
+/// Says hello to whoever was typed in. Reading the field is the app's work, so it hands the text
+/// to `greet`.
+pub const GREET: u32 = 4
+pub const PART: u32 = 5
+pub const TOGGLE: u32 = 6
+
+const PLACES: [str; 4] = ["Welcome", "Controls", "Table", "Sections"]
+const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
+const STEPS: [str; 2] = ["Written", "Checked"]
+
+/// Every screen there is, for audits and tests.
+pub fn everywhere() -> Vec<plasma.Msg> {
+    let out: Vec<plasma.Msg> = []
+    for i in 0..PLACES.len() { out.push(plasma.Msg { kind: GO, arg: i }) }
+    out
+}
+
+/// The place in the sidebar that a path names, such as `controls`, for `--show`.
+pub fn Model.go(mut m: Model, path: str) {
+    for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i } }
+}
+
+pub fn on(mut m: Model, msg: plasma.Msg) {
+    match msg.kind {
+        GO => if msg.arg < PLACES.len() { m.place = msg.arg }
+        ADD => m.count += 1
+        RESET => m.count = 0
+        PART => if msg.arg < 3 { m.part = msg.arg }
+        TOGGLE => if msg.arg < m.done.len() { m.done[msg.arg] = !m.done[msg.arg] }
+        _ => {}
+    }
+}
+
+/// What was typed in, once Greet is pressed.
+pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
+
+pub fn draw(m: Model) -> plasma.Screen {
+    // The one primary action belongs to the screen where it matters.
+    let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Play, "Add One", plasma.Msg { kind: ADD })) } else { plasma.Primary.none() }
+    let s = plasma.Screen.new(PLACES[m.place], primary)
+    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document]
+    for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
+    s.selected = m.place
+    match m.place {
+        0 => welcome(mut s)
+        1 => controls(m, mut s)
+        2 => table(m, mut s)
+        _ => sections(m, mut s)
+    }
+    s
+}
+
+fn welcome(mut s: plasma.Screen) {
+    s.subtitle = "One description, Apple's own controls"
+    s.body.push(plasma.markdown("A Plasma app describes each screen as data. Plasma draws it with AppKit on a Mac and UIKit on an iPhone, so it looks and behaves like the system around it.\n\n## What comes with it\n\n- Liquid Glass, dark mode and Dynamic Type\n- VoiceOver names on everything\n- Rules from Apple's guidelines, checked as it compiles\n\nPick a place in the sidebar to see each part."))
+}
+
+fn controls(m: Model, mut s: plasma.Screen) {
+    s.subtitle = "Buttons, a field and a meter"
+    s.body.push(.Group { title: "Counter", items: [
+        plasma.text("${m.count}", .LargeTitle)
+        .Meter { label: "Towards ten", value: std.num.min(m.count, 10).to_f64(), most: 10.0, reads: "${std.num.min(m.count, 10)} of 10", color: .Accent }
+        .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }] }
+    ] })
+    s.body.push(.Group { title: "Greeting", items: [
+        .Field { label: "Your Name", value: m.name.clone(), hint: "Ada" }
+        .Press { button: plasma.Button.new("Greet", plasma.Msg { kind: GREET }) }
+        plasma.note(if m.name == "" { "Nobody greeted yet" } else { "Hello, ${m.name}!" })
+    ] })
+}
+
+fn table(m: Model, mut s: plasma.Screen) {
+    let left: u64 = 0
+    for d in m.done { if !d { left += 1 } }
+    s.subtitle = "$left of ${m.done.len()} left"
+    let lines: Vec<plasma.Line> = []
+    for i in 0..TASKS.len() {
+        let cells: Vec<plasma.Cell> = []
+        for j in 0..STEPS.len() {
+            let yes = m.done[i] || j == 0
+            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else { "not yet" }, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }) })
+        }
+        cells.push(.Words { text: if m.done[i] { "Done" } else { "" } })
+        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i } })
+    }
+    s.body.push(.Table { first: "Task", columns: [plasma.Column { title: "W", about: "Written" }, plasma.Column { title: "C", about: "Checked" }, plasma.Column { title: "State" }], lines })
+    s.body.push(plasma.note("Press a task or a dot to mark it done."))
+}
+
+fn sections(m: Model, mut s: plasma.Screen) {
+    s.subtitle = "A page in parts"
+    let names = ["Overview", "Details", "Notes"]
+    let parts: Vec<plasma.Part> = []
+    for i in 0..names.len() { parts.push(plasma.Part { title: names[i].clone(), message: plasma.Msg { kind: PART, arg: i } }) }
+    let body: Vec<plasma.View> = match m.part {
+        0 => [plasma.text("Sections split a long page into parts, listed down the side.", .Body)]
+        1 => [.Steps { items: [plasma.Step { title: "Described", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Drawn", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Shipped", symbol: .Circle, color: .Secondary, state: "next" }] }]
+        _ => [plasma.markdown("1. An iPhone puts the list above\n2. A Mac puts it beside")]
+    }
+    s.body.push(.Sections { items: parts, chosen: m.part, body })
+}
+
+test "every screen of the tour keeps Plasma's rules" {
+    let m = Model {}
+    for msg in everywhere() {
+        on(mut m, msg)
+        for p in 0..3 { on(mut m, plasma.Msg { kind: PART, arg: p }); assert plasma.audit(draw(m)) == [] }
+    }
+}
+
+test "the counter, the greeting, the table and the sections change what is shown" {
+    let m = Model {}
+    m.go("controls")
+    assert draw(m).title == "Controls" && draw(m).primary().len() == 1
+    on(mut m, plasma.Msg { kind: ADD })
+    on(mut m, plasma.Msg { kind: ADD })
+    assert "${draw(m).body}".contains("2 of 10")
+    greet(mut m, " Ada ")
+    assert "${draw(m).body}".contains("Hello, Ada!")
+    on(mut m, plasma.Msg { kind: RESET })
+    assert m.count == 0
+    m.go("table")
+    assert draw(m).subtitle == "2 of 3 left" && draw(m).primary().is_empty()
+    on(mut m, plasma.Msg { kind: TOGGLE, arg: 1 })
+    assert draw(m).subtitle == "1 of 3 left"
+    m.go("sections")
+    on(mut m, plasma.Msg { kind: PART, arg: 2 })
+    assert "${draw(m).body}".contains("A Mac puts it beside")
+}

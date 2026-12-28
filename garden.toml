@@ -1,0 +1,163 @@
+# What Plasma must do, and how fast and small it must be. Garden reads [app] and [[scenario]]
+# with its `sync_app` tool at one commit, and keeps every test result against the commit it tested.
+# `checks` runs the [[benchmark]]s on a Mac with macOS 26. Change this file in the same pull request
+# as the code it is about.
+
+[app]
+id = "plasma"
+name = "Plasma"
+about = "Native Mac and iPhone apps from one description of a screen, with Apple's guidelines enforced."
+
+[[scenario]]
+id = "production"
+name = "Get Plasma production ready"
+about = "Anyone can build an app with it, ship it to the App Store, and find out how."
+
+[[scenario.case]]
+id = "refused"
+name = "Breaking one of Apple's guidelines doesn't compile"
+about = "Each program in refusals/ breaks one rule and is refused; control.blood keeps them all and compiles."
+setup = ["Install Blood 0.0.23"]
+verify = ["sh refusals/check.sh exits 0", "Every rule is refused for the reason it names"]
+
+[[scenario.case]]
+id = "mac"
+name = "An app opens as a Mac window"
+about = "The tour opens a window with Apple's own sidebar and toolbar, Back and Forward."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["A window shows within 20 seconds", "Its screenshot shows the sidebar and toolbar"]
+
+[[scenario.case]]
+id = "phone"
+name = "The same app runs on an iPhone"
+setup = ["Xcode 26 with an iOS 26 simulator"]
+verify = ["phone/photograph.sh finds no layout problem at any text size"]
+
+[[scenario.case]]
+id = "fields"
+name = "A form has several fields, and room for long text"
+
+[[scenario.case]]
+id = "choices"
+name = "Switches, menus and dates can be chosen"
+
+[[scenario.case]]
+id = "sheets"
+name = "Sheets and alerts ask for what's needed"
+
+[[scenario.case]]
+id = "lists"
+name = "A list of 10,000 rows scrolls smoothly and can be searched"
+
+[[scenario.case]]
+id = "images"
+name = "Photos and pictures can be shown"
+
+[[scenario.case]]
+id = "custom"
+name = "An app can draw something of its own, such as a chart"
+
+[[scenario.case]]
+id = "waiting"
+name = "Slow work shows progress and never freezes the screen"
+
+[[scenario.case]]
+id = "ipad"
+name = "An app fills an iPad, with a sidebar"
+
+[[scenario.case]]
+id = "keyboard"
+name = "Everything on a Mac has a menu item or a key"
+
+[[scenario.case]]
+id = "voiceover"
+name = "A whole app can be used with VoiceOver"
+
+[[scenario.case]]
+id = "contrast"
+name = "Text is easy to read in light, dark and high contrast"
+
+[[scenario.case]]
+id = "languages"
+name = "An app can be translated, also right to left"
+
+[[scenario.case]]
+id = "steady"
+name = "A day of use loses no memory and doesn't crash"
+
+[[scenario.case]]
+id = "second-app"
+name = "A second app, not Garden, is built with it"
+about = "The tour in examples/tour uses every part of Plasma, and every screen of it passes the audit."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["blood test examples/tour/core passes", "The tour opens on each place in its sidebar"]
+
+[[scenario.case]]
+id = "app-store"
+name = "An app passes App Store review"
+uses = ["garden"]
+
+[[scenario.case]]
+id = "package"
+name = "Another project can add Plasma, with a version and a licence"
+about = "A Blood project depends on github.com/joe307bad/plasma at a commit, and the MIT licence comes with it."
+uses = ["garden"]
+verify = ["Garden builds with Plasma from this repository, pinned in its package.lock"]
+
+[[scenario.case]]
+id = "docs"
+name = "The docs are live at plasma.joebad.com"
+
+[[scenario.case]]
+id = "newcomer"
+name = "Somebody new builds a first app from the docs alone"
+
+[[scenario.case]]
+id = "blog-post"
+name = "A blog post about Plasma is on joebad.com"
+
+# From `open` to a window on screen, against apps Apple ships. The tour is bundled first:
+# sh mac/bundle.sh target/tour-mac "Plasma Tour" com.joebad.plasma.tour 1.0 1 .plasma-tour target examples/tour/icon.png
+[[benchmark]]
+name = "launch to window"
+metric = "printed"
+before = "pkill -9 -x 'Plasma Tour'; sleep 0.5"
+run = "plasma-window 'Plasma Tour' open -n 'target/Plasma Tour.app'"
+samples = 30
+warmup = 2
+
+[[benchmark.baseline]]
+name = "TextEdit"
+before = "pkill -9 -x TextEdit; sleep 0.5"
+run = "plasma-window TextEdit open -n -a TextEdit"
+
+[[benchmark.baseline]]
+name = "Calculator"
+before = "pkill -9 -x Calculator; sleep 0.5"
+run = "plasma-window Calculator open -n -a Calculator"
+
+[[guardrail]]
+benchmark = "launch to window"
+of = "TextEdit"
+
+[[guardrail]]
+benchmark = "launch to window"
+of = "Calculator"
+
+[[benchmark]]
+name = "memory"
+metric = "printed"
+unit = "MB"
+before = "pkill -9 -x 'Plasma Tour'; sleep 0.5"
+run = "sh bench/memory.sh 'Plasma Tour' 'target/Plasma Tour.app'"
+samples = 5
+warmup = 0
+
+[[benchmark.baseline]]
+name = "TextEdit"
+before = "pkill -9 -x TextEdit; sleep 0.5"
+run = "sh bench/memory.sh TextEdit TextEdit"
+
+[[guardrail]]
+benchmark = "memory"
+of = "TextEdit"

@@ -1,0 +1,452 @@
+/// The window and the event loop.
+namespace plasma.mac
+
+/// The folder of files that came with the app.
+pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(class(c"NSBundle")))).to_str() ?? "." }
+
+/// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
+/// `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64 }
+
+const TAB: i64 = 1000000
+/// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.
+const CHOICE: i64 = 2000000
+/// The tag of the sort's menu.
+const ORDER_BY: i64 = 3000000
+/// The tag of the dot beside choice `i` is `DOT + i`.
+const DOT: i64 = 4000000
+
+fn command(menu: Obj, title: std.ffi.CStr, action: std.ffi.CStr, key: std.ffi.CStr) needs { Kit } {
+    let text = class(c"NSString")
+    let _ = Kit.add_command(menu, Kit.string(text, title), .Some(Kit.sel(action)), Kit.string(text, key))
+}
+
+/// The menus every Mac app has: about, hide and quit; the ones for text, without which their keys
+/// do nothing; close and minimize.
+fn menus(app: Obj, name: str) needs { Kit } {
+    let bar = make(c"NSMenu")
+    let (first, own) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(name)))
+    let _ = Kit.add_command(own, str_of("About $name"), .Some(Kit.sel(c"orderFrontStandardAboutPanel:")), str_of(""))
+    Kit.add_item_to(own, Kit.separator(class(c"NSMenuItem")))
+    let _ = Kit.add_command(own, str_of("Hide $name"), .Some(Kit.sel(c"hide:")), str_of("h"))
+    let _ = Kit.add_command(own, str_of("Quit $name"), .Some(Kit.sel(c"terminate:")), str_of("q"))
+    Kit.set_submenu(first, own)
+    Kit.add_item_to(bar, first)
+    let (edit, text) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Edit")))
+    command(text, c"Undo", c"undo:", c"z")
+    command(text, c"Cut", c"cut:", c"x")
+    command(text, c"Copy", c"copy:", c"c")
+    command(text, c"Paste", c"paste:", c"v")
+    command(text, c"Select All", c"selectAll:", c"a")
+    Kit.set_submenu(edit, text)
+    Kit.add_item_to(bar, edit)
+    let (second, window) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Window")))
+    command(window, c"Close", c"performClose:", c"w")
+    command(window, c"Minimize", c"performMiniaturize:", c"m")
+    Kit.set_submenu(second, window)
+    Kit.add_item_to(bar, second)
+    Kit.set_menu(app, bar)
+}
+
+fn scroller(document: Obj) -> Obj needs { Kit } {
+    let s = make(c"NSScrollView")
+    Kit.set_scroller(s, true)
+    Kit.set_draws(s, false)
+    Kit.set_document(s, document)
+    s
+}
+fn controller(view: Obj) -> Obj needs { Kit } { let c = make(c"NSViewController"); Kit.set_view(c, view); c }
+
+/// One row for each place, set in by its level.
+fn fill_sidebar(delegate: Obj, s: plasma.Screen) needs { Kit } {
+    let rows = make(c"NSMutableArray")
+    for place in s.places {
+        let cell = make(c"NSTableCellView")
+        let line = make(c"NSStackView")
+        Kit.set_auto(line, false)
+        Kit.set_spacing(line, 7.0)
+        let said: str = match place.spoken { .Says { text } => text.clone(), .Decorative => "" }
+        if symbol(place.symbol, said) is .Some(i) {
+            let v = Kit.image_view(class(c"NSImageView"), i)
+            Kit.set_tint(v, color(place.color))
+            Kit.set_hug(v, 750.0, 0)
+            if said == "" { Kit.set_is_spoken(v, false) }
+            Kit.add_arranged(line, v)
+        }
+        let name = words(place.title, .Body, .Label, false)
+        // A long name ends in an ellipsis; its whole text is in the tip and on the page.
+        Kit.set_break(name, 4)
+        Kit.set_resist(name, 250.0, 0)
+        Kit.set_hug(name, 1.0, 0)
+        Kit.set_tip(name, str_of(place.title))
+        Kit.add_arranged(line, name)
+        // A short note at the row's end, such as how long ago: it keeps its room, the name gives way.
+        if place.detail != "" {
+            let note = words(place.detail, .Footnote, .Secondary, false)
+            Kit.set_hug(note, 750.0, 0)
+            Kit.set_resist(note, 750.0, 0)
+            Kit.add_arranged(line, note)
+        }
+        Kit.add_view(cell, line)
+        Kit.set_active(Kit.pin(Kit.leading(line), Kit.leading(cell), 2.0 + 16.0 * place.level.to_f64()), true)
+        Kit.set_active(Kit.pin(Kit.trailing(line), Kit.trailing(cell), -2.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(line), Kit.middle(cell), 0.0), true)
+        Kit.push(rows, cell)
+    }
+    Kit.attach(delegate, Kit.sel(c"plasmaRows"), .Some(rows), 1)
+}
+
+/// Builds the window around an empty page. AppKit gives the sidebar and toolbar their glass.
+fn open_window(p: Pressables) -> Window needs { Kit } {
+    let delegate = make(c"PlasmaDelegate")
+    let table = make(c"NSTableView")
+    Kit.set_style(table, 3)
+    // A source list outside AppKit's sidebar paints itself grey; the pane shows through instead.
+    Kit.set_background(table, Kit.color_clear(class(c"NSColor")))
+    Kit.set_header(table, .None)
+    Kit.set_row_size(table, 2)
+    Kit.add_column(table, Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of("place")))
+    Kit.set_delegate(table, delegate)
+    Kit.set_source(table, delegate)
+
+    let page = make(c"PlasmaPage")
+    Kit.set_auto(page, false)
+    let view = scroller(page)
+    let split = make(c"NSSplitViewController")
+    // The sidebar: its pop-up menus, if the screen has choices, above its list.
+    let picks = make(c"NSStackView")
+    Kit.set_way(picks, 1)
+    Kit.set_alignment(picks, 5)
+    Kit.set_spacing(picks, 12.0)
+    Kit.set_insets(picks, Insets { top: 8.0, left: 10.0, bottom: 6.0, right: 10.0 })
+    Kit.set_hidden(picks, true)
+    let list = scroller(table)
+    let column = make(c"NSStackView")
+    Kit.set_way(column, 1)
+    Kit.set_spacing(column, 0.0)
+    Kit.set_distribution(column, 0)
+    Kit.add_arranged(column, picks)
+    Kit.add_arranged(column, list)
+    for v in [picks, list] { Kit.set_active(Kit.pin(Kit.width(v), Kit.width(column), 0.0), true) }
+    Kit.set_hug(list, 1.0, 1)
+    // Below the toolbar: the window's content runs under it, and only a scroll view knows to make room.
+    let holder = make(c"NSView")
+    Kit.set_auto(column, false)
+    Kit.add_view(holder, column)
+    for pair in [(Kit.top(column), Kit.top(Kit.safe_area(holder))), (Kit.leading(column), Kit.leading(holder)), (Kit.trailing(column), Kit.trailing(holder)), (Kit.bottom(column), Kit.bottom(holder))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    // A plain pane rather than AppKit's sidebar, which floats as raised glass on macOS 26: it sits
+    // flat in the window, beside a divider, and keeps its width while the window is resized.
+    let side = Kit.content_item(class(c"NSSplitViewItem"), controller(holder))
+    Kit.set_holding(side, 260.0)
+    Kit.set_min_thickness(side, 240.0)
+    Kit.set_max_thickness(side, 360.0)
+    Kit.add_split(split, side)
+    Kit.add_split(split, Kit.content_item(class(c"NSSplitViewItem"), controller(view)))
+
+    // titled, closable, miniaturizable, resizable, content runs under the glass
+    let w = Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: 980.0, height: 660.0 }, 32783, 2, false)
+    Kit.keep_when_closed(w, false)
+    Kit.set_controller(w, split)
+    Kit.set_size(w, Size { width: 980.0, height: 660.0 })
+    Kit.set_min_size(w, Size { width: 720.0, height: 400.0 })
+    let clip = Kit.content_view(view)
+    Kit.set_active(Kit.pin(Kit.top(page), Kit.top(clip), 0.0), true)
+    Kit.set_active(Kit.pin(Kit.leading(page), Kit.leading(clip), 0.0), true)
+    Kit.set_active(Kit.pin(Kit.width(page), Kit.width(clip), 0.0), true)
+
+    Kit.set_toolbar_style(w, 3)
+    // The page says where it is, so the toolbar holds the same things on every screen.
+    Kit.set_title_visibility(w, 1)
+    Window { window: w, delegate, table, page, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0 }
+}
+
+/// Everything that decides what the toolbar holds.
+fn tools_of(s: plasma.Screen) -> str {
+    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)}"
+    for b in s.tools { out.push(" $b") }
+    for b in s.primary() { out.push(" main $b") }
+    out
+}
+
+/// A choice as a menu that drops down below its title, which is the chosen pick, with no border:
+/// it reads as a heading that can be clicked rather than as a control.
+fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) -> Obj needs { Kit } {
+    let menu = Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true)
+    // Through the menu: the button's own way of adding drops an item with the same title, and the
+    // title is always one of the picks.
+    let items = Kit.menu_of(menu)
+    let _ = Kit.add_command(items, str_of(c.picks[c.chosen].title), .None, str_of(""))
+    for k in c.picks { let _ = Kit.add_command(items, str_of(k.title), .None, str_of("")) }
+    Kit.set_bordered(menu, false)
+    Kit.set_font(menu, font(style))
+    Kit.set_spoken(menu, .Some(str_of(c.label)))
+    Kit.set_tip(menu, str_of(c.label))
+    Kit.set_tag(menu, tag)
+    Kit.set_target(menu, .Some(queue))
+    Kit.set_action(menu, Kit.sel(c"addObject:"))
+    menu
+}
+
+/// Gives the window the sidebar and toolbar that `s` asks for.
+fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
+    let side = s.places.len() > 0 || s.choices.len() > 0 || s.order is .Some(_)
+    if side != w.has_side {
+        w.has_side = side
+        if w.has_side { Kit.insert_split(w.split, w.side, 0) } else { Kit.remove_split(w.split, w.side) }
+    }
+    let choices = "${s.choices} ${s.order}"
+    if choices != w.choices {
+        w.choices = choices
+        let old = Kit.arranged(w.picks)
+        let gone: Vec<Obj> = []
+        for i in 0..Kit.count(old) { gone.push(Kit.at(old, i)) }
+        for v in gone { Kit.remove_view(v) }
+        for i in 0..s.choices.len() {
+            let c = s.choices[i]
+            let menu = pull_down(c, CHOICE + i.to_i64(), if i == 0 { plasma.TextStyle.Headline } else { plasma.TextStyle.Body }, w.queue)
+            // A small dot before the menu, which opens the chosen pick's own screen; filled while it shows.
+            let said = if c.opened { "Showing this ${c.label.lower()}" } else { "Show this ${c.label.lower()}" }
+            let dot = Kit.button(class(c"NSButton"), str_of(""), .Some(w.queue), .Some(Kit.sel(c"addObject:")))
+            Kit.set_image(dot, symbol(if c.opened { plasma.Symbol.Dot } else { plasma.Symbol.Circle }, said))
+            Kit.set_image_position(dot, 1)
+            Kit.set_bordered(dot, false)
+            Kit.set_control_size(dot, 2)
+            Kit.set_tint(dot, color(if c.opened { plasma.Color.Accent } else { plasma.Color.Secondary }))
+            Kit.set_tip(dot, str_of(said))
+            Kit.set_tag(dot, DOT + i.to_i64())
+            Kit.set_enabled(dot, c.open is .Some(_))
+            Kit.set_hug(dot, 750.0, 0)
+            let line = make(c"NSStackView")
+            Kit.set_spacing(line, 6.0)
+            Kit.add_arranged(line, dot)
+            Kit.add_arranged(line, menu)
+            Kit.add_arranged(w.picks, line)
+            Kit.set_active(Kit.pin(Kit.width(line), Kit.width(w.picks), -20.0), true)
+        }
+        // The sort, small and plain like a link: its name, with a caret for which way it runs in
+        // place of the menu's own. Choosing the name that is chosen turns it round.
+        if s.order is .Some(o) {
+            let by = pull_down(o.by, ORDER_BY, .Footnote, w.queue)
+            Kit.set_control_size(by, 1)
+            Kit.set_arrow(Kit.cell_of(by), 0)
+            let which = if o.rising { "oldest first" } else { "newest first" }
+            Kit.set_image(Kit.item_at(by, 0), symbol(if o.rising { plasma.Symbol.Up } else { plasma.Symbol.Down }, which))
+            Kit.set_image_position(by, 3)
+            Kit.set_tip(by, str_of("${o.by.label} ${o.by.picks[o.by.chosen].title.lower()}, $which"))
+            Kit.add_arranged(w.picks, by)
+        }
+        Kit.set_hidden(w.picks, s.choices.is_empty() && s.order is .None)
+    }
+    fill_sidebar(w.delegate, s)
+    Kit.reload(w.table)
+    let wanted = tools_of(s)
+    if wanted != w.tools {
+        w.tools = wanted
+        p.buttons.clear()
+        let (names, items) = (make(c"NSMutableArray"), make(c"NSMutableDictionary"))
+        // One bar across the window, the same on every screen: Back and Forward by the window's
+        // buttons, then the views, then the tools at the end. The sidebar comes and goes under it.
+        for (where, pic, name) in [(s.back, plasma.Symbol.Back, "Back"), (s.forward, plasma.Symbol.Forward, "Forward")] {
+            let b = plasma.Button.icon(pic, name, where ?? plasma.Msg { kind: 0 }).enabled_if(where is .Some(_))
+            let i = tool(b, false, names, items, mut p)
+            Kit.set_navigational(i, true)
+            Kit.set_autovalidates(i, false)
+            Kit.set_enabled(i, where is .Some(_))
+        }
+        w.tabs = .None
+        if s.tabs.len() > 0 {
+            let titles = make(c"NSMutableArray")
+            for t in s.tabs { Kit.push(titles, str_of(t.title)) }
+            let name = str_of("tabs")
+            // One is always chosen.
+            let g = Kit.tab_group(class(c"NSToolbarItemGroup"), name, titles, 0, titles, .Some(p.queue), Kit.sel(c"addObject:"))
+            Kit.set_label(g, str_of("View"))
+            Kit.set_tag(g, TAB)
+            Kit.push(names, name)
+            Kit.put(items, g, name)
+            w.tabs = .Some(g)
+        }
+        Kit.push(names, str_of("NSToolbarFlexibleSpaceItem"))
+        for b in s.tools { let _ = tool(b, false, names, items, mut p) }
+        for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
+        w.fixed = p.buttons.len()
+        Kit.attach(w.delegate, Kit.sel(c"plasmaNames"), .Some(names), 1)
+        Kit.attach(w.delegate, Kit.sel(c"plasmaItems"), .Some(items), 1)
+        let bar = Kit.init_named(Kit.alloc(class(c"NSToolbar")), str_of("main"))
+        Kit.set_delegate(bar, w.delegate)
+        Kit.set_display(bar, 2)
+        Kit.set_toolbar(w.window, bar)
+    } else { p.buttons.truncate(w.fixed) }
+    if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
+}
+
+fn tool(b: plasma.Button, main: bool, names: Obj, items: Obj, mut p: Pressables) -> Obj needs { Kit } {
+    let name = str_of("tool-${p.buttons.len()}")
+    let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
+    Kit.set_label(i, str_of(b.title()))
+    Kit.set_tip(i, str_of(b.title()))
+    if b.symbol() is .Some(s) { Kit.set_image(i, symbol(s, b.title())) } else { Kit.set_title(i, str_of(b.title())) }
+    Kit.set_bordered(i, true)
+    // The prominent style: tinted glass, for the screen's one main action. Before macOS 26 a
+    // toolbar item has no style, and the button stays plain.
+    if main && Kit.responds(i, Kit.sel(c"setStyle:")) { Kit.set_style(i, 1) }
+    wire(i, b, mut p)
+    Kit.push(names, name)
+    Kit.put(items, i, name)
+    i
+}
+
+/// How many parts of a page are built at first and then at once, and how near its end one has to
+/// be for more.
+const FIRST: u64 = 6
+const PART: u64 = 2
+const NEAR: f64 = 120.0
+
+/// Builds the next parts of a long page when the person gets near the end of what is there. What
+/// nobody scrolls to costs neither time nor memory.
+fn extend(mut w: Window, s: plasma.Screen, body: Obj, mut p: Pressables) needs { Kit } {
+    while w.built < s.body.len() {
+        Kit.lay_out(w.page)
+        let seen = Kit.bounds(Kit.clip_of(w.page))
+        if seen.y + seen.height + NEAR < Kit.bounds(w.page).height { return }
+        let end = std.num.min(w.built + PART, s.body.len())
+        add_parts(body, s.body.slice(w.built, end), 20.0, mut p)
+        w.built = end
+    }
+}
+
+fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, mut p: Pressables) -> Obj needs { Kit } {
+    if old is .Some(o) { Kit.remove_view(o) }
+    Kit.set_title(w.window, str_of(s.title))
+    Kit.set_subtitle(w.window, str_of(s.subtitle))
+    w.built = std.num.min(FIRST, s.body.len())
+    let first = heading(s)
+    for v in s.body.slice(0, w.built) { first.push(v.clone()) }
+    let body = stack(first, true, 16.0, 20.0, mut p)
+    Kit.set_auto(body, false)
+    Kit.add_view(w.page, body)
+    for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
+    body
+}
+
+/// Where the page is, at its top: its title and subtitle. The window's own title is hidden, so the
+/// toolbar never moves.
+fn heading(s: plasma.Screen) -> Vec<plasma.View> {
+    let words: Vec<plasma.View> = [plasma.text(s.title, .Title)]
+    if s.subtitle != "" { words.push(plasma.note(s.subtitle)) }
+    let out: Vec<plasma.View> = []
+    out.push(.Column { items: words, space: .Tight })
+    out
+}
+
+/// Asks before anything that can't be undone.
+fn agreed(c: plasma.Confirmation) -> bool needs { Kit } {
+    let (question, detail, confirm) = c.parts()
+    let a = make(c"NSAlert")
+    Kit.set_question(a, str_of(question))
+    Kit.set_detail(a, str_of(detail))
+    Kit.set_destructive(Kit.add_answer(a, str_of(confirm)), true)
+    let _ = Kit.add_answer(a, str_of("Cancel"))
+    Kit.ask(a) == 1000
+}
+
+/// What the screen's field holds now.
+pub fn typed() -> str needs { Kit } {
+    let f = Kit.attached(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField")) ?? return ""
+    // An editor's text is its string; a field's is its value.
+    let text = if Kit.responds(f, Kit.sel(c"string")) { Kit.string_of(f) } else { Kit.value_of(f) }
+    (Kit.utf8(text).to_str() ?? "").clone()
+}
+
+/// Opens a web page in the browser.
+pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(page)) is .Some(u) { let _ = Kit.open_url(Kit.workspace(class(c"NSWorkspace")), u) } }
+
+/// The link that was opened last, once. An app that asks `run` to tell it reads it here.
+pub fn opened_link() -> Option<str> needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let text = (Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaLink")) ?? return .None).to_str() ?? "").clone()
+    Kit.attach(app, Kit.sel(c"plasmaLink"), .None, 1)
+    .Some(text)
+}
+
+/// Runs a Mac app: `draw` turns its state into a screen, `on` changes the state when something is
+/// pressed. `link` is what `on` hears when a link to the app was opened. Returns when the window
+/// is closed.
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None) needs { Kit } {
+    define_classes()
+    let app = Kit.app(class(c"NSApplication"))
+    let _ = Kit.set_policy(app, 0)
+    menus(app, name)
+    let s = draw(state)
+    let p = Pressables { queue: make(c"NSMutableArray"), buttons: [] }
+    let w = open_window(p)
+    arrange(mut w, s, mut p)
+    let body = show_page(mut w, s, .None, mut p)
+    Kit.set_delegate(app, w.delegate)
+    Kit.finish_launching(app)
+    Kit.center(w.window)
+    Kit.show(w.window, .None)
+    Kit.activate(app, true)
+    let mode = make(c"NSMutableArray")
+    Kit.push(mode, str_of("kCFRunLoopDefaultMode"))
+    let at = s.selected
+    while Kit.visible(w.window) {
+        let pool = Kit.pool_push()
+        let changed = false
+        let until = if s.follow is .Some(_) { Kit.date_in(class(c"NSDate"), 2.0) } else { Kit.distant_future(class(c"NSDate")) }
+        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { Kit.send_event(app, e) } else if s.follow is .Some(m) {
+            on(mut state, m)
+            changed = true
+        }
+        Kit.update_windows(app)
+        if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
+        let row = Kit.selected_row(w.table)
+        if row >= 0 && row.to_u64() != at && row.to_u64() < s.places.len() {
+            at = row.to_u64()
+            on(mut state, s.places[at].message)
+            changed = true
+        }
+        // Which view the switch shows, read from the switch itself: before macOS 26 a press sends
+        // the segment, which has no tag, instead of the group.
+        if w.tabs is .Some(g) {
+            let t = Kit.tab(g)
+            if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
+        }
+        for i in 0..Kit.count(w.queue) {
+            let tag = Kit.tag(Kit.at(w.queue, i))
+            if tag >= CHOICE && tag < CHOICE + s.choices.len().to_i64() || tag == ORDER_BY {
+                let c = if tag == ORDER_BY { if s.order is .Some(o) { o.by.clone() } else { continue } } else { s.choices[(tag - CHOICE).to_u64()].clone() }
+                // A pull-down's first item is its title, so the picks start at 1.
+                let k = Kit.chosen(Kit.at(w.queue, i)) - 1
+                if k >= 0 && k.to_u64() < c.picks.len() && k.to_u64() != c.chosen { on(mut state, c.picks[k.to_u64()].message); changed = true }
+                // The sort chosen again runs the other way.
+                if tag == ORDER_BY && k >= 0 && k.to_u64() == c.chosen { if s.order is .Some(o) { on(mut state, o.flip); changed = true } }
+                continue
+            }
+            if tag >= DOT && tag < DOT + s.choices.len().to_i64() { if s.choices[(tag - DOT).to_u64()].open is .Some(m) { on(mut state, m); changed = true }; continue }
+            if tag == TAB {
+                let t = Kit.tab(Kit.at(w.queue, i))
+                if t >= 0 && t.to_u64() < s.tabs.len() { on(mut state, s.tabs[t.to_u64()].message); changed = true }
+                continue
+            }
+            if tag < 1 || tag.to_u64() > p.buttons.len() { continue }
+            let hit = p.buttons[tag.to_u64() - 1]
+            let go = if hit.confirm is .Some(c) { agreed(c) } else { true }
+            if go { on(mut state, hit.message); changed = true }
+        }
+        Kit.clear(w.queue)
+        if changed {
+            let next = draw(state)
+            // Drawing again scrolls back to the top, so not without a reason.
+            if next != s {
+                s = next
+                at = s.selected
+                arrange(mut w, s, mut p)
+                body = show_page(mut w, s, .Some(body), mut p)
+            } else if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
+        }
+        extend(mut w, s, body, mut p)
+        Kit.pool_pop(pool)
+    }
+}

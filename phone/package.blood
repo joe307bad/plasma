@@ -1,0 +1,45 @@
+/// `plasma.phone`: draws a `plasma.Screen` on iPhone with UIKit's own controls, straight from Blood.
+/// The navigation bar and buttons are Apple's, so Liquid Glass, Dynamic Type, dark mode and
+/// VoiceOver come with them.
+Package {
+    name: "plasma.phone"
+    src: "."
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "objc_*", "class_addMethod", "class_addProtocol", "sel_registerName", "UIApplicationMain", "UTF8String", "mainBundle", "bundlePath", "plasma_phone_*", "@indirect",
+            "addArrangedSubview:", "addObject:", "addSubview:", "addTarget:action:forControlEvents:",
+            "alloc", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
+            "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentLayoutGuide", "count",
+            "defaultContentConfiguration", "deselectRowAtIndexPath:animated:", "frameLayoutGuide", "glassButtonConfiguration",
+            "heightAnchor", "init", "initWithFrame:style:", "initWithImage:",
+            "initWithImage:style:target:action:", "initWithRootViewController:", "initWithTitle:style:target:action:", "initWithWindowScene:",
+            "integerForKey:", "labelColor", "layer", "leadingAnchor",
+            "makeKeyAndVisible", "navigationBar", "navigationItem", "numberWithUnsignedLongLong:",
+            "objectAtIndex:", "objectForKey:", "preferredFontForTextStyle:", "pushViewController:animated:",
+            "removeFromSuperview", "row", "secondaryLabelColor", "secondarySystemGroupedBackgroundColor",
+            "separatorColor", "setAccessibilityLabel:", "setAccessibilityTraits:", "setAccessoryType:",
+            "setActive:", "setAdjustsFontForContentSizeCategory:", "setAlignment:", "setAlwaysBounceVertical:",
+            "setAxis:", "setBackgroundColor:", "setContentCompressionResistancePriority:forAxis:", "setContentConfiguration:",
+            "setContentHuggingPriority:forAxis:", "setCornerRadius:", "setDataSource:", "setDelegate:",
+            "setDirectionalLayoutMargins:", "setEnabled:", "setFont:", "setImage:",
+            "setIsAccessibilityElement:", "setLargeTitleDisplayMode:", "setLayoutMarginsRelativeArrangement:", "setNumberOfLines:",
+            "setPreferredSymbolConfiguration:", "setPrefersLargeTitles:", "setProgress:", "setProgressTintColor:",
+            "setRightBarButtonItems:", "setRootViewController:", "setSpacing:", "setSubtitle:",
+            "setTag:", "setText:", "setTextColor:", "setTintColor:",
+            "setTitle:", "setTranslatesAutoresizingMaskIntoConstraints:", "standardUserDefaults", "stringWithUTF8String:",
+            "systemGreenColor", "systemGroupedBackgroundColor", "systemImageNamed:", "systemOrangeColor", "systemYellowColor",
+            "systemRedColor", "tag", "tintColor", "topAnchor",
+            "topViewController", "trailingAnchor", "unsignedLongLongValue", "view",
+            "popToRootViewControllerAnimated:", "plainButtonConfiguration", "setImagePadding:", "setBaseForegroundColor:", "setContentInsets:", "setContentHorizontalAlignment:",
+            "constraintGreaterThanOrEqualToConstant:", "widthAnchor", "accessibilityLabel", "object_getClassName", "contentView", "bounds", "isHidden", "isKindOfClass:",
+            "performSelector:withObject:afterDelay:", "URLContexts", "allObjects", "URL", "absoluteString",
+            "centerYAnchor", "imageWithTintColor:renderingMode:",
+            "sharedApplication", "dictionary", "URLWithString:", "openURL:options:completionHandler:",
+            "setPlaceholder:", "setBorderStyle:", "setKeyboardType:", "setAutocapitalizationType:", "setAutocorrectionType:",
+            "setViewControllers:", "viewControllers", "setSelectedIndex:", "initWithTitle:image:tag:", "setTabBarItem:",
+            "layoutIfNeeded", "sizeThatFits:", "subviews", "text", "imageWithContentsOfFile:", "setContentMode:",
+        ]
+    }
+    deps: [Dep { name: "plasma" }]
+}

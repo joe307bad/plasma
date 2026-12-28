@@ -1,0 +1,7 @@
+//! accepted: proves that the refusals above are refused for their own reason
+fn good() -> plasma.Screen {
+    let s = plasma.Screen.new("Fine", plasma.Primary.action(plasma.Button.new("Run", plasma.Msg { kind: 1 })))
+    s.tools.push(plasma.Button.destructive("Delete", plasma.Msg { kind: 2 }, plasma.Confirmation.new("Delete it?", "This can't be undone.", "Delete")))
+    s.body.push(.Row { items: [.Image { symbol: .Trash, color: .Label, spoken: .Decorative }, plasma.text("Hi", .Body)], space: .Snug })
+    s
+}

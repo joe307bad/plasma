@@ -1,0 +1,2 @@
+//! refused: an icon-only button without a title
+fn bad() -> plasma.Button { plasma.Button.icon(.Trash, plasma.Msg { kind: 1 }) }

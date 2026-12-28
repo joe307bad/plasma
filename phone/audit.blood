@@ -1,0 +1,79 @@
+/// The guidelines that depend on layout, checked on the real views once they're laid out: nothing
+/// clipped at any text size, controls big enough to tap, and a name for VoiceOver on each.
+namespace plasma.phone
+
+struct Audit { texts: u64 = 0, controls: u64 = 0, problems: Vec<str> = [] }
+
+const SMALLEST_TAP: f64 = 44.0
+
+fn told(o: Option<Obj>) -> str needs { Kit } { match o { .Some(s) => (Kit.utf8(s).to_str() ?? "").clone(), .None => "" } }
+
+fn inspect(v: Obj, inside_of: str, width: f64, mut a: Audit) needs { Kit } {
+    if Kit.is_hidden(v) { return }
+    let box = Kit.bounds(v)
+    let kind = Kit.class_name(v).to_str() ?? ""
+    let path = "$inside_of/$kind"
+    // UIKit's own fade under a bar: its picture is wider than the screen, and nobody put it there.
+    if kind.contains("ScrollEdgeEffect") { return }
+    // UIKit's private views, such as the blur behind a bar, may reach past the edges.
+    if box.width > width + 0.5 && !kind.starts_with("_") { a.problems.push("$path is ${box.width.to_i64()} points wide on a screen of ${width.to_i64()}") }
+    if Kit.is_kind(v, class(c"UILabel")) {
+        a.texts += 1
+        let text = told(Kit.text(v))
+        let needs_size = Kit.fits(v, Size { width: box.width, height: 100000.0 })
+        if text != "" && (needs_size.height > box.height + 1.0 || needs_size.width > box.width + 1.0) { a.problems.push("\"$text\" is cut off") }
+        return
+    }
+    // A row is tapped as a whole, and its arrow is part of it.
+    if Kit.is_kind(v, class(c"UITableViewCell")) {
+        a.controls += 1
+        if box.height < SMALLEST_TAP { a.problems.push("a row is ${box.height.to_i64()} points high, too small to tap") }
+        inspect(Kit.cell_view(v), path, width, mut a)
+        return
+    }
+    if Kit.is_kind(v, class(c"UIControl")) && !Kit.is_kind(v, class(c"UIProgressView")) {
+        a.controls += 1
+        let name = told(Kit.spoken(v))
+        if box.width < SMALLEST_TAP || box.height < SMALLEST_TAP { a.problems.push("\"$name\" is ${box.width.to_i64()} by ${box.height.to_i64()} points, too small to tap") }
+        if name == "" { a.problems.push("a control has no name for VoiceOver") }
+        // A line that is typed in scrolls; its insides are UIKit's.
+        if Kit.is_kind(v, class(c"UITextField")) { return }
+    }
+    let inside = Kit.subviews(v)
+    for i in 0..Kit.count(inside) { inspect(Kit.at(inside, i), path, width, mut a) }
+}
+
+/// Whether the app was launched to check itself, with `-PlasmaAudit 1`.
+pub fn auditing() -> bool needs { Kit } { Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaAudit")) is .Some(_) }
+
+/// The kinds of view inside one, for when it isn't what it should be.
+fn parts(v: Obj, depth: u64) -> str needs { Kit } {
+    let out = "${Kit.class_name(v).to_str() ?? ""} ${Kit.bounds(v).width.to_i64()}x${Kit.bounds(v).height.to_i64()}"
+    if depth == 0 { return out }
+    let inside = Kit.subviews(v)
+    for i in 0..std.num.min(Kit.count(inside), 6) { out.push(" (${parts(Kit.at(inside, i), depth - 1)})") }
+    out
+}
+
+/// What is wrong with the screen on top. The bar and its buttons are laid out by UIKit itself and
+/// aren't measured.
+pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
+    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return ["there is no screen"]
+    let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return ["there is no window"]
+    Kit.lay_out(w)
+    let top = Kit.top_controller(nav)
+    let page = Kit.view(top)
+    Kit.lay_out(page)
+    let a = Audit {}
+    let width = Kit.bounds(page).width
+    if Kit.attached(top, Kit.sel(c"plasmaBody")) is .Some(scroll) {
+        // A table's rows are inside a view of UIKit's. Another scroll view also holds decorations of
+        // UIKit's; what Plasma drew there is all in one stack.
+        if Kit.is_kind(scroll, class(c"UITableView")) { inspect(scroll, "", width, mut a) } else {
+            let inside = Kit.subviews(scroll)
+            for i in 0..Kit.count(inside) { let v = Kit.at(inside, i); if Kit.is_kind(v, class(c"UIStackView")) { inspect(v, "", width, mut a) } }
+        }
+    } else { inspect(page, "", width, mut a) }
+    if a.texts == 0 { a.problems.push("there was nothing to check in ${parts(page, 5)}") }
+    a.problems
+}

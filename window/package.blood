@@ -1,0 +1,11 @@
+/// `plasma.window`: how long an app takes to put its first window on screen, for any Mac app.
+Package {
+    name: "plasma.window"
+    src: "."
+    entry: "plasma.window.main"
+    caps: [.Clock, .Env, .Process, .Stdio]
+    ffi: Ffi {
+        symbols: ["CGWindowListCopyWindowInfo", "CFRelease", "NSString", "objc_autoreleasePoolPush", "objc_autoreleasePoolPop", "stringWithUTF8String:", "count", "objectAtIndex:", "objectForKey:", "isEqualToString:", "doubleValue", "intValue"]
+        macos: Link { frameworks: ["CoreGraphics", "Foundation"] }
+    }
+}

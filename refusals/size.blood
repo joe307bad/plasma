@@ -1,0 +1,2 @@
+//! refused: a font size instead of a text style
+fn bad() -> plasma.View { .Text { text: "Hi", style: 13, color: .Label } }

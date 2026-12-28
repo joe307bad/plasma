@@ -1,0 +1,2 @@
+//! refused: a destructive button without a confirmation
+fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kind: 1 }) }

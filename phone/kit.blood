@@ -1,0 +1,189 @@
+/// The UIKit calls Plasma makes on iPhone, and the classes UIKit calls back.
+namespace plasma.phone
+
+@derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
+@derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
+@derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
+@derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
+@derive(Copy) @repr(C) pub struct Insets { top: f64, leading: f64, bottom: f64, trailing: f64 }
+
+/// Blood counts iOS as part of the Mac family here; only iPhone builds link this.
+@target(os: "macos")
+pub extern service Kit {
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
+    fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
+    fn protocol_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getProtocol"
+    fn conform(c: Obj, p: Obj) -> bool = "class_addProtocol"
+    fn new_class(parent: Obj, name: std.ffi.CStr, extra: u64) -> Option<Obj> = "objc_allocateClassPair"
+    fn register(c: Obj) = "objc_registerClassPair"
+    fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
+    fn attached(o: Obj, key: Sel) -> Option<Obj> = "objc_getAssociatedObject"
+    fn main_loop(count: i32, words: u64, app: Option<Obj>, delegate: Obj) -> i32 = "UIApplicationMain"
+
+    fn add_ready(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> bool>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_scene(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_press(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_count(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_cell(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_choose(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_phone_ready") fn ready_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> bool>
+    @c_symbol("plasma_phone_rows") fn rows_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
+    fn add_tab(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_phone_awake") fn awake_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_tab") fn tab_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_phone_row") fn row_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>
+
+    @objc("alloc") fn alloc(c: Obj) -> Obj
+    @objc("init") fn init(o: Obj) -> Obj
+    @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
+    @objc("UTF8String") fn utf8(s: Obj) -> std.ffi.CStr
+    @objc("mainBundle") fn bundle(c: Obj) -> Obj
+    @objc("bundlePath") fn bundle_path(b: Obj) -> Obj
+    @objc("count") fn count(a: Obj) -> u64
+    @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
+    @objc("addObject:") fn push(a: Obj, o: Obj)
+    @objc("numberWithUnsignedLongLong:") fn number(c: Obj, n: u64) -> Obj
+    @objc("unsignedLongLongValue") fn value(n: Obj) -> u64
+    @objc("standardUserDefaults") fn defaults(c: Obj) -> Obj
+    @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
+    @objc("integerForKey:") fn integer(d: Obj, key: Obj) -> i64
+    @objc("tag") fn tag(o: Obj) -> i64
+    @objc("setTag:") fn set_tag(o: Obj, tag: i64)
+    @objc("row") fn row(path: Obj) -> i64
+
+    @objc("initWithWindowScene:") fn init_window(w: Obj, scene: Obj) -> Obj
+    @objc("setRootViewController:") fn set_root(w: Obj, c: Obj)
+    @objc("makeKeyAndVisible") fn show(w: Obj)
+    @objc("initWithRootViewController:") fn init_navigation(n: Obj, root: Obj) -> Obj
+    @objc("pushViewController:animated:") fn go(n: Obj, c: Obj, animated: bool)
+    @objc("popToRootViewControllerAnimated:") fn pop_all(n: Obj, animated: bool) -> Option<Obj>
+    @objc("topViewController") fn top_controller(n: Obj) -> Obj
+    @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+    @objc("URLContexts") fn contexts(options: Obj) -> Option<Obj>
+    @objc("allObjects") fn everything(set: Obj) -> Obj
+    @objc("URL") fn url(context: Obj) -> Obj
+    @objc("absoluteString") fn address(u: Obj) -> Obj
+    @objc("setViewControllers:") fn set_roots(t: Obj, all: Obj)
+    @objc("viewControllers") fn roots(t: Obj) -> Obj
+    @objc("setSelectedIndex:") fn set_tab(t: Obj, i: u64)
+    @objc("initWithTitle:image:tag:") fn init_tab(i: Obj, title: Obj, image: Option<Obj>, tag: i64) -> Obj
+    @objc("setTabBarItem:") fn set_tab_item(c: Obj, i: Obj)
+    @objc("navigationBar") fn bar(n: Obj) -> Obj
+    @objc("setPrefersLargeTitles:") fn set_large(b: Obj, yes: bool)
+    @objc("navigationItem") fn item(c: Obj) -> Obj
+    @objc("setTitle:") fn set_title(c: Obj, t: Obj)
+    @objc("setSubtitle:") fn set_subtitle(i: Obj, t: Obj)
+    @objc("setLargeTitleDisplayMode:") fn set_title_mode(i: Obj, mode: i64)
+    @objc("setRightBarButtonItems:") fn set_buttons(i: Obj, all: Obj)
+    @objc("initWithImage:style:target:action:") fn init_bar_image(b: Obj, image: Option<Obj>, style: i64, target: Obj, action: Sel) -> Obj
+    @objc("initWithTitle:style:target:action:") fn init_bar_title(b: Obj, title: Obj, style: i64, target: Obj, action: Sel) -> Obj
+    @objc("setEnabled:") fn set_enabled(o: Obj, yes: bool)
+
+    @objc("view") fn view(c: Obj) -> Obj
+    @objc("addSubview:") fn add_view(v: Obj, child: Obj)
+    @objc("removeFromSuperview") fn remove_view(v: Obj)
+    @objc("setBackgroundColor:") fn set_background(v: Obj, c: Obj)
+    @objc("setTranslatesAutoresizingMaskIntoConstraints:") fn set_auto(v: Obj, yes: bool)
+    @objc("topAnchor") fn top(v: Obj) -> Obj
+    @objc("bottomAnchor") fn bottom(v: Obj) -> Obj
+    @objc("leadingAnchor") fn leading(v: Obj) -> Obj
+    @objc("trailingAnchor") fn trailing(v: Obj) -> Obj
+    @objc("centerYAnchor") fn middle(v: Obj) -> Obj
+    @objc("imageWithTintColor:renderingMode:") fn tinted(i: Obj, c: Obj, mode: i64) -> Obj
+    @objc("sharedApplication") fn running(c: Obj) -> Obj
+    @objc("dictionary") fn nothing(c: Obj) -> Obj
+    @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
+    @objc("openURL:options:completionHandler:") fn open_url(a: Obj, url: Obj, options: Obj, then: Option<Obj>)
+    @objc("setPlaceholder:") fn set_hint(o: Obj, t: Obj)
+    @objc("setBorderStyle:") fn set_border(o: Obj, style: i64)
+    @objc("setKeyboardType:") fn set_keyboard(o: Obj, kind: i64)
+    @objc("setAutocapitalizationType:") fn set_capitals(o: Obj, kind: i64)
+    @objc("setAutocorrectionType:") fn set_correction(o: Obj, kind: i64)
+    @objc("widthAnchor") fn width(v: Obj) -> Obj
+    @objc("constraintEqualToAnchor:constant:") fn pin(a: Obj, b: Obj, by: f64) -> Obj
+    @objc("setActive:") fn set_active(c: Obj, yes: bool)
+    @objc("contentLayoutGuide") fn content(s: Obj) -> Obj
+    @objc("frameLayoutGuide") fn frame(s: Obj) -> Obj
+    @objc("setAlwaysBounceVertical:") fn set_bounce(s: Obj, yes: bool)
+    @objc("layer") fn layer(v: Obj) -> Obj
+    @objc("setCornerRadius:") fn set_radius(l: Obj, points: f64)
+
+    @objc("initWithFrame:style:") fn init_table(t: Obj, move r: Rect, style: i64) -> Obj
+    @objc("setDataSource:") fn set_source(t: Obj, d: Obj)
+    @objc("setDelegate:") fn set_delegate(t: Obj, d: Obj)
+    @objc("defaultContentConfiguration") fn cell_content(c: Obj) -> Obj
+    @objc("setContentConfiguration:") fn set_cell_content(c: Obj, content: Obj)
+    @objc("setText:") fn set_text(o: Obj, t: Obj)
+    @objc("setImage:") fn set_image(o: Obj, i: Option<Obj>)
+    @objc("setAccessoryType:") fn set_accessory(c: Obj, kind: i64)
+    @objc("deselectRowAtIndexPath:animated:") fn deselect(t: Obj, path: Obj, animated: bool)
+
+    @objc("setAxis:") fn set_axis(s: Obj, way: i64)
+    @objc("setAlignment:") fn set_alignment(s: Obj, a: i64)
+    @objc("setSpacing:") fn set_spacing(s: Obj, points: f64)
+    @objc("addArrangedSubview:") fn add_arranged(s: Obj, v: Obj)
+    @objc("setLayoutMarginsRelativeArrangement:") fn use_margins(s: Obj, yes: bool)
+    @objc("setDirectionalLayoutMargins:") fn set_margins(s: Obj, move i: Insets)
+    @objc("setContentHuggingPriority:forAxis:") fn set_hug(v: Obj, priority: f32, way: i64)
+    @objc("setContentCompressionResistancePriority:forAxis:") fn set_resist(v: Obj, priority: f32, way: i64)
+
+    @objc("setFont:") fn set_font(o: Obj, f: Obj)
+    @objc("setAdjustsFontForContentSizeCategory:") fn set_scales(o: Obj, yes: bool)
+    @objc("setNumberOfLines:") fn set_lines(o: Obj, n: i64)
+    @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
+    @objc("setTintColor:") fn set_tint(o: Obj, c: Obj)
+    @objc("preferredFontForTextStyle:") fn font(c: Obj, style: Obj) -> Obj
+    @objc("configurationWithTextStyle:") fn symbol_size(c: Obj, style: Obj) -> Obj
+    @objc("setPreferredSymbolConfiguration:") fn set_symbol_size(v: Obj, c: Obj)
+    @objc("labelColor") fn color_label(c: Obj) -> Obj
+    @objc("secondaryLabelColor") fn color_secondary(c: Obj) -> Obj
+    @objc("tintColor") fn color_accent(c: Obj) -> Obj
+    @objc("systemGreenColor") fn color_green(c: Obj) -> Obj
+    @objc("systemYellowColor") fn color_yellow(c: Obj) -> Obj
+    @objc("systemOrangeColor") fn color_orange(c: Obj) -> Obj
+    @objc("systemRedColor") fn color_red(c: Obj) -> Obj
+    @objc("separatorColor") fn color_line(c: Obj) -> Obj
+    @objc("systemGroupedBackgroundColor") fn color_page(c: Obj) -> Obj
+    @objc("secondarySystemGroupedBackgroundColor") fn color_card(c: Obj) -> Obj
+    @objc("systemImageNamed:") fn symbol(c: Obj, name: Obj) -> Option<Obj>
+    @objc("initWithImage:") fn init_image(v: Obj, i: Option<Obj>) -> Obj
+    @objc("setProgress:") fn set_progress(p: Obj, v: f32)
+    @objc("setProgressTintColor:") fn set_progress_color(p: Obj, c: Obj)
+    @objc("constraintEqualToConstant:") fn exactly(a: Obj, points: f64) -> Obj
+    @objc("heightAnchor") fn height(v: Obj) -> Obj
+    @objc("imageWithContentsOfFile:") fn image_file(c: Obj, path: Obj) -> Option<Obj>
+    @objc("setContentMode:") fn set_content_mode(v: Obj, mode: i64)
+
+    @objc("glassButtonConfiguration") fn glass(c: Obj) -> Obj
+    @objc("plainButtonConfiguration") fn plain(c: Obj) -> Obj
+    @objc("setImagePadding:") fn set_image_gap(c: Obj, points: f64)
+    @objc("setBaseForegroundColor:") fn set_text_color_base(c: Obj, color: Obj)
+    @objc("setContentInsets:") fn set_insets(c: Obj, move i: Insets)
+    @objc("setContentHorizontalAlignment:") fn set_across(b: Obj, how: i64)
+    @objc("constraintGreaterThanOrEqualToConstant:") fn at_least(a: Obj, points: f64) -> Obj
+    @objc("buttonWithConfiguration:primaryAction:") fn button(c: Obj, look: Obj, action: Option<Obj>) -> Obj
+    @objc("addTarget:action:forControlEvents:") fn on_press(b: Obj, target: Obj, action: Sel, events: u64)
+
+    fn class_name(o: Obj) -> std.ffi.CStr = "object_getClassName"
+    @objc("contentView") fn cell_view(c: Obj) -> Obj
+    @objc("layoutIfNeeded") fn lay_out(v: Obj)
+    @objc("subviews") fn subviews(v: Obj) -> Obj
+    @objc("bounds") fn bounds(v: Obj) -> Rect
+    @objc("sizeThatFits:") fn fits(v: Obj, move s: Size) -> Size
+    @objc("isKindOfClass:") fn is_kind(o: Obj, c: Obj) -> bool
+    @objc("isHidden") fn is_hidden(v: Obj) -> bool
+    @objc("text") fn text(l: Obj) -> Option<Obj>
+    @objc("accessibilityLabel") fn spoken(v: Obj) -> Option<Obj>
+    @objc("setAccessibilityLabel:") fn set_spoken(v: Obj, text: Option<Obj>)
+    @objc("setIsAccessibilityElement:") fn set_is_spoken(v: Obj, yes: bool)
+    @objc("setAccessibilityTraits:") fn set_traits(v: Obj, traits: u64)
+}
+
+/// Every class named here ships with iOS 26.
+fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }
+fn make(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.init(Kit.alloc(class(name))) }
+
+fn str_of(text: str) -> Obj needs { Kit } {
+    let end = std.bytes.find_byte(text, 0, text.len(), 0)
+    provide { std.mem.Arena } { Kit.string(class(c"NSString"), std.ffi.CStr.from_str(text[..end]) ?? c"") }
+}

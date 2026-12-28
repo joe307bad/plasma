@@ -1,0 +1,129 @@
+/// The guidelines that depend on what a screen says at run time. Runs headless in tests.
+namespace plasma
+
+@derive(Eq, Show)
+pub struct Finding { pub rule: str, pub about: str }
+
+const MAX_BUTTON: u64 = 24
+const MAX_TOOLS: u64 = 5
+
+fn small_word(w: str) -> bool { for s in ["a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"] { if s == w { return true } }; false }
+
+/// Buttons use title case: "Run Again", "Save as Draft".
+pub fn is_title_case(text: str) -> bool {
+    let first = true
+    for w in text.split(" ") {
+        if w == "" { continue }
+        let b = w.byte(0)
+        if b >= 97 && b <= 122 && (first || !small_word(w)) { return false }
+        first = false
+    }
+    true
+}
+
+fn button(b: Button, mut out: Vec<Finding>) {
+    if b.title.len() > MAX_BUTTON { out.push(Finding { rule: "button titles are short", about: b.title.clone() }) }
+    if !is_title_case(b.title) { out.push(Finding { rule: "button titles use title case", about: b.title.clone() }) }
+    if b.title.ends_with(".") { out.push(Finding { rule: "button titles have no full stop", about: b.title.clone() }) }
+}
+
+/// A picture or a video that VoiceOver can't describe is no use to somebody who can't see it.
+fn shown(s: Spoken, mut out: Vec<Finding>) {
+    let said: str = match s { .Says { text } => text.clone(), .Decorative => "" }
+    if said == "" { out.push(Finding { rule: "pictures and videos say what they show", about: "Picture" }) }
+}
+
+fn view(v: View, depth: u64, mut out: Vec<Finding>) {
+    if depth > 6 { out.push(Finding { rule: "screens stay shallow", about: "more than 6 levels" }); return }
+    match v {
+        .Text { text, .. } => if text == "" { out.push(Finding { rule: "no empty text", about: "Text" }) }
+        .Image { spoken, .. } => if spoken is .Says { text } { if text == "" { out.push(Finding { rule: "pictures say what they mean", about: "Image" }) } }
+        .Row { items, .. } => for i in items { view(i, depth + 1, mut out) }
+        .Column { items, .. } => for i in items { view(i, depth + 1, mut out) }
+        .Group { title, items } => {
+            if items.len() == 0 { out.push(Finding { rule: "no empty groups", about: title.clone() }) }
+            for i in items { view(i, depth + 1, mut out) }
+        }
+        .Meter { label, value, most, reads, .. } => {
+            if label == "" || reads == "" { out.push(Finding { rule: "bars are never colour and length alone", about: label.clone() }) }
+            if !(value >= 0.0 && value <= most) { out.push(Finding { rule: "a bar stays inside its scale", about: label.clone() }) }
+        }
+        .Press { button: b } => button(b, mut out)
+        .Link { title, spoken, .. } => {
+            if title == "" { out.push(Finding { rule: "every link has a name", about: "Link" }) }
+            if spoken is .Says { text } { if text == "" { out.push(Finding { rule: "pictures say what they mean", about: title.clone() }) } }
+        }
+        .Field { label, .. } => if label == "" { out.push(Finding { rule: "every field has a name", about: "Field" }) }
+        .Sections { items, chosen, body } => {
+            if items.is_empty() || chosen >= items.len() { out.push(Finding { rule: "sections show which one is open", about: "Sections" }) }
+            for t in items { if t.title == "" { out.push(Finding { rule: "sections show which one is open", about: "Sections" }) } }
+            for v in body { view(v, depth + 1, mut out) }
+        }
+        .Editor { label, .. } => if label == "" { out.push(Finding { rule: "every field has a name", about: "Editor" }) }
+        .Steps { items } => {
+            if items.is_empty() || items.len() > 8 { out.push(Finding { rule: "one to eight steps", about: "Steps" }) }
+            for i in items { if i.title == "" || i.state == "" { out.push(Finding { rule: "steps say their name and state", about: i.title.clone() }) } }
+        }
+        .Picture { spoken, .. } => shown(spoken, mut out)
+        .Video { spoken, .. } => shown(spoken, mut out)
+        .Table { first, columns, lines } => {
+            if first == "" || columns.is_empty() { out.push(Finding { rule: "a table names its columns", about: "Table" }) }
+            for c in columns { if c.title == "" { out.push(Finding { rule: "a table names its columns", about: "Table" }) } }
+            for l in lines {
+                if l.title == "" || l.cells.len() != columns.len() { out.push(Finding { rule: "a table's lines have a name and a cell for each column", about: l.title.clone() }) }
+                for c in l.cells { if c is .Dot { spoken, .. } { if spoken == "" { out.push(Finding { rule: "dots are never colour alone", about: l.title.clone() }) } } }
+            }
+        }
+        .Divider | .Gap => {}
+    }
+}
+
+pub fn audit(s: Screen) -> Vec<Finding> {
+    let out: Vec<Finding> = []
+    if s.tools.len() > MAX_TOOLS { out.push(Finding { rule: "at most $MAX_TOOLS toolbar buttons", about: s.title.clone() }) }
+    let all = s.choices.clone()
+    if s.order is .Some(o) { all.push(o.by.clone()) }
+    for c in all {
+        if c.label == "" || c.picks.is_empty() || c.chosen >= c.picks.len() { out.push(Finding { rule: "a choice has a name, options, and one of them chosen", about: c.label.clone() }) }
+        for k in c.picks { if k.title == "" { out.push(Finding { rule: "a choice has a name, options, and one of them chosen", about: c.label.clone() }) } }
+    }
+    if s.places.len() > 0 && s.selected >= s.places.len() && s.choices.is_empty() { out.push(Finding { rule: "the sidebar shows where you are", about: s.title.clone() }) }
+    if s.tabs.len() == 1 || s.tabs.len() > 5 { out.push(Finding { rule: "two to five main views, or none", about: s.title.clone() }) }
+    if s.tabs.len() > 0 && s.tab >= s.tabs.len() { out.push(Finding { rule: "the tabs show where you are", about: s.title.clone() }) }
+    for t in s.tabs { if t.title == "" || t.title.contains(" ") { out.push(Finding { rule: "a tab's name is one word", about: t.title.clone() }) } }
+    let above: u64 = 0
+    for i in 0..s.places.len() {
+        let p = s.places[i]
+        if p.title == "" { out.push(Finding { rule: "every place has a name", about: s.title.clone() }) }
+        if p.level > 2 || (i == 0 && p.level > 0) || p.level > above + 1 { out.push(Finding { rule: "places nest one level at a time, three at most", about: p.title.clone() }) }
+        above = p.level
+    }
+    for t in s.tools { button(t, mut out) }
+    for p in s.primary { button(p, mut out) }
+    for v in s.body { view(v, 0, mut out) }
+    out
+}
+
+test "a good screen has no findings" {
+    let s = Screen.new("Vessel", Primary.action(Button.new("Run Again", Msg { kind: 1 })))
+    s.body.push(.Group { title: "Speed", items: [.Meter { label: "vessel", value: 1.0, most: 2.0, reads: "1 ms", color: .Good }] })
+    assert audit(s) == []
+}
+
+test "each run-time rule is caught" {
+    let s = Screen.new("Vessel", Primary.action(Button.new("run it again right now please.", Msg { kind: 1 })))
+    s.selected = 3
+    s.places.push(Place { title: "", symbol: .Leaf, message: Msg { kind: 1 } })
+    s.body.push(text("", .Body))
+    s.body.push(.Image { symbol: .Leaf, color: .Good, spoken: .Says { text: "" } })
+    s.body.push(.Group { title: "Empty", items: [] })
+    s.body.push(.Meter { label: "x", value: 3.0, most: 2.0, reads: "", color: .Bad })
+    s.body.push(.Steps { items: [Step { title: "", symbol: .Check, color: .Good, state: "" }] })
+    s.tabs.push(Tab { title: "All of it", symbol: .List, message: Msg { kind: 1 } })
+    s.choices.push(Choice { label: "", picks: [] })
+    assert audit(s).len() == 13
+}
+
+test "title case knows its small words" {
+    assert is_title_case("Save as Draft") && is_title_case("Run") && !is_title_case("Run again") && !is_title_case("run")
+}

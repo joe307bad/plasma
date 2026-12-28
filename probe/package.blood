@@ -1,0 +1,17 @@
+/// Proves the approach Plasma rests on: Blood driving AppKit's own controls and Liquid Glass
+/// directly, with no Swift or Objective-C source.
+Package {
+    name: "plasma.probe"
+    src: "."
+    entry: "plasma.probe.main"
+    ffi: Ffi {
+        symbols: [
+            "NSApplication", "NSWindow", "NSGlassEffectView", "NSButton", "NSTextField", "NSString", "NSView",
+            "sharedApplication", "setActivationPolicy:", "activateIgnoringOtherApps:", "run",
+            "alloc", "initWithContentRect:styleMask:backing:defer:", "setTitle:", "setTitlebarAppearsTransparent:",
+            "makeKeyAndOrderFront:", "contentView", "addSubview:", "initWithFrame:", "setContentView:", "setCornerRadius:",
+            "labelWithString:", "setFrame:", "buttonWithTitle:target:action:", "setBezelStyle:", "stringWithUTF8String:",
+        ]
+        macos: Link { frameworks: ["AppKit"] }
+    }
+}

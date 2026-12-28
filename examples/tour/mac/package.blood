@@ -1,0 +1,8 @@
+/// The Plasma Tour for macOS.
+Package {
+    name: "tour.mac"
+    src: "."
+    entry: "tour.mac.main"
+    caps: [.Env, .Stdio]
+    deps: [Dep { name: "tour" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+}

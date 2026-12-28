@@ -1,0 +1,7 @@
+/// `plasma`: what an app's screen says, as types that can't say what Apple's Human Interface
+/// Guidelines forbid. Pure: no platform code, no I/O. `plasma.mac` and `plasma.phone` draw it.
+Package {
+    name: "plasma"
+    src: "."
+    caps: []
+}

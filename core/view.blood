@@ -1,0 +1,207 @@
+namespace plasma
+
+/// What a press means to the app: which kind of thing happened, and to which item.
+@derive(Copy, Eq, Show)
+pub struct Msg { pub kind: u32, pub arg: u64 = 0 }
+
+/// What VoiceOver says for a picture. Choosing is not optional.
+@derive(Eq, Show)
+pub enum Spoken { Says { text: str }, Decorative }
+
+/// The question asked before something that can't be undone.
+@derive(Eq, Show)
+pub struct Confirmation { priv question: str, priv detail: str, priv confirm: str }
+pub fn Confirmation.new(question: str, detail: str, confirm: str) -> Confirmation requires question != "" && confirm != "" {
+    Confirmation { question: question.clone(), detail: detail.clone(), confirm: confirm.clone() }
+}
+pub fn Confirmation.parts(c: Confirmation) -> (str, str, str) { (c.question.clone(), c.detail.clone(), c.confirm.clone()) }
+
+/// Something a person can press. Its fields are private, so the constructors' rules always hold.
+@derive(Eq, Show)
+pub struct Button { priv title: str, priv symbol: Option<Symbol>, priv message: Msg, priv confirm: Option<Confirmation>, priv enabled: bool }
+
+pub fn Button.new(title: str, message: Msg) -> Button requires title != "" {
+    Button { title: title.clone(), symbol: .None, message, confirm: .None, enabled: true }
+}
+/// A picture-only button. The title is still needed: it is the tooltip and what VoiceOver reads.
+pub fn Button.icon(symbol: Symbol, title: str, message: Msg) -> Button requires title != "" {
+    Button { title: title.clone(), symbol: .Some(symbol), message, confirm: .None, enabled: true }
+}
+/// A button that destroys something. It can't be made without its confirmation.
+pub fn Button.destructive(title: str, message: Msg, move confirm: Confirmation) -> Button requires title != "" {
+    Button { title: title.clone(), symbol: .None, message, confirm: .Some(confirm), enabled: true }
+}
+pub fn Button.enabled_if(move b: Button, yes: bool) -> Button { b.enabled = yes; b }
+pub fn Button.title(b: Button) -> str { b.title.clone() }
+pub fn Button.symbol(b: Button) -> Option<Symbol> { b.symbol }
+pub fn Button.message(b: Button) -> Msg { b.message }
+pub fn Button.confirmation(b: Button) -> Option<Confirmation> { b.confirm.clone() }
+pub fn Button.is_enabled(b: Button) -> bool { b.enabled }
+
+/// The one main action of a screen. Linear: once made it must be given to the screen, and a
+/// screen takes exactly one.
+pub linear struct Primary { priv button: Option<Button> }
+pub fn Primary.action(move b: Button) -> Primary { Primary { button: .Some(b) } }
+pub fn Primary.none() -> Primary { Primary { button: .None } }
+
+/// A screen's contents. No case takes a colour value, a font size, a frame or a glass effect:
+/// glass belongs to navigation and toolbars, which the renderer gives it.
+@derive(Eq, Show)
+pub enum View {
+    Text { text: str, style: TextStyle, color: Color }
+    Image { symbol: Symbol, color: Color, spoken: Spoken }
+    Row { items: Vec<View>, space: Space }
+    Column { items: Vec<View>, space: Space }
+    /// A titled group of related things.
+    Group { title: str, items: Vec<View> }
+    /// A quantity as a bar. `reads` is its value in words.
+    Meter { label: str, value: f64, most: f64, reads: str, color: Color }
+    Press { button: Button }
+    /// A row that leads to more about what it names. `spoken` says what its picture means.
+    /// One line that can be typed in, under its name. What it holds is read when something is
+    /// pressed. A screen has one at most.
+    Field { label: str, value: str, hint: str }
+    Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
+    /// Stages something goes through, side by side where there is room.
+    Steps { items: Vec<Step> }
+    /// A picture from a file on this device, such as a screenshot or a mockup, scaled to fit.
+    /// `spoken` says what it shows. Without a file yet, it says that in words.
+    Picture { file: str, spoken: Spoken }
+    /// A video from a file on this device, with the system's own controls. It plays when pressed.
+    Video { file: str, spoken: Spoken }
+    /// Lines with columns, such as items and how each stands at each step. `first` names the first
+    /// column, which holds each line's title and note; `columns` name the rest, one cell each. An
+    /// iPhone has no room for columns: it shows each line as a link with its dots under it.
+    Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
+    /// A page in parts: a list of them down the side, one chosen, and what that one shows beside
+    /// it. An iPhone puts the list above.
+    Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
+    /// Several lines of text that can be typed in, under its name, such as markdown. Like a field,
+    /// what it holds is read when something is pressed, and a screen has one at most.
+    Editor { label: str, value: str }
+    Divider
+    /// Takes the room left over in a row.
+    Gap
+}
+
+/// Markdown as views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. Emphasis and code
+/// marks are dropped, as the words are what matter.
+pub fn markdown(md: str) -> View {
+    let out: Vec<View> = []
+    let para: str = ""
+    for raw in md.split("\n") {
+        let l = raw.trim()
+        let (mark, rest) = list_item(l)
+        if l == "" || l.starts_with("#") || mark != "" {
+            if para != "" { out.push(text(plain(para), .Body)); para = "" }
+        }
+        if l == "" { continue }
+        if l.starts_with("#") {
+            let n: u64 = 0
+            while n < l.len() && l.byte(n) == 35 { n += 1 }
+            out.push(text(plain(l[n..].trim()), if n == 1 { .Title3 } else { .Headline }))
+        } else if mark != "" {
+            out.push(.Row { space: .Snug, items: [View.Text { text: mark, style: .Body, color: .Secondary }, text(plain(rest), .Body)] })
+        } else { para.push(if para == "" { l.clone() } else { " $l" }) }
+    }
+    if para != "" { out.push(text(plain(para), .Body)) }
+    if out.is_empty() { out.push(note("Nothing written yet")) }
+    .Column { items: out, space: .Snug }
+}
+/// A list item's mark as shown, `•` or its number, and its text; no mark if it isn't one.
+fn list_item(l: str) -> (str, str) {
+    if l.starts_with("- ") || l.starts_with("* ") || l.starts_with("+ ") { return ("•", l[2..].trim().clone()) }
+    let i: u64 = 0
+    while i < l.len() && l.byte(i) >= 48 && l.byte(i) <= 57 { i += 1 }
+    if i > 0 && i + 1 < l.len() && (l.byte(i) == 46 || l.byte(i) == 41) && l.byte(i + 1) == 32 { return ("${l[..i]}.", l[i + 2..].trim().clone()) }
+    ("", "")
+}
+fn plain(t: str) -> str { t.replace("**", "").replace("__", "").replace("`", "") }
+
+pub fn text(words: str, style: TextStyle) -> View { View.Text { text: words.clone(), style, color: .Label } }
+pub fn note(words: str) -> View { View.Text { text: words.clone(), style: .Callout, color: .Secondary } }
+
+/// One of a page's sections, by name, and what shows it.
+@derive(Eq, Show)
+pub struct Part { pub title: str, pub message: Msg }
+
+/// A table's column after the first: a short title, and what it means in full, which a Mac shows
+/// when the pointer rests on it.
+@derive(Eq, Show)
+pub struct Column { pub title: str, pub about: str = "" }
+
+/// One cell of a table: a coloured dot, which says what it means and may lead somewhere, or a few
+/// words.
+@derive(Eq, Show)
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
+
+/// One line of a table: its title, a short note under it, a cell for each column, and where
+/// pressing its title leads.
+@derive(Eq, Show)
+pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
+
+/// One stage: its name, and its state as a picture that is also said.
+@derive(Eq, Show)
+pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
+
+/// One of the app's main views: a tab bar on iPhone, a switch in the toolbar on a Mac.
+@derive(Eq, Show)
+pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg }
+
+/// One destination in the sidebar (Mac) or the list (iPhone). It leads somewhere: `message`
+/// should select, never act. `level` 1 and 2 sit under the place before them; an iPhone lists only
+/// level 0, and the deeper ones are reached through a screen's links.
+@derive(Eq, Show)
+pub struct Place { pub title: str, pub symbol: Symbol, pub message: Msg, pub level: u64 = 0, pub color: Color = .Accent, pub spoken: Spoken = .Decorative, pub detail: str = "" }
+
+/// One option of a choice. Like a place, it leads somewhere: `message` selects, never acts.
+@derive(Eq, Show)
+pub struct Pick { pub title: str, pub symbol: Symbol, pub message: Msg }
+
+/// A pop-up menu above the sidebar that narrows what it lists, such as which project or how it is
+/// sorted. `label` is what VoiceOver reads. An iPhone has no sidebar: it lists the first choice's
+/// picks as its first screen, and goes deeper through the screens' links.
+@derive(Eq, Show)
+///
+/// `open` leads to the chosen pick's own screen, as a dot beside the menu on a Mac, which is filled
+/// while that screen is `opened`. Without it the dot is dimmed.
+pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, pub open: Option<Msg> = .None, pub opened: bool = false }
+
+/// How the sidebar's places are sorted: by one of `by`'s picks, and which way. `flip` turns it
+/// round, which choosing the chosen pick again does. A Mac shows it small, under the choices: the
+/// pick's name with a caret for which way. An iPhone lists no places, so it has none.
+@derive(Eq, Show)
+pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
+
+@derive(Eq, Show)
+pub struct Screen {
+    pub title: str
+    pub subtitle: str = ""
+    /// The app's main views, the same on every screen, and which one this belongs to.
+    pub tabs: Vec<Tab> = []
+    pub tab: u64 = 0
+    /// Where Back and Forward lead on a Mac, through what was shown before; the toolbar always has
+    /// both, and one with nowhere to go is dimmed. An iPhone knows by itself.
+    pub back: Option<Msg> = .None
+    pub forward: Option<Msg> = .None
+    /// Sent every two seconds on a Mac while this shows, for things that change by themselves.
+    pub follow: Option<Msg> = .None
+    /// Without places or choices there is no sidebar. With choices, `selected` may be past the
+    /// places, when the choices are what is showing.
+    pub choices: Vec<Choice> = []
+    pub order: Option<Order> = .None
+    pub places: Vec<Place> = []
+    pub selected: u64 = 0
+    pub tools: Vec<Button> = []
+    pub body: Vec<View> = []
+    priv primary: Vec<Button> = []
+}
+
+pub fn Screen.new(title: str, move primary: Primary) -> Screen requires title != "" {
+    let Primary { button } = primary
+    let main: Vec<Button> = []
+    if move button is .Some(b) { main.push(b) }
+    Screen { title: title.clone(), primary: main }
+}
+/// None or one.
+pub fn Screen.primary(s: Screen) -> [Button] from { s } { s.primary.view_of() }

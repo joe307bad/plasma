@@ -1,0 +1,4 @@
+Workspace {
+    members: ["core", "mac", "phone", "window", "probe", "examples/tour/core", "examples/tour/mac"]
+    toolchain: "0.0.23"
+}

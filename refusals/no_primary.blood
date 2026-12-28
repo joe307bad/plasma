@@ -1,0 +1,2 @@
+//! refused: a screen that doesn't decide on its main action
+fn bad() -> plasma.Screen { plasma.Screen.new("None") }

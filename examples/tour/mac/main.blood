@@ -1,0 +1,15 @@
+/// The Plasma Tour on a Mac. `--show PLACE` opens at a place in the sidebar, such as `table`.
+namespace tour.mac
+
+pub fn main() {
+    provide { std.sys.Host, plasma.mac.Kit } {
+        let first = tour.Model {}
+        let argv = std.os.args()
+        if argv.len() == 2 && argv[0] == "--show" { first.go(argv[1]) }
+        plasma.mac.run<tour.Model>(tour.NAME, first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
+            // A field's text is read where the app is drawn.
+            if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
+            tour.on(mut m, msg)
+        })
+    }
+}

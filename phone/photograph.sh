@@ -1,0 +1,43 @@
+#!/bin/sh
+# Runs an app in a simulated iPhone, photographs it, and checks the layout of every screen.
+# usage: photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
+# Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
+# PATH is where it opens. Every screen is audited at the smallest, usual and largest text.
+set -eu
+app=$1 id=$2; mkdir -p "$3"; shift 3; name=$(basename "$app" .app)
+# The simulator opens the log files itself, from another folder.
+out=$(cd "$3" && pwd)
+runtime=$(xcrun simctl list runtimes ios | awk '/^iOS 26/ && !/unavailable/{id=$NF} END{print id}')
+phone=$(xcrun simctl create Plasma "iPhone 17 Pro" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
+xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3
+xcrun simctl install "$phone" "$app"
+# A simulator that has just started can refuse at first. If it keeps refusing, say why.
+open_app() {
+  name=$1; shift
+  for _ in 1 2 3 4 5 6; do xcrun simctl launch --stderr="$out/$name.log" "$phone" "$id" "$@" && return 0; sleep 5; done
+  xcrun simctl spawn "$phone" log show --last 1m --style compact --predicate "eventMessage CONTAINS '$id' OR process == '$name'" | grep -i 'error\|fail\|den\|invalid\|reason\|crash\|dyld' | tail -40
+  find "$HOME/Library/Logs/DiagnosticReports" -name "$name*" -exec head -c 7000 {} \;
+  exit 1
+}
+shot() { name=$1; shift; xcrun simctl terminate "$phone" "$id" 2>/dev/null || true; open_app "$name" "$@"; sleep 4; xcrun simctl io "$phone" screenshot "$out/$name.png"; }
+for want in "$@"; do
+  n=${want%%=*} at=${want#*=}
+  if [ -z "$at" ]; then shot "$n"; else shot "$n" -PlasmaOpen "$at"; fi
+done
+# The guidelines that depend on layout: every screen, at the smallest, usual and largest text.
+bad=0
+for size in extra-small large accessibility-extra-extra-extra-large; do
+  xcrun simctl ui "$phone" content_size $size
+  xcrun simctl terminate "$phone" "$id" 2>/dev/null || true
+  open_app "audit-$size" -PlasmaAudit 1 | tee "$out/audit.pid"
+  for _ in $(seq 180); do grep -q '^audit: finished' "$out/audit-$size.log" && break; sleep 1; done
+  # Stuck: says where, and doesn't wait for the other sizes too.
+  grep -q '^audit: finished' "$out/audit-$size.log" || { p=$(awk '{print $NF}' "$out/audit.pid"); ps -o pid,stat,time -p "$p" || echo 'the app has ended'; sample "$p" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -70; bad=1; break; }
+  grep '^audit:' "$out/audit-$size.log" | grep -v ': at screen' | sed "s/^audit:/$size:/" | tail -25 || true
+  grep -q '^audit: finished, .* 0 problems' "$out/audit-$size.log" || bad=1
+done
+find "$out" -name '*.log' -empty -delete
+for f in "$HOME"/Library/Logs/DiagnosticReports/"$name"*; do [ -f "$f" ] && cp "$f" "$out/" && head -c 6000 "$f"; done
+xcrun simctl spawn "$phone" launchctl list | grep "$id" >/dev/null || { echo "the app isn't running"; exit 1; }
+[ $bad = 0 ] || { echo "the layout breaks a guideline"; exit 1; }

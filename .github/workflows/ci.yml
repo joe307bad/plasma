@@ -1,0 +1,37 @@
+# Every push and pull request, on a Mac with macOS 26: the tests, the refusals, the tour built and
+# opened, and its use cases run with Robot Framework.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+concurrency: { group: "ci-${{ github.head_ref || github.ref_name }}", cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Blood release
+        run: sh .github/blood.sh
+      - name: Unit tests and the screen audit
+        run: |
+          blood test core
+          blood test examples/tour/core
+      - name: Every guideline rule refuses a program that breaks it
+        run: sh refusals/check.sh
+      - name: Build
+        run: |
+          mkdir -p target/bin
+          blood build tour.mac.main -o target/tour-mac
+          blood build plasma.window.main -o target/bin/plasma-window
+          blood check plasma.phone
+      - name: Use cases
+        run: |
+          python3 -m pip install --quiet robotframework
+          python3 -m robot --outputdir target/robot tests
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: robot, path: target/robot, if-no-files-found: ignore }

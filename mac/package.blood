@@ -1,0 +1,52 @@
+/// `plasma.mac`: draws a `plasma.Screen` with AppKit's own controls, straight from Blood through
+/// the Objective-C runtime. It paints nothing itself: the sidebar, toolbar and buttons are Apple's, so
+/// Liquid Glass, dark mode, VoiceOver and keyboard use come with them.
+Package {
+    name: "plasma.mac"
+    src: "."
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "objc_*", "class_addMethod", "sel_registerName", "plasma_*", "NS*", "@indirect",
+            "activateIgnoringOtherApps:", "addArrangedSubview:", "addButtonWithTitle:", "addItem:",
+            "addItemWithTitle:action:keyEquivalent:", "addObject:", "addSplitViewItem:", "addSubview:",
+            "addTableColumn:", "alloc", "bottomAnchor", "buttonWithTitle:target:action:", "center",
+            "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentView", "bounds", "superview", "layoutSubtreeIfNeeded", "controlAccentColor",
+            "count", "dateWithTimeIntervalSinceNow:", "dictionary", "distantFuture", "finishLaunching",
+            "imageViewWithImage:", "imageWithSystemSymbolName:accessibilityDescription:", "indexSetWithIndex:",
+            "init", "initWithContentRect:styleMask:backing:defer:", "initWithFrame:", "initWithIdentifier:",
+            "initWithItemIdentifier:", "initWithTitle:", "isVisible", "labelColor", "labelWithString:",
+            "leadingAnchor", "makeKeyAndOrderFront:", "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            "objectAtIndex:", "objectForKey:", "preferredFontForTextStyle:options:", "reloadData",
+            "removeAllObjects", "removeFromSuperview", "runModal", "secondaryLabelColor",
+            "selectRowIndexes:byExtendingSelection:", "selectedRow", "sendEvent:", "separatorItem",
+            "setAccessibilityElement:", "setAccessibilityLabel:", "setAction:", "setActivationPolicy:", "setActive:",
+            "setAlignment:", "setBezelStyle:", "setBordered:", "setBoxType:",
+            "setContentHuggingPriority:forOrientation:", "setContentMinSize:", "setContentSize:",
+            "setContentTintColor:", "setContentView:", "setContentViewController:", "setDataSource:", "setDelegate:",
+            "setDisplayMode:", "setDocumentView:", "setDoubleValue:", "setDrawsBackground:", "setEdgeInsets:",
+            "setEnabled:", "setFillColor:", "setFont:", "setHasDestructiveAction:", "setHasVerticalScroller:",
+            "setHeaderView:", "setImage:", "setImagePosition:", "setInformativeText:", "setKeyEquivalent:",
+            "setLabel:", "setLevelIndicatorStyle:", "setMainMenu:", "setMaxValue:", "setMaximumThickness:",
+            "setMessageText:", "setMinValue:", "setMinimumThickness:", "setObject:forKey:", "setOrientation:",
+            "setReleasedWhenClosed:", "setRowSizeStyle:", "setSelectable:", "setSpacing:", "setStyle:",
+            "setSubmenu:", "setSubtitle:", "setTag:", "setTarget:", "setTextColor:", "setTitle:",
+            "setTitlePosition:", "setTitleVisibility:", "setToolTip:", "setToolbar:", "setToolbarStyle:",
+            "setTranslatesAutoresizingMaskIntoConstraints:", "setView:", "sharedApplication",
+            "sidebarWithViewController:", "setAllowsFullHeightLayout:", "splitViewItemWithViewController:", "stringWithUTF8String:",
+            "centerYAnchor", "systemGreenColor", "systemYellowColor", "addView:inGravity:", "systemOrangeColor", "systemRedColor", "tag", "topAnchor", "trailingAnchor",
+            "setContentCompressionResistancePriority:forOrientation:", "setLineBreakMode:", "mainBundle", "resourcePath", "UTF8String",
+            "insertSplitViewItem:atIndex:", "removeSplitViewItem:", "setDistribution:", "groupWithItemIdentifier:titles:selectionMode:labels:target:action:",
+            "setSelectedIndex:", "selectedIndex", "deselectAll:", "initWithFrame:pullsDown:", "menu", "cell", "setArrowPosition:", "itemAtIndex:", "selectItemAtIndex:", "indexOfSelectedItem", "arrangedSubviews", "setHidden:", "safeAreaLayoutGuide", "setControlSize:", "setHoldingPriority:", "setAutovalidates:", "scrollableTextView", "documentView", "setString:", "string", "setRichText:", "setAllowsUndo:", "clearColor", "setBackgroundColor:", "setNavigational:", "respondsToSelector:",
+            "attributedStringWithAttachment:", "initWithAttributedString:", "initWithString:attributes:", "appendAttributedString:",
+            "setAttributedStringValue:", "configurationWithHierarchicalColor:", "imageWithSymbolConfiguration:",
+            "setPlaceholderString:", "setStringValue:", "stringValue",
+            "sharedWorkspace", "URLWithString:", "openURL:",
+            "absoluteString", "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", "postEvent:atStart:",
+            "updateWindows", "widthAnchor", "wrappingLabelWithString:",
+            "heightAnchor", "initWithContentsOfFile:", "setImageScaling:", "fileURLWithPath:", "playerWithURL:", "setPlayer:",
+        ]
+        macos: Link { frameworks: ["AppKit", "AVKit", "AVFoundation"] }
+    }
+    deps: [Dep { name: "plasma" }]
+}

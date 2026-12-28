@@ -1,0 +1,8 @@
+/// `tour`: a small app that shows each part of Plasma. Its screens are plain data, so its tests run
+/// anywhere; `tour.mac` draws them on a Mac.
+Package {
+    name: "tour"
+    src: "."
+    caps: []
+    deps: [Dep { name: "plasma" }]
+}

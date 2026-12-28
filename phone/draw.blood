@@ -1,0 +1,250 @@
+/// `plasma.View`s as UIKit views. Text follows the reader's chosen size, so nothing has a fixed
+/// width and side-by-side texts stack.
+namespace plasma.phone
+
+/// Where presses go: `tag - 1` indexes the message list kept beside the screen.
+struct Pressables { target: Obj, messages: Obj }
+
+fn color(c: plasma.Color) -> Obj needs { Kit } {
+    let k = class(c"UIColor")
+    match c { .Label => Kit.color_label(k), .Secondary => Kit.color_secondary(k), .Accent => Kit.color_accent(k), .Good => Kit.color_green(k), .Caution => Kit.color_orange(k), .Bad => Kit.color_red(k), .Pending => Kit.color_yellow(k) }
+}
+
+fn style_name(s: plasma.TextStyle) -> Obj needs { Kit } {
+    let name = match s {
+        .LargeTitle => c"UICTFontTextStyleTitle0", .Title => c"UICTFontTextStyleTitle1", .Title2 => c"UICTFontTextStyleTitle2"
+        .Title3 => c"UICTFontTextStyleTitle3", .Headline => c"UICTFontTextStyleHeadline", .Body => c"UICTFontTextStyleBody"
+        .Callout => c"UICTFontTextStyleCallout", .Footnote => c"UICTFontTextStyleFootnote", .Caption => c"UICTFontTextStyleCaption1"
+    }
+    Kit.string(class(c"NSString"), name)
+}
+
+fn symbol(s: plasma.Symbol) -> Option<Obj> needs { Kit } { Kit.symbol(class(c"UIImage"), str_of(s.name())) }
+
+fn words(text: str, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { Kit } {
+    let l = make(c"UILabel")
+    Kit.set_text(l, str_of(text))
+    Kit.set_font(l, Kit.font(class(c"UIFont"), style_name(style)))
+    Kit.set_scales(l, true)
+    Kit.set_lines(l, 0)
+    Kit.set_text_color(l, color(tone))
+    l
+}
+
+fn line(vertical: bool, space: f64) -> Obj needs { Kit } {
+    let s = make(c"UIStackView")
+    Kit.set_axis(s, if vertical { 1 } else { 0 })
+    // Fill a column's width; centre a row's items.
+    Kit.set_alignment(s, if vertical { 0 } else { 3 })
+    Kit.set_spacing(s, space)
+    s
+}
+
+fn note_press(control: Obj, m: plasma.Msg, p: Pressables) needs { Kit } {
+    Kit.push(p.messages, Kit.number(class(c"NSNumber"), m.kind.to_u64() << 32 | m.arg & 0xffffffff))
+    Kit.set_tag(control, Kit.count(p.messages).to_i64())
+}
+
+/// A button's look and message. A press that destroys something stays off until this renderer can
+/// ask first: an unasked question must not become a yes.
+fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
+    let look = Kit.glass(class(c"UIButtonConfiguration"))
+    Kit.set_title(look, str_of(b.title()))
+    if b.symbol() is .Some(s) { Kit.set_image(look, symbol(s)) }
+    let v = Kit.button(class(c"UIButton"), look, .None)
+    note_press(v, b.message(), p)
+    Kit.set_spoken(v, .Some(str_of(b.title())))
+    Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+    Kit.set_enabled(v, b.is_enabled() && b.confirmation() is .None)
+    // Touch up inside.
+    Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
+    v
+}
+
+fn is_text(v: plasma.View) -> bool { v is .Text { .. } }
+
+fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
+    match v {
+        .Text { text, style, color: tone } => words(text, style, tone)
+        .Image { symbol: s, color: tone, spoken } => {
+            let i = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s))
+            Kit.set_symbol_size(i, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Title3)))
+            Kit.set_tint(i, color(tone))
+            match spoken { .Says { text } => { Kit.set_is_spoken(i, true); Kit.set_spoken(i, .Some(str_of(text))) }, .Decorative => Kit.set_is_spoken(i, false) }
+            Kit.set_hug(i, 1000.0, 0)
+            Kit.set_resist(i, 1000.0, 0)
+            i
+        }
+        .Row { items, space } => {
+            let row = line(false, std.num.max(space.points(), 12.0))
+            // Two texts side by side don't fit a phone, least of all at large sizes.
+            let texts: Option<Obj> = .None
+            for i in items {
+                if is_text(i) {
+                    let column = texts ?? { let c = line(true, 2.0); Kit.add_arranged(row, c); c }
+                    texts = .Some(column)
+                    Kit.add_arranged(column, draw(i, p))
+                } else { Kit.add_arranged(row, draw(i, p)) }
+            }
+            row
+        }
+        .Column { items, space } => { let s = line(true, space.points()); for i in items { Kit.add_arranged(s, draw(i, p)) }; s }
+        .Group { title, items } => {
+            let outer = line(true, 8.0)
+            if title != "" {
+                let t = words(title, .Headline, .Label)
+                // VoiceOver's rotor jumps between headings.
+                Kit.set_traits(t, 65536)
+                Kit.add_arranged(outer, t)
+            }
+            let card = line(true, 14.0)
+            Kit.use_margins(card, true)
+            Kit.set_margins(card, Insets { top: 16.0, leading: 16.0, bottom: 16.0, trailing: 16.0 })
+            Kit.set_background(card, Kit.color_card(class(c"UIColor")))
+            Kit.set_radius(Kit.layer(card), 20.0)
+            for i in items { Kit.add_arranged(card, draw(i, p)) }
+            Kit.add_arranged(outer, card)
+            outer
+        }
+        .Meter { label, value, most, reads, color: tone } => {
+            let all = line(true, 6.0)
+            let head = line(false, 8.0)
+            let said = words(reads, .Callout, .Secondary)
+            Kit.set_hug(said, 751.0, 0)
+            Kit.set_resist(said, 751.0, 0)
+            Kit.add_arranged(head, words(label, .Body, .Label))
+            // Takes up the slack, so the value ends at the edge in either reading direction.
+            let slack = make(c"UIView")
+            Kit.set_hug(slack, 1.0, 0)
+            Kit.add_arranged(head, slack)
+            Kit.add_arranged(head, said)
+            let bar = make(c"UIProgressView")
+            Kit.set_progress(bar, if most > 0.0 { (value / most).to_f32() } else { 0.0 })
+            Kit.set_progress_color(bar, color(tone))
+            Kit.add_arranged(all, head)
+            Kit.add_arranged(all, bar)
+            // One thing to VoiceOver, not three.
+            Kit.set_is_spoken(all, true)
+            Kit.set_spoken(all, .Some(str_of("$label: $reads")))
+            all
+        }
+        .Press { button } => press(button, p)
+        .Field { label, value, hint } => {
+            let all = line(true, 6.0)
+            Kit.add_arranged(all, words(label, .Callout, .Secondary))
+            let box = make(c"UITextField")
+            Kit.set_border(box, 3)
+            Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
+            Kit.set_text(box, str_of(value))
+            Kit.set_hint(box, str_of(hint))
+            // For addresses and the like: no capitals, no corrections, the keyboard with slashes.
+            Kit.set_keyboard(box, 3)
+            Kit.set_capitals(box, 0)
+            Kit.set_correction(box, 1)
+            Kit.set_spoken(box, .Some(str_of(label)))
+            Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
+            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
+            Kit.add_arranged(all, box)
+            all
+        }
+        .Link { title, note, symbol: s, color: tone, spoken, message } => {
+            let look = Kit.plain(class(c"UIButtonConfiguration"))
+            Kit.set_title(look, str_of(title))
+            if note != "" { Kit.set_subtitle(look, str_of(note)) }
+            // Coloured itself: the look has one colour for everything else.
+            Kit.set_image(look, if symbol(s) is .Some(i) { .Some(Kit.tinted(i, color(tone), 1)) } else { .None })
+            Kit.set_image_gap(look, 12.0)
+            Kit.set_text_color_base(look, color(.Label))
+            Kit.set_insets(look, Insets { top: 6.0, leading: 0.0, bottom: 6.0, trailing: 28.0 })
+            let v = Kit.button(class(c"UIButton"), look, .None)
+            // Says that this leads somewhere, as a list's rows do.
+            let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+            Kit.set_tint(on, color(.Secondary))
+            Kit.set_auto(on, false)
+            Kit.add_view(v, on)
+            Kit.set_active(Kit.pin(Kit.trailing(on), Kit.trailing(v), 0.0), true)
+            Kit.set_active(Kit.pin(Kit.middle(on), Kit.middle(v), 0.0), true)
+            // Leading, so rows line up whatever their length.
+            Kit.set_across(v, 4)
+            Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+            let said: str = match spoken { .Says { text } => ", $text", .Decorative => "" }
+            Kit.set_spoken(v, .Some(str_of("$title$said${if note == "" { "" } else { ", $note" }}")))
+            note_press(v, message, p)
+            Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
+            v
+        }
+        .Sections { items, chosen, body } => {
+            // On an iPhone the list goes above what the open one shows.
+            let links: Vec<plasma.View> = []
+            for i in 0..items.len() { links.push(.Link { title: items[i].title.clone(), note: if i == chosen { "Open" } else { "" }, symbol: .Forward, color: if i == chosen { .Accent } else { .Secondary }, spoken: .Decorative, message: items[i].message }) }
+            let all: Vec<plasma.View> = [.Group { title: "", items: links }]
+            for v in body { all.push(v.clone()) }
+            draw(.Column { items: all, space: .Regular }, p)
+        }
+        .Editor { label, value } => {
+            let all = line(true, 6.0)
+            Kit.add_arranged(all, words(label, .Callout, .Secondary))
+            let box = make(c"UITextView")
+            Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
+            Kit.set_text(box, str_of(value))
+            Kit.set_spoken(box, .Some(str_of(label)))
+            Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
+            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
+            Kit.add_arranged(all, box)
+            all
+        }
+        .Table { columns, lines, .. } => {
+            // No room for columns: each line is a link, with its dots under it as steps.
+            let items: Vec<plasma.View> = []
+            for l in lines {
+                let said: Vec<str> = []
+                let dots: Vec<plasma.Step> = []
+                for i in 0..std.num.min(l.cells.len(), columns.len()) {
+                    match l.cells[i] {
+                        .Dot { color: tone, spoken, .. } => if dots.len() < 8 { dots.push(plasma.Step { title: columns[i].title.clone(), symbol: .Dot, color: tone, state: spoken.clone() }) }
+                        .Words { text } => if text != "" { said.push("${columns[i].title} $text") }
+                    }
+                }
+                let note: str = l.note.clone()
+                for w in said { note.push(if note == "" { w.clone() } else { " · $w" }) }
+                items.push(.Link { title: l.title.clone(), note, symbol: .List, color: .Secondary, spoken: .Decorative, message: l.message })
+                if dots.len() > 0 { items.push(.Steps { items: dots }) }
+            }
+            draw(.Column { items, space: .Snug }, p)
+        }
+        .Steps { items } => {
+            // Below each other: side by side they wouldn't fit at any text size.
+            let all = line(true, 10.0)
+            for i in items {
+                let row = line(false, 12.0)
+                Kit.add_arranged(row, draw(plasma.View.Image { symbol: i.symbol, color: i.color, spoken: .Decorative }, p))
+                Kit.add_arranged(row, words(i.title, .Body, .Label))
+                Kit.set_is_spoken(row, true)
+                Kit.set_spoken(row, .Some(str_of("${i.title}: ${i.state}")))
+                Kit.add_arranged(all, row)
+            }
+            all
+        }
+        .Picture { file, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+            let image: Option<Obj> = if file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(file)) }
+            let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary)
+            let view = Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i))
+            // Scaled to fit, whole.
+            Kit.set_content_mode(view, 1)
+            Kit.set_is_spoken(view, true)
+            Kit.set_spoken(view, .Some(str_of(said)))
+            Kit.set_resist(view, 1.0, 0)
+            Kit.set_active(Kit.exactly(Kit.height(view), 280.0), true)
+            view
+        }
+        // UIKit plays a video only in a player of its own, on a screen of its own; until Plasma
+        // presents one, a phone says where it can be watched.
+        .Video { file, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "A video" }
+            words(if file == "" { "$said, which isn't here yet" } else { "$said, to watch on a Mac" }, .Callout, .Secondary)
+        }
+        .Divider => { let d = make(c"UIView"); Kit.set_background(d, Kit.color_line(class(c"UIColor"))); Kit.set_active(Kit.exactly(Kit.height(d), 0.5), true); d }
+        .Gap => { let g = make(c"UIView"); Kit.set_hug(g, 1.0, 0); g }
+    }
+}

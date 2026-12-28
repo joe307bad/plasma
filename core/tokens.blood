@@ -1,0 +1,34 @@
+namespace plasma
+
+/// Colours by meaning. There is no way to give a number, so every screen follows light mode, dark
+/// mode, increased contrast and the person's accent colour.
+@derive(Copy, Eq, Show)
+/// `Pending` is for what hasn't happened yet, between good and bad.
+pub enum Color { Label, Secondary, Accent, Good, Caution, Bad, Pending }
+
+/// Text by role. There are no point sizes, so Dynamic Type always works.
+@derive(Copy, Eq, Show)
+pub enum TextStyle { LargeTitle, Title, Title2, Title3, Headline, Body, Callout, Footnote, Caption }
+
+/// Distances on Apple's 4-point rhythm.
+@derive(Copy, Eq, Show)
+pub enum Space { Tight, Snug, Regular, Wide }
+
+pub fn Space.points(s: Space) -> f64 { match s { .Tight => 4.0, .Snug => 8.0, .Regular => 12.0, .Wide => 20.0 } }
+
+/// The SF Symbols Plasma knows. A misspelt name doesn't compile.
+@derive(Copy, Eq, Show)
+pub enum Symbol { Play, Refresh, Trash, Seal, SealFill, Warning, Failed, Speedometer, List, Desktop, Clock, Container, Cube, Server, Check, Cycle, Drop, Leaf, Circle, Dashed, Forward, Back, Ticket, Checklist, People, Stethoscope, Up, Down, Dot, Info, Document, Link, Wrench, Results }
+
+pub fn Symbol.name(s: Symbol) -> str {
+    match s {
+        .Play => "play.fill", .Refresh => "arrow.clockwise", .Trash => "trash", .Seal => "checkmark.seal"
+        .SealFill => "checkmark.seal.fill", .Warning => "exclamationmark.triangle.fill", .Failed => "xmark.octagon.fill"
+        .Speedometer => "speedometer", .List => "list.bullet", .Desktop => "desktopcomputer", .Clock => "clock"
+        .Container => "shippingbox", .Cube => "cube", .Server => "server.rack", .Check => "checkmark.circle.fill"
+        .Cycle => "arrow.triangle.2.circlepath", .Drop => "drop.fill", .Leaf => "leaf.fill"
+        .Circle => "circle", .Dashed => "circle.dashed", .Forward => "chevron.forward", .Back => "chevron.backward"
+        .Ticket => "ticket", .Checklist => "checklist", .People => "person.2", .Stethoscope => "stethoscope"
+        .Up => "chevron.up", .Down => "chevron.down", .Dot => "circle.fill", .Info => "info.circle", .Document => "doc.text", .Link => "link", .Wrench => "wrench.and.screwdriver", .Results => "chart.bar.doc.horizontal"
+    }
+}
