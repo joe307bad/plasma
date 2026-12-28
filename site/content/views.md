@@ -86,6 +86,18 @@ A field is one line; an editor is several, such as Markdown. A screen has one of
 if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
 ```
 
+## Links and Fold
+
+```blood
+.Links { label: "Sort", items: [
+    plasma.Toggle { title: "Name", on: true, caret: .Some(true), message: plasma.Msg { kind: SORT, arg: 0 } }
+    plasma.Toggle { title: "Only Left", on: m.left, apart: true, message: plasma.Msg { kind: LEFT, arg: 1 } }
+] }
+.Fold { title: "Tasks", note: "3 left", open: m.open, message: plasma.Msg { kind: OPEN }, items: [table] }
+```
+
+`Links` is one line of words that narrow or sort what is below, plain like links. Any number may be on. `caret` marks the sort in use and which way it runs, and `apart` starts another kind of choice. An iPhone slides the line sideways when it doesn't fit. `Fold` is a group that opens and closes when its title is pressed; the app keeps which.
+
 ## Switches, segments, sliders and steppers
 
 ```blood
