@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs an app in a simulated iPhone, photographs it, and checks the layout of every screen.
-# usage: photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
+# usage: [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
 # Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
 # PATH is where it opens. Every screen is audited at the smallest, usual and largest text.
 set -eu
@@ -14,6 +14,8 @@ model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone 17 Pro [(]/{m=$1}
 [ -n "$model" ] || model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone [0-9]+ Pro [(]/{m=$1} END{print m}')
 phone=$(xcrun simctl create Plasma "$model" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+# APPEARANCE=dark photographs and audits it in Dark Mode.
+xcrun simctl ui "$phone" appearance "${APPEARANCE:-light}"
 xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3
 xcrun simctl install "$phone" "$app"
 # A simulator that has just started can refuse at first. If it keeps refusing, say why.

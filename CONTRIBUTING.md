@@ -52,12 +52,27 @@ If the rule can be in the types, make it so, and add a program to [`refusals/`](
 
 ## Documentation
 
-The site is Markdown in [`site/content/`](site/content), one file per page, made into static HTML by [`site/main.blood`](site/main.blood) with [blood-web](https://github.com/anomalyco/blood-web). It has no JavaScript, and CI fails if a page gains a script. A new page also needs a line in `entries()` in `main.blood`, which sets its address and its place in the sidebar. Build it and look at it:
+The site is Markdown in [`site/content/`](site/content), one file per page, made into static HTML by [`site/main.blood`](site/main.blood) with [blood-web](https://github.com/anomalyco/blood-web). Its only script is [`site/theme.js`](site/theme.js), for the light and dark button; CI fails if a page gains any other. A new page also needs a line in `entries()` in `main.blood`, which sets its address and its place in the sidebar. Build it and look at it:
 
 ```sh
 blood build site.main -o target/site-build && target/site-build
 python3 -m http.server -d target/site-dist 4173
 ```
+
+### Pictures
+
+Every picture in [`docs/shots/`](docs/shots) has a Dark Mode twin, `NAME-dark.png`, which the site shows when the page is dark and the README when GitHub is. Take both whenever a screen changes. On a Mac in Dark Mode, with Xcode 26 or later:
+
+```sh
+# The Mac tour, light and dark
+APPEARANCE=light sh mac/photograph.sh "target/Plasma Tour.app" com.joebad.plasmatour target/shots tour-table=table tour-controls=controls
+APPEARANCE=dark sh mac/photograph.sh "target/Plasma Tour.app" com.joebad.plasmatour target/shots tour-table-dark=table tour-controls-dark=controls
+# The iPhone tour in the simulator, then in an iPhone's frame
+APPEARANCE=dark sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots tour-iphone-table-dark=table
+sh site/frame.sh target/shots docs/shots tour-iphone-table-dark
+```
+
+A Mac picture is sharpest when the Mac's main screen is a Retina one.
 
 A change to the API changes the pages that describe it, in the same pull request. A merge to `main` that changes `site/` deploys it to Fly.io.
 

@@ -4,6 +4,8 @@ description: How an iPhone app starts, the callbacks UIKit calls, moving between
 ---
 
 ![The tour on an iPhone: its list of places](shot:tour-iphone-welcome)
+![The tour's table on an iPhone](shot:tour-iphone-table)
+![The tour's sections on an iPhone](shot:tour-iphone-sections)
 
 The same screens work on an iPhone. What differs is how the app starts: UIKit owns the main loop and calls the app, so an iPhone app is a few exported functions rather than one `run`.
 

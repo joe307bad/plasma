@@ -30,11 +30,10 @@ s.body.push(.Table {
 })
 ```
 
-![The tour's table: three tasks with dots for Written and Checked](shot:tour-table)
-
-On an iPhone, each line becomes a link with its dots beneath:
-
+![The tour's table on a Mac: three tasks with dots for Written and Checked](shot:tour-table)
 ![The tour's table on an iPhone](shot:tour-iphone-table)
+
+On an iPhone, each line becomes a link with its dots beneath.
 
 ## Columns
 

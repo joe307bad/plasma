@@ -11,14 +11,24 @@ Plasma is a [Blood](https://github.com/anomalyco/blood) package. You describe ea
 A guideline that can be checked while compiling is a compile error: a button with only an icon, an RGB colour, a font size in points, or a screen with two main actions doesn't build.
 
 <p align="center">
-  <img src="docs/shots/tour-table.png" width="49%" alt="The Plasma Tour on a Mac: a table of tasks with coloured dots">
-  <img src="docs/shots/tour-controls.png" width="49%" alt="The Plasma Tour on a Mac: a counter, a meter and a greeting form">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-table-dark.png">
+    <img src="docs/shots/tour-table.png" width="72%" alt="The Plasma Tour on a Mac: a table of tasks with coloured dots">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-iphone-table-dark.png">
+    <img src="docs/shots/tour-iphone-table.png" width="23%" alt="The same table on an iPhone">
+  </picture>
 </p>
 <p align="center">
-  <img src="docs/shots/tour-iphone-welcome.png" width="24%" alt="The Plasma Tour on an iPhone: its places">
-  <img src="docs/shots/tour-iphone-controls.png" width="24%" alt="The Plasma Tour on an iPhone: the counter and greeting">
-  <img src="docs/shots/tour-iphone-table.png" width="24%" alt="The Plasma Tour on an iPhone: the table of tasks">
-  <img src="docs/shots/tour-iphone-sections.png" width="24%" alt="The Plasma Tour on an iPhone: a page in sections">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-controls-dark.png">
+    <img src="docs/shots/tour-controls.png" width="72%" alt="The Plasma Tour on a Mac: a counter, a meter and a greeting form">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-iphone-controls-dark.png">
+    <img src="docs/shots/tour-iphone-controls.png" width="23%" alt="The same controls on an iPhone">
+  </picture>
 </p>
 
 **Documentation: [plasma.joebad.com](https://plasma.joebad.com)**

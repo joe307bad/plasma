@@ -121,6 +121,13 @@ pub fn Shots.url(s: Shots, src: str) -> str {
     for i in 0..s.names.len() { if s.names[i] == src[5..] { return s.urls[i].clone() } }
     src.clone()
 }
+/// The address of a picture's Dark Mode version, `shot:NAME-dark`, if it has one.
+pub fn Shots.dark(s: Shots, src: str) -> Option<str> {
+    if !src.starts_with("shot:") { return .None }
+    let want = "${src[5..]}-dark"
+    for i in 0..s.names.len() { if s.names[i] == want { return .Some(s.urls[i].clone()) } }
+    .None
+}
 
 /// Draws Markdown.
 pub fn render(md: str, shots: Shots, mut v: web.View<web.NoMsg>) {
@@ -270,7 +277,13 @@ fn inline(t: str, shots: Shots, mut v: web.View<web.NoMsg>) {
                     let words = t[open + 1..mid].clone()
                     let to = t[mid + 2..close].clone()
                     if picture {
-                        v.img(shots.url(to), words) { v => v.attr("loading", "lazy") }
+                        // A picture with a Dark Mode version shows the one that matches the page.
+                        if shots.dark(to) is .Some(dark) {
+                            v.img(shots.url(to), words) { v => v.class("shot-light"); v.attr("loading", "lazy") }
+                            v.img(dark, words) { v => v.class("shot-dark"); v.attr("loading", "lazy") }
+                        } else {
+                            v.img(shots.url(to), words) { v => v.attr("loading", "lazy") }
+                        }
                     } else {
                         v.a(to) { v =>
                             if to.starts_with("http") { v.class("out") }
@@ -325,4 +338,12 @@ test "Markdown becomes plain HTML, with nothing passed through" {
     let html = v.render_html(.Static)
     assert html.contains("<code>Screen.new</code>") && html.contains("<strong>one</strong>") && html.contains("<a href=\"/screens/\">main</a>")
     assert html.contains("<li>a</li>") && html.contains("&lt;b&gt;") && html.contains("<td>1</td>")
+}
+
+test "a picture with a Dark Mode version gets both, marked" {
+    let v = web.View.new<web.NoMsg>()
+    render("![A](shot:a)\n\n![B](shot:b)\n", Shots { names: ["a", "a-dark", "b"], urls: ["/a.png", "/a-dark.png", "/b.png"] }, mut v)
+    let html = v.render_html(.Static)
+    assert html.contains("class=\"shot-light\"") && html.contains("/a-dark.png") && html.contains("class=\"shot-dark\"")
+    assert html.contains("/b.png")
 }

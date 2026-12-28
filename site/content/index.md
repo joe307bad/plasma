@@ -8,10 +8,9 @@ description: Native Mac and iPhone apps written only in Blood, drawn with Apple'
 Plasma is a [Blood](https://github.com/anomalyco/blood) package for writing apps for macOS 26 and iOS 26. You describe each screen as plain data: a title, a sidebar, a toolbar, groups, tables, fields and buttons. Plasma draws that description with AppKit's own controls on a Mac and UIKit's on an iPhone.
 
 ![The Plasma Tour on a Mac: a table of tasks with coloured dots](shot:tour-table)
-
-The same description, drawn by UIKit on an iPhone:
-
 ![The Plasma Tour on an iPhone: the same table of tasks](shot:tour-iphone-table)
+
+One description of the screen, drawn by AppKit on the left and UIKit on the right.
 
 Because the controls are Apple's, an app gets Liquid Glass, Dark Mode, Dynamic Type, VoiceOver and full keyboard use without asking for them. There is no Swift, Objective-C or C to write, and no bindings to generate: Blood calls Apple's frameworks directly.
 

@@ -27,7 +27,8 @@ target/tour-mac
 
 `target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table` and `sections`.
 
-![The tour's controls: a counter, a meter and a greeting form](shot:tour-controls)
+![The tour's controls on a Mac: a counter, a meter and a greeting form](shot:tour-controls)
+![The tour's controls on an iPhone](shot:tour-iphone-controls)
 
 With Xcode 26, the same tour runs in the iPhone simulator:
 
@@ -35,8 +36,6 @@ With Xcode 26, the same tour runs in the iPhone simulator:
 sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots controls=controls
 ```
-
-![The tour's controls on an iPhone](shot:tour-iphone-controls)
 
 ## Add Plasma to a project
 
