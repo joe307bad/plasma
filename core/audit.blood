@@ -89,6 +89,15 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
             if options.len() < 2 || options.len() > MAX_SEGMENTS || chosen >= options.len() { out.push(Finding { rule: "two to five segments, one of them chosen", about: label.clone() }) }
             for o in options { if o == "" || o.len() > MAX_BUTTON { out.push(Finding { rule: "segments have short names", about: label.clone() }) } }
         }
+        .Links { label, items } => {
+            if label == "" || items.is_empty() { out.push(Finding { rule: "a line of links says what it is for", about: label.clone() }) }
+            for t in items { if t.title == "" || t.title.len() > MAX_BUTTON { out.push(Finding { rule: "links have short names", about: label.clone() }) } }
+        }
+        .Fold { title, open, items, .. } => {
+            if title == "" { out.push(Finding { rule: "every fold has a name", about: "Fold" }) }
+            if open && items.is_empty() { out.push(Finding { rule: "no empty groups", about: title.clone() }) }
+            if open { for i in items { view(i, depth + 1, mut out) } }
+        }
         .Slider { label, value, least, most, reads, .. } => scale("Slider", label, value, least, most, reads, mut out)
         .Stepper { label, value, least, most, reads, .. } => scale("Stepper", label, value, least, most, reads, mut out)
         .Divider | .Gap => {}
@@ -172,6 +181,19 @@ test "switches, segments, sliders and steppers are named and stay on their scale
     s.body.push(.Slider { label: "Far", value: 30, least: 5, most: 20, reads: "", message: Msg { kind: 3 } })
     s.body.push(.Stepper { label: "Upside down", value: 1, least: 4, most: 2, reads: "1", message: Msg { kind: 4 } })
     assert audit(s).len() == 5
+}
+
+test "a line of links and a fold have names, and say how they stand" {
+    let s = Screen.new("Table", Primary.none())
+    let up = Toggle { title: "Name", on: true, message: Msg { kind: 1 }, caret: .Some(true) }
+    s.body.push(.Links { label: "Sort", items: [up.clone(), Toggle { title: "Added", on: false, message: Msg { kind: 1, arg: 1 } }] })
+    s.body.push(.Fold { title: "Tasks", note: "3 left", open: true, message: Msg { kind: 2 }, items: [text("One", .Body)] })
+    s.body.push(.Fold { title: "Closed", note: "", open: false, message: Msg { kind: 2, arg: 1 }, items: [] })
+    assert audit(s) == [] && up.said("Sort") == "Sort: Name, ascending"
+    s.body.push(.Links { label: "", items: [] })
+    s.body.push(.Links { label: "Sort", items: [Toggle { title: "", on: false, message: Msg { kind: 1 } }] })
+    s.body.push(.Fold { title: "", note: "", open: true, message: Msg { kind: 2 }, items: [] })
+    assert audit(s).len() == 4
 }
 
 test "title case knows its small words" {

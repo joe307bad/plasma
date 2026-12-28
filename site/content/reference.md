@@ -88,9 +88,12 @@ pub enum View {
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
+    Links { label: str, items: Vec<Toggle> }
+    Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
     Divider
     Gap
 }
+pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .None, apart: bool = false }
 ```
 
 | Function | Returns |

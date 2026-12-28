@@ -43,8 +43,10 @@ fn inspect(v: Obj, inside_of: str, width: f64, row: f64, mut a: Audit) needs { K
         // A line that is typed in scrolls; its insides are UIKit's.
         if Kit.is_kind(v, class(c"UITextField")) { return }
     }
+    // A line that slides sideways may be wider than the screen.
+    let room = if Kit.is_kind(v, class(c"UIScrollView")) { 100000.0 } else { width }
     let inside = Kit.subviews(v)
-    for i in 0..Kit.count(inside) { inspect(Kit.at(inside, i), path, width, box.height, mut a) }
+    for i in 0..Kit.count(inside) { inspect(Kit.at(inside, i), path, room, box.height, mut a) }
 }
 
 /// Whether the app was launched to check itself, with `-PlasmaAudit 1`.

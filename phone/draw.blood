@@ -337,6 +337,54 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
             setting(label, s, .None)
         }
+        .Links { label, items } => {
+            // One line, as on a Mac, that slides sideways when it is wider than the screen.
+            let row = line(false, 4.0)
+            for i in 0..items.len() {
+                let t = items[i]
+                let look = Kit.plain(class(c"UIButtonConfiguration"))
+                Kit.set_title(look, str_of(t.title))
+                Kit.set_text_color_base(look, color(if t.on { .Accent } else { .Secondary }))
+                if t.caret is .Some(up) { Kit.set_image(look, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down })); Kit.set_image_side(look, 8) }
+                Kit.set_insets(look, Insets { top: 10.0, leading: if t.apart && i > 0 { 24.0 } else { 8.0 }, bottom: 10.0, trailing: 8.0 })
+                let v = Kit.button(class(c"UIButton"), look, .None)
+                Kit.set_resist(v, 1000.0, 0)
+                Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+                Kit.set_active(Kit.at_least(Kit.width(v), SMALLEST_TAP), true)
+                Kit.set_spoken(v, .Some(str_of(t.said(label))))
+                note_press(v, t.message, p)
+                Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
+                Kit.add_arranged(row, v)
+            }
+            let scroll = make(c"UIScrollView")
+            Kit.set_auto(row, false)
+            Kit.add_view(scroll, row)
+            edges(row, Kit.content(scroll))
+            Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
+            scroll
+        }
+        .Fold { title, note, open, message, items } => {
+            let outer = line(true, 8.0)
+            let look = Kit.plain(class(c"UIButtonConfiguration"))
+            Kit.set_title(look, str_of(title))
+            if note != "" { Kit.set_subtitle(look, str_of(note)) }
+            Kit.set_text_color_base(look, color(.Label))
+            Kit.set_image(look, symbol(if open { plasma.Symbol.Down } else { plasma.Symbol.Forward }))
+            Kit.set_insets(look, Insets { top: 10.0, leading: 0.0, bottom: 10.0, trailing: 0.0 })
+            let v = Kit.button(class(c"UIButton"), look, .None)
+            Kit.set_across(v, 4)
+            Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+            Kit.set_spoken(v, .Some(str_of("$title${if note == "" { "" } else { ", $note" }}, ${if open { "open" } else { "closed" }}")))
+            note_press(v, message, p)
+            Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
+            Kit.add_arranged(outer, v)
+            if open && items.len() > 0 {
+                let card = card(14.0, 16.0)
+                for i in items { Kit.add_arranged(card, draw(i, p)) }
+                Kit.add_arranged(outer, card)
+            }
+            outer
+        }
         .Segments { label, options, chosen, message } => {
             let messages: Vec<plasma.Msg> = []
             for i in 0..options.len() { messages.push(plasma.Msg { kind: message.kind, arg: i }) }
