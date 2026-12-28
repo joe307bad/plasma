@@ -24,6 +24,10 @@ pub struct Model {
     /// Hours between reminders.
     pub every: u64 = 3
     pub sound: bool = false
+    /// The toast of the pretend sync: 0 none, 1 working, 2 done, 3 failed. Every other sync fails,
+    /// to show both.
+    pub toast: u64 = 0
+    pub syncs: u64 = 0
 }
 
 /// What can happen. `arg` says which, where there are several.
@@ -43,6 +47,10 @@ pub const EVERY: u32 = 11
 pub const SOUND: u32 = 12
 pub const COUNT: u32 = 13
 pub const ALL_DONE: u32 = 14
+/// The pretend sync: pressed, then its work once the toast shows, then the toast is taken away.
+pub const SYNC: u32 = 15
+pub const SYNCED: u32 = 16
+pub const HIDE: u32 = 17
 
 const PLACES: [str; 4] = ["Welcome", "Controls", "Table", "Sections"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
@@ -58,22 +66,24 @@ pub fn everywhere() -> Vec<plasma.Msg> {
 }
 
 /// The place in the sidebar that a path names, such as `controls`, for `--show`; `settings` is the
-/// second main view.
+/// second main view, and `sync` and `sync-failed` the table with its pretend sync begun.
 pub fn Model.go(mut m: Model, path: str) {
     if path.lower() == "settings" { m.tab = 1; return }
+    // The table with its pretend sync begun, which goes well or, the second time, fails.
+    if path.lower() == "sync" || path.lower() == "sync-failed" { m.place = 2; m.tab = 0; m.syncs = if path.lower() == "sync" { 0 } else { 1 }; m.toast = 1; return }
     for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i; m.tab = 0 } }
 }
 
 /// The model as one line, for an iPhone, where UIKit calls the app back and nothing is kept
 /// between calls: place, count, part, which tasks are done, the tab, filter, goal, the reminders,
-/// then the name.
+/// the toast and how many syncs there were, then the name.
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${m.name}"
 }
 
-const SAVED_WORDS: u64 = 10
+const SAVED_WORDS: u64 = 12
 
 /// A model from `saved`. Anything it can't read is left as it starts.
 pub fn Model.from_saved(line: str) -> Model {
@@ -91,6 +101,8 @@ pub fn Model.from_saved(line: str) -> Model {
     m.remind = words[7] == "1"
     m.every = std.num.max(std.num.min(std.num.parse_u64(words[8]) ?? 3, 12), 1)
     m.sound = words[9] == "1"
+    m.toast = std.num.min(std.num.parse_u64(words[10]) ?? 0, 3)
+    m.syncs = std.num.parse_u64(words[11]) ?? 0
     m.count = std.num.min(m.count, m.goal)
     let used: u64 = SAVED_WORDS
     for i in 0..SAVED_WORDS { used += words[i].len() }
@@ -113,6 +125,9 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         REMIND => m.remind = msg.arg == 1
         EVERY => m.every = std.num.max(std.num.min(msg.arg, 12), 1)
         SOUND => m.sound = msg.arg == 1
+        SYNC => if m.toast != 1 { m.toast = 1 }
+        SYNCED => if m.toast == 1 { m.syncs += 1; m.toast = if m.syncs % 2 == 1 { 2 } else { 3 } }
+        HIDE => m.toast = 0
         _ => {}
     }
 }
@@ -122,11 +137,28 @@ pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
 
 /// The app's two main views: a tab bar on an iPhone, a switch in the toolbar on a Mac.
 fn tabs(mut s: plasma.Screen, tab: u64) {
-    s.tabs = [plasma.Tab { title: "Tour", symbol: .Leaf, message: plasma.Msg { kind: TAB, arg: 0 } }, plasma.Tab { title: "Settings", symbol: .Gear, message: plasma.Msg { kind: TAB, arg: 1 } }]
+    // Settings is only its gear in a Mac's switch.
+    s.tabs = [plasma.Tab { title: "Tour", symbol: .Leaf, message: plasma.Msg { kind: TAB, arg: 0 } }, plasma.Tab { title: "Settings", symbol: .Gear, message: plasma.Msg { kind: TAB, arg: 1 }, compact: true }]
     s.tab = tab
 }
 
 pub fn draw(m: Model) -> plasma.Screen {
+    let s = screen(m)
+    s.toast = toast(m)
+    s
+}
+
+/// The pretend sync's toast, which floats over whichever screen shows.
+fn toast(m: Model) -> Option<plasma.Toast> {
+    match m.toast {
+        1 => .Some(.Working { text: "Syncing your tasks", start: plasma.Msg { kind: SYNCED } })
+        2 => .Some(.Done { text: "Synced ${m.done.len()} tasks", hide: plasma.Msg { kind: HIDE } })
+        3 => .Some(.Failed { text: "Couldn't sync: the server didn't answer", dismiss: plasma.Msg { kind: HIDE } })
+        _ => .None
+    }
+}
+
+fn screen(m: Model) -> plasma.Screen {
     if m.tab == 1 { return settings(m) }
     // The one primary action belongs to the screen where it matters.
     let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
@@ -170,6 +202,7 @@ fn table(m: Model, mut s: plasma.Screen) {
     for d in m.done { if !d { left += 1 } }
     s.subtitle = "$left of ${m.done.len()} left"
     s.tools.push(plasma.Button.icon(.Check, "Mark All Done", plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0))
+    s.tools.push(plasma.Button.icon(.Cycle, "Sync", plasma.Msg { kind: SYNC }).enabled_if(m.toast != 1))
     s.body.push(.Segments { label: "Show", options: [FILTERS[0].clone(), FILTERS[1].clone(), FILTERS[2].clone()], chosen: m.filter, message: plasma.Msg { kind: FILTER } })
     let lines: Vec<plasma.Line> = []
     for i in 0..TASKS.len() {
@@ -271,5 +304,22 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: SOUND, arg: 1 })
     on(mut m, plasma.Msg { kind: FILTER, arg: 2 })
     assert Model.from_saved(m.saved()) == m
-    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0").place == 3
+    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0 0 0").place == 3
+}
+
+test "a sync shows a working toast, then done or failed, until it is taken away" {
+    let m = Model { place: 2 }
+    on(mut m, plasma.Msg { kind: SYNC })
+    let t = draw(m).toast
+    assert t is .Some(.Working { .. })
+    // Its work starts once it shows, from the message the toast itself carries.
+    if t is .Some(.Working { start, .. }) { on(mut m, start) }
+    assert draw(m).toast is .Some(.Done { .. })
+    on(mut m, plasma.Msg { kind: HIDE })
+    assert draw(m).toast == .None
+    on(mut m, plasma.Msg { kind: SYNC })
+    on(mut m, plasma.Msg { kind: SYNCED })
+    assert draw(m).toast is .Some(.Failed { .. })
+    assert plasma.audit(draw(m)) == []
+    assert Model.from_saved(m.saved()) == m
 }

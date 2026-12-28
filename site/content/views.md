@@ -130,6 +130,28 @@ Stages something goes through, side by side where there is room. Each has a name
 
 A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed. Without the file yet, the view says so in words.
 
+## Toasts
+
+A screen's `toast` floats over the bottom of the window, in Liquid Glass, about work the app is doing, such as talking to a server. It isn't part of the body, so it stays where it is when the page under it changes. Its three states each come with what makes it go away:
+
+```blood
+s.toast = match m.sync {
+    .Running => .Some(.Working { text: "Syncing with the team", start: plasma.Msg { kind: SYNC_NOW } })
+    .Finished => .Some(.Done { text: "Synced", hide: plasma.Msg { kind: HIDE } })
+    .Broke => .Some(.Failed { text: "Couldn't sync: the hub didn't answer", dismiss: plasma.Msg { kind: HIDE } })
+    _ => .None
+}
+```
+
+- **Working** has a spinner. Plasma sends `start` once the toast is on screen, so the work begins with it already showing, and the app answers with `Done` or `Failed`.
+- **Done** has a check mark, and Plasma sends `hide` three seconds later.
+- **Failed** has a cross and a Dismiss button, which sends `dismiss`. It stays until it is pressed.
+
+A failure that can't be dismissed, or a success that never goes, can't be written. A toast is one short sentence. The tour's table syncs, pretending, with the button in its toolbar; the second time it fails:
+
+![A failed sync in the tour on a Mac](shot:tour-toast)
+![The same on an iPhone, above the tab bar](shot:tour-iphone-toast)
+
 ## Tables and sections
 
 Tables of lines with coloured dots, and pages split into parts, have a page of their own: [Tables and sections](/tables/).

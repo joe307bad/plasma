@@ -212,6 +212,12 @@ pub extern service Kit {
     @objc("imageWithSystemSymbolName:accessibilityDescription:") fn symbol(c: Obj, name: Obj, spoken: Option<Obj>) -> Option<Obj>
     @objc("imageViewWithImage:") fn image_view(c: Obj, image: Obj) -> Obj
     @objc("buttonWithTitle:target:action:") fn button(c: Obj, t: Obj, target: Option<Obj>, action: Option<Sel>) -> Obj
+    @objc("centerXAnchor") fn middle_x(v: Obj) -> Obj
+    @objc("subitems") fn subitems(group: Obj) -> Obj
+    @objc("constraintLessThanOrEqualToConstant:") fn at_most(a: Obj, points: f64) -> Obj
+    @objc("startAnimation:") fn spin(o: Obj, sender: Option<Obj>)
+    @objc("setCornerRadius:") fn set_corner(o: Obj, radius: f64)
+    @objc("displayIfNeeded") fn display_now(w: Obj)
     @objc("setBezelStyle:") fn set_bezel(b: Obj, style: u64)
     @objc("setKeyEquivalent:") fn set_key(b: Obj, key: Obj)
     @objc("setImagePosition:") fn set_image_position(b: Obj, where: u64)

@@ -24,6 +24,7 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    pub toast: Option<Toast> = .None
 }
 ```
 
@@ -103,7 +104,8 @@ pub enum View {
 ```blood
 pub enum Spoken { Says { text: str }, Decorative }
 pub struct Place { pub title: str, pub symbol: Symbol, pub message: Msg, pub level: u64 = 0, pub color: Color = .Accent, pub spoken: Spoken = .Decorative, pub detail: str = "" }
-pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg }
+pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg, pub compact: bool = false }
+pub enum Toast { Working { text: str, start: Msg }, Done { text: str, hide: Msg }, Failed { text: str, dismiss: Msg } }
 pub struct Pick { pub title: str, pub symbol: Symbol, pub message: Msg }
 pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, pub open: Option<Msg> = .None, pub opened: bool = false }
 pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }

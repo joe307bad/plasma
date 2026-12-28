@@ -123,6 +123,14 @@ pub extern service Kit {
     @objc("setAlwaysBounceVertical:") fn set_bounce(s: Obj, yes: bool)
     @objc("layer") fn layer(v: Obj) -> Obj
     @objc("setCornerRadius:") fn set_radius(l: Obj, points: f64)
+    @objc("initWithEffect:") fn init_effect(v: Obj, effect: Obj) -> Obj
+    @objc("initWithActivityIndicatorStyle:") fn init_spinner(v: Obj, style: i64) -> Obj
+    @objc("startAnimating") fn spin(v: Obj)
+    @objc("setClipsToBounds:") fn set_clips(v: Obj, yes: bool)
+    @objc("safeAreaLayoutGuide") fn safe_area(v: Obj) -> Obj
+    @objc("centerXAnchor") fn middle_x(v: Obj) -> Obj
+    @objc("constraintLessThanOrEqualToAnchor:constant:") fn within(a: Obj, b: Obj, by: f64) -> Obj
+    @objc("constraintGreaterThanOrEqualToAnchor:constant:") fn beyond(a: Obj, b: Obj, by: f64) -> Obj
 
     @objc("initWithFrame:style:") fn init_table(t: Obj, move r: Rect, style: i64) -> Obj
     @objc("setDataSource:") fn set_source(t: Obj, d: Obj)

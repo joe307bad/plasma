@@ -1,0 +1,85 @@
+namespace plasma.phone
+
+/// The tag of a failed toast's Dismiss button. The toast floats over every screen, so its button
+/// isn't one of a screen's.
+const TOAST: i64 = 5000000
+
+/// How tall a toast is: a button's least height on an iPhone.
+const TOAST_HEIGHT: f64 = 44.0
+
+/// Shows a screen's toast over the whole window, in Liquid Glass, if it isn't already showing;
+/// see `plasma.Toast`. What it says stays when the screens under it change.
+fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
+    let said = if t is .Some(x) { "$x" } else { "" }
+    let before = told(Kit.attached(this, Kit.sel(c"plasmaToastSaid")))
+    if said == before { return }
+    Kit.attach(this, Kit.sel(c"plasmaToastSaid"), .Some(str_of(said)), 1)
+    if Kit.attached(this, Kit.sel(c"plasmaToast")) is .Some(old) { Kit.remove_view(old) }
+    Kit.attach(this, Kit.sel(c"plasmaToast"), .None, 1)
+    let toast = t ?? return
+    let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return
+    let row = line(false, 10.0)
+    match toast {
+        .Working { start, .. } => {
+            let spinner = Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100)
+            Kit.spin(spinner)
+            Kit.add_arranged(row, spinner)
+            // Once it is on screen, the work it is about begins.
+            later(this, start, 0.1)
+        }
+        .Done { hide, .. } => { Kit.add_arranged(row, mark(.Check, .Good, "Done")); later(this, hide, 3.0) }
+        .Failed { dismiss, .. } => {
+            Kit.add_arranged(row, mark(.Failed, .Bad, "Failed"))
+            Kit.attach(this, Kit.sel(c"plasmaToastDismiss"), .Some(packed(dismiss)), 1)
+        }
+    }
+    let text = words(toast.text(), .Callout, .Label)
+    Kit.set_lines(text, 2)
+    Kit.add_arranged(row, text)
+    if toast is .Failed { .. } {
+        let look = Kit.plain(class(c"UIButtonConfiguration"))
+        Kit.set_title(look, str_of("Dismiss"))
+        let b = Kit.button(class(c"UIButton"), look, .None)
+        Kit.set_tag(b, TOAST)
+        Kit.set_spoken(b, .Some(str_of("Dismiss")))
+        Kit.set_active(Kit.at_least(Kit.height(b), TOAST_HEIGHT), true)
+        Kit.on_press(b, this, Kit.sel(c"plasmaPress:"), 64)
+        Kit.add_arranged(row, b)
+    }
+    let glass = Kit.init_effect(Kit.alloc(class(c"UIVisualEffectView")), make(c"UIGlassEffect"))
+    Kit.set_radius(Kit.layer(glass), TOAST_HEIGHT / 2.0)
+    Kit.set_clips(glass, true)
+    let inside = Kit.cell_view(glass)
+    Kit.set_auto(row, false)
+    Kit.add_view(inside, row)
+    for pair in [(Kit.leading(row), Kit.leading(inside), 18.0f64), (Kit.trailing(row), Kit.trailing(inside), -12.0), (Kit.top(row), Kit.top(inside), 6.0), (Kit.bottom(row), Kit.bottom(inside), -6.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+    Kit.set_auto(glass, false)
+    Kit.add_view(w, glass)
+    let safe = Kit.safe_area(w)
+    // Above the tab bar, if there is one.
+    let lift = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(_) { -64.0 } else { -12.0 }
+    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(safe), lift), true)
+    Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(safe), 0.0), true)
+    Kit.set_active(Kit.beyond(Kit.leading(glass), Kit.leading(safe), 16.0), true)
+    Kit.set_active(Kit.within(Kit.trailing(glass), Kit.trailing(safe), -16.0), true)
+    Kit.set_active(Kit.at_least(Kit.height(glass), TOAST_HEIGHT), true)
+    Kit.attach(this, Kit.sel(c"plasmaToast"), .Some(glass), 1)
+}
+
+/// A symbol in a colour, said to VoiceOver as `spoken`.
+fn mark(s: plasma.Symbol, tone: plasma.Color, spoken: str) -> Obj needs { Kit } {
+    let v = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s))
+    Kit.set_tint(v, color(tone))
+    Kit.set_spoken(v, .Some(str_of(spoken)))
+    // Its own shape, in a square beside the words.
+    Kit.set_content_mode(v, 1)
+    Kit.set_active(Kit.exactly(Kit.width(v), 24.0), true)
+    Kit.set_active(Kit.exactly(Kit.height(v), 24.0), true)
+    v
+}
+
+/// The toast's Dismiss button, if `control` is it.
+fn toast_message(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
+    if Kit.is_kind(control, class(c"NSNumber")) || Kit.tag(control) != TOAST { return .None }
+    .Some(unpacked(Kit.attached(this, Kit.sel(c"plasmaToastDismiss")) ?? return .None))
+}

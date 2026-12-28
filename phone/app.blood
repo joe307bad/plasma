@@ -85,6 +85,7 @@ pub fn first_link(options: Obj) -> Option<str> needs { Kit } { link_of(Kit.conte
 pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // Not a control but the message itself: see `keep_fresh`.
     if Kit.is_kind(control, class(c"NSNumber")) { return .Some(unpacked(control)) }
+    if toast_message(this, control) is .Some(m) { return .Some(m) }
     // Of the screen on top: the ones below it keep theirs for when it is left.
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None
     let all = Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaMessages")) ?? return .None
@@ -211,6 +212,7 @@ fn first_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
 pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
     let nav = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { let all = Kit.roots(tabs); if i >= Kit.count(all) { return }; Kit.at(all, i) } else { Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return }
     fill_first(this, Kit.at(Kit.roots(nav), 0), title_of(name, s), s)
+    show_toast(this, s.toast)
 }
 /// Whether the person has gone deeper than the first screen.
 pub fn is_deep(this: Obj) -> bool needs { Kit } { Kit.count(Kit.roots(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return false)) > 1 }
@@ -231,6 +233,7 @@ pub fn open(this: Obj, scene: Obj, name: str, screens: Vec<plasma.Screen>) needs
     Kit.attach(this, Kit.sel(c"plasmaWindow"), .Some(w), 1)
     Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(Kit.at(roots, 0)), 1)
     Kit.show(w)
+    show_toast(this, screens[0].toast)
 }
 
 /// Turns to main view `i`.
@@ -250,6 +253,7 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     remember(c, m)
     fill(this, c, s)
     Kit.go(nav, c, animated)
+    show_toast(this, s.toast)
 }
 
 /// Redraws the screen on top, which `m` now leads to.
@@ -257,6 +261,7 @@ pub fn update(this: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return
     remember(Kit.top_controller(nav), m)
     fill(this, Kit.top_controller(nav), s)
+    show_toast(this, s.toast)
 }
 
 /// The row a table reports, once it has stopped being highlighted.

@@ -73,6 +73,8 @@ s.tab = m.view
 
 They are a switch in the toolbar on a Mac and a tab bar on an iPhone. A tab's title is one word. The audit reports one tab, or more than five.
 
+A `compact: true` tab shows only its symbol in the Mac's switch, such as a gear for Settings or people for a team. Its title is still its tooltip and what VoiceOver says, and an iPhone's tab bar shows both.
+
 ## Links
 
 `.Link` views lead to more about what they name. They are the only way deeper on an iPhone, so a screen that lists things should link to each:

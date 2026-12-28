@@ -60,6 +60,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         if plasma.phone.asked_for() is .Some(path) {
             let m = load()
             m.go(path)
+            keep(m)
             if m.tab == 1 { plasma.phone.turn(this, 1) } else { go(this, m.place, false) }
         }
         if plasma.phone.auditing() { plasma.phone.soon(this, plasma.Msg { kind: AUDIT }) }

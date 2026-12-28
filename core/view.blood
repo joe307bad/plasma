@@ -156,9 +156,28 @@ pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub 
 @derive(Eq, Show)
 pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
 
-/// One of the app's main views: a tab bar on iPhone, a switch in the toolbar on a Mac.
+/// One of the app's main views: a tab bar on iPhone, a switch in the toolbar on a Mac. A
+/// `compact` one shows only its symbol in the Mac's switch, and says its title to VoiceOver; on an
+/// iPhone every tab shows both.
 @derive(Eq, Show)
-pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg }
+pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg, pub compact: bool = false }
+
+/// A short message floating over the bottom of the window about work the app is doing, such as
+/// talking to a server. Its three states are what can be said, and each comes with what makes it
+/// go away, so a failure can't be shown without a way to dismiss it, and a success can't stay:
+/// - `Working` has a spinner. `start` is sent once it is on screen, so the work begins with the
+///   toast already showing; the app answers with `Done` or `Failed`.
+/// - `Done` has a check mark. `hide` is sent three seconds after it shows, to take it away.
+/// - `Failed` has a cross and a Dismiss button, which sends `dismiss`. It stays until pressed.
+@derive(Eq, Show)
+pub enum Toast {
+    Working { text: str, start: Msg }
+    Done { text: str, hide: Msg }
+    Failed { text: str, dismiss: Msg }
+}
+
+/// What a toast says.
+pub fn Toast.text(t: Toast) -> str { match t { .Working { text, .. } => text.clone(), .Done { text, .. } => text.clone(), .Failed { text, .. } => text.clone() } }
 
 /// One destination in the sidebar (Mac) or the list (iPhone). It leads somewhere: `message`
 /// should select, never act. `level` 1 and 2 sit under the place before them; an iPhone lists only
@@ -206,6 +225,8 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    /// Work in progress, or how it went: see `Toast`.
+    pub toast: Option<Toast> = .None
     priv primary: Vec<Button> = []
 }
 

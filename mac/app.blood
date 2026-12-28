@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64 }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64 }
 
 const TAB: i64 = 1000000
 /// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.
@@ -141,7 +141,12 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
     Kit.set_min_thickness(side, 240.0)
     Kit.set_max_thickness(side, 360.0)
     Kit.add_split(split, side)
-    Kit.add_split(split, Kit.content_item(class(c"NSSplitViewItem"), controller(view)))
+    // The page scrolls inside a pane that a toast can float over.
+    let pane = make(c"NSView")
+    Kit.set_auto(view, false)
+    Kit.add_view(pane, view)
+    for pair in [(Kit.top(view), Kit.top(pane)), (Kit.leading(view), Kit.leading(pane)), (Kit.trailing(view), Kit.trailing(pane)), (Kit.bottom(view), Kit.bottom(pane))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    Kit.add_split(split, Kit.content_item(class(c"NSSplitViewItem"), controller(pane)))
 
     // titled, closable, miniaturizable, resizable: the toolbar spans the window, and the sidebar
     // and page both start below it
@@ -158,7 +163,7 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
     Kit.set_toolbar_style(w, 3)
     // The page says where it is, so the toolbar holds the same things on every screen.
     Kit.set_title_visibility(w, 1)
-    Window { window: w, delegate, table, page, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0 }
+    Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0 }
 }
 
 /// Everything that decides what the toolbar holds.
@@ -263,6 +268,16 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let g = Kit.tab_group(class(c"NSToolbarItemGroup"), name, titles, 0, titles, .Some(p.queue), Kit.sel(c"addObject:"))
             Kit.set_label(g, str_of("View"))
             Kit.set_tag(g, TAB)
+            // A compact tab is its symbol alone; its title is still its tooltip and what VoiceOver says.
+            let each = Kit.subitems(g)
+            for i in 0..std.num.min(s.tabs.len(), Kit.count(each)) {
+                let t = s.tabs[i]
+                if !t.compact { continue }
+                let item = Kit.at(each, i)
+                Kit.set_image(item, symbol(t.symbol, t.title))
+                Kit.set_title(item, str_of(""))
+                Kit.set_tip(item, str_of(t.title))
+            }
             Kit.push(names, name)
             Kit.put(items, g, name)
             w.tabs = .Some(g)
@@ -392,11 +407,21 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let mode = make(c"NSMutableArray")
     Kit.push(mode, str_of("kCFRunLoopDefaultMode"))
     let at = s.selected
+    // What the toast on screen sends by itself, and when: a date that is kept until then.
+    let pending: Option<(plasma.Msg, u64)> = .None
+    w.toast = show_toast(w.pane, .None, s.toast, p.queue)
+    if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
     while Kit.visible(w.window) {
         let pool = Kit.pool_push()
         let changed = false
-        let until = if s.follow is .Some(_) { Kit.date_in(class(c"NSDate"), 2.0) } else { Kit.distant_future(class(c"NSDate")) }
-        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { Kit.send_event(app, e) } else if s.follow is .Some(m) {
+        let follow_at = if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
+        let wait = if pending is .Some((_, when)) { std.num.min(seconds_until(when), follow_at) } else { follow_at }
+        let until = if wait < 1.0e9 { Kit.date_in(class(c"NSDate"), wait) } else { Kit.distant_future(class(c"NSDate")) }
+        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { Kit.send_event(app, e) } else if pending is .Some((m, when)) && seconds_until(when) <= 0.0 {
+            pending = .None
+            on(mut state, m)
+            changed = true
+        } else if s.follow is .Some(m) {
             on(mut state, m)
             changed = true
         }
@@ -426,6 +451,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 continue
             }
             if tag >= DOT && tag < DOT + s.choices.len().to_i64() { if s.choices[(tag - DOT).to_u64()].open is .Some(m) { on(mut state, m); changed = true }; continue }
+            if tag == TOAST {
+                if s.toast is .Some(.Failed { dismiss, .. }) { on(mut state, dismiss); changed = true }
+                continue
+            }
             if tag == TAB {
                 let t = Kit.tab(Kit.at(w.queue, i))
                 if t >= 0 && t.to_u64() < s.tabs.len() { on(mut state, s.tabs[t.to_u64()].message); changed = true }
@@ -439,13 +468,24 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         Kit.clear(w.queue)
         if changed {
             let next = draw(state)
-            // Drawing again scrolls back to the top, so not without a reason.
-            if next != s {
+            let toast_changed = next.toast != s.toast
+            // Drawing again scrolls back to the top, so not without a reason: a toast alone floats
+            // over the page and leaves it where it is.
+            if without_toast(next) != without_toast(s) {
                 s = next
                 at = s.selected
                 arrange(mut w, s, mut p)
                 body = show_page(mut w, s, .Some(body), mut p)
-            } else if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
+            } else {
+                s = next
+                if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
+            }
+            if toast_changed {
+                w.toast = show_toast(w.pane, w.toast, s.toast, p.queue)
+                // On screen before its work begins.
+                Kit.display_now(w.window)
+                pending = if after_toast(s.toast) is .Some((m, wait)) { .Some((m, deadline(wait))) } else { .None }
+            }
         }
         extend(mut w, s, body, mut p)
         Kit.pool_pop(pool)

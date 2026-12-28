@@ -40,6 +40,7 @@ Package {
             "setViewControllers:", "viewControllers", "setSelectedIndex:", "initWithTitle:image:tag:", "setTabBarItem:",
             "setOn:animated:", "isOn", "initWithItems:", "setSelectedSegmentIndex:", "selectedSegmentIndex", "setMinimumValue:", "setMaximumValue:",
             "setValue:animated:", "value", "setContinuous:", "setValue:", "setStepValue:",
+            "initWithEffect:", "initWithActivityIndicatorStyle:", "startAnimating", "setClipsToBounds:", "safeAreaLayoutGuide", "centerXAnchor", "constraintLessThanOrEqualToAnchor:constant:", "constraintGreaterThanOrEqualToAnchor:constant:",
             "layoutIfNeeded", "sizeThatFits:", "subviews", "text", "imageWithContentsOfFile:", "setContentMode:",
         ]
     }

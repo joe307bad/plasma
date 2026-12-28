@@ -60,6 +60,7 @@ fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kin
 | Dots are never colour alone | table cells |
 | Sections show which one is open | sections |
 | Screens stay shallow: at most 6 levels | the body |
+| A toast says what is happening, in one short sentence | `toast` |
 
 Audit every screen your app can show, not only the first. [Testing](/testing/) shows how.
 
@@ -70,6 +71,8 @@ Audit every screen your app can show, not only the first. [Testing](/testing/) s
 - no text is cut off or outside the screen
 - every control is at least 44 by 44 points. UIKit fixes the size of a switch and a stepper below that, so for those two the line they sit on must be 44 points high, as in Settings
 - every control has a name for VoiceOver
+
+A toast can't break the rest of its rules, because they are types: a failed one always has a Dismiss button, and a done one always goes away.
 
 ## Not checked
 

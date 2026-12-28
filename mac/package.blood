@@ -46,6 +46,7 @@ Package {
             "updateWindows", "widthAnchor", "wrappingLabelWithString:",
             "isKindOfClass:", "setState:", "state", "segmentedControlWithLabels:trackingMode:target:action:", "setSelectedSegment:", "selectedSegment",
             "sliderWithValue:minValue:maxValue:target:action:", "setContinuous:", "setNumberOfTickMarks:", "setAllowsTickMarkValuesOnly:", "setIncrement:", "setValueWraps:", "integerValue",
+            "centerXAnchor", "subitems", "constraintLessThanOrEqualToConstant:", "startAnimation:", "setCornerRadius:", "displayIfNeeded",
             "heightAnchor", "initWithContentsOfFile:", "setImageScaling:", "fileURLWithPath:", "playerWithURL:", "setPlayer:",
         ]
         macos: Link { frameworks: ["AppKit", "AVKit", "AVFoundation"] }

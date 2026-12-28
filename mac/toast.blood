@@ -1,0 +1,85 @@
+namespace plasma.mac
+
+/// The tag of a failed toast's Dismiss button. The toast is redrawn apart from the page, so its
+/// button isn't one of the page's.
+const TOAST: i64 = 5000000
+
+/// How tall a toast is: a button's least height.
+const HEIGHT: f64 = 44.0
+
+/// How long a done toast stays, in seconds.
+const DONE_FOR: f64 = 3.0
+
+/// Shows `t` floating over the bottom of `pane`, in Liquid Glass, in place of what was there.
+/// Answers the view, to take it away later.
+fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) -> Option<Obj> needs { Kit } {
+    if old is .Some(o) { Kit.remove_view(o) }
+    let toast = t ?? return .None
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_alignment(row, 10)
+    Kit.set_spacing(row, 10.0)
+    Kit.set_insets(row, Insets { top: 0.0, left: 16.0, bottom: 0.0, right: if toast is .Failed { .. } { 8.0 } else { 18.0 } })
+    match toast {
+        .Working { .. } => {
+            let spinner = make(c"NSProgressIndicator")
+            // A small spinning one that turns until it is taken away.
+            Kit.set_style(spinner, 1)
+            Kit.set_control_size(spinner, 1)
+            Kit.spin(spinner, .None)
+            Kit.add_arranged(row, spinner)
+        }
+        .Done { .. } => Kit.add_arranged(row, mark(.Check, .Good, "Done"))
+        .Failed { .. } => Kit.add_arranged(row, mark(.Failed, .Bad, "Failed"))
+    }
+    let said = words(toast.text(), .Body, .Label, false)
+    Kit.set_break(said, 4)
+    Kit.set_resist(said, 250.0, 0)
+    Kit.add_arranged(row, said)
+    if toast is .Failed { .. } {
+        let b = Kit.button(class(c"NSButton"), str_of("Dismiss"), .Some(queue), .Some(Kit.sel(c"addObject:")))
+        Kit.set_tag(b, TOAST)
+        Kit.add_arranged(row, b)
+    }
+    // A capsule as tall as a button can be pressed, with the row in its middle.
+    let glass = make(c"NSGlassEffectView")
+    Kit.set_corner(glass, HEIGHT / 2.0)
+    let inside = make(c"NSView")
+    Kit.set_auto(row, false)
+    Kit.add_view(inside, row)
+    for pair in [(Kit.leading(row), Kit.leading(inside)), (Kit.trailing(row), Kit.trailing(inside)), (Kit.middle(row), Kit.middle(inside))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    Kit.set_content(glass, inside)
+    Kit.set_auto(glass, false)
+    Kit.add_view(pane, glass)
+    Kit.set_active(Kit.exactly(Kit.height(glass), HEIGHT), true)
+    Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(pane), 0.0), true)
+    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(pane), -20.0), true)
+    Kit.set_active(Kit.at_most(Kit.width(glass), 560.0), true)
+    .Some(glass)
+}
+
+/// A symbol in a colour, said to VoiceOver as `spoken`.
+fn mark(s: plasma.Symbol, tone: plasma.Color, spoken: str) -> Obj needs { Kit } {
+    let v = Kit.image_view(class(c"NSImageView"), symbol(s, spoken) ?? return make(c"NSView"))
+    Kit.set_tint(v, color(tone))
+    v
+}
+
+/// What to send, and when, for a toast that has just been shown: a working one starts its work
+/// as soon as it is on screen, and a done one goes after a while. A failed one waits for Dismiss.
+fn after_toast(t: Option<plasma.Toast>) -> Option<(plasma.Msg, f64)> {
+    match t ?? return .None {
+        .Working { start, .. } => .Some((start, 0.05))
+        .Done { hide, .. } => .Some((hide, DONE_FOR))
+        .Failed { .. } => .None
+    }
+}
+
+/// The same screen without its toast, to tell whether only the toast changed.
+fn without_toast(s: plasma.Screen) -> plasma.Screen { let out = s.clone(); out.toast = .None; out }
+
+/// When, on the monotonic clock, `seconds` from now is.
+fn deadline(seconds: f64) -> u64 { std.perf.now_ns() + (seconds * 1.0e9).to_u64() }
+
+/// Seconds until `deadline`, or 0 once it has passed.
+fn seconds_until(deadline: u64) -> f64 { let now = std.perf.now_ns(); if now >= deadline { 0.0 } else { (deadline - now).to_f64() / 1.0e9 } }

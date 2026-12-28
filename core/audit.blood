@@ -118,7 +118,26 @@ pub fn audit(s: Screen) -> Vec<Finding> {
     for t in s.tools { button(t, mut out) }
     for p in s.primary { button(p, mut out) }
     for v in s.body { view(v, 0, mut out) }
+    if s.toast is .Some(t) {
+        let words = t.text()
+        if words == "" { out.push(Finding { rule: "a toast says what is happening", about: s.title.clone() }) }
+        // It floats over the page, so it has room for one short sentence.
+        if words.len() > MAX_TOAST { out.push(Finding { rule: "a toast is one short sentence", about: words }) }
+    }
     out
+}
+
+/// What fits on one line of a toast at the largest text size.
+const MAX_TOAST: u64 = 80
+
+test "a toast says what is happening, in one short sentence" {
+    let s = Screen.new("Sync", Primary.none())
+    s.toast = .Some(.Working { text: "Syncing with the team", start: Msg { kind: 1 } })
+    assert audit(s) == []
+    s.toast = .Some(.Failed { text: "", dismiss: Msg { kind: 2 } })
+    assert audit(s).len() == 1 && audit(s)[0].rule == "a toast says what is happening"
+    s.toast = .Some(.Done { text: "x".repeat(81), hide: Msg { kind: 2 } })
+    assert audit(s)[0].rule == "a toast is one short sentence"
 }
 
 test "a good screen has no findings" {
