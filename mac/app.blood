@@ -309,7 +309,7 @@ fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { K
     // Room to press it, more than the dot itself.
     Kit.set_active(Kit.exactly(Kit.width(b), 28.0), true)
     Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
-    wire(b, plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message), mut p)
+    if l.message is .Some(m) { wire(b, plasma.Button.new(if l.title == "" { "More" } else { l.title }, m), mut p) } else { Kit.set_enabled(b, false) }
     Kit.set_layered(b, true)
     ripple(Kit.layer(b), 28.0, l.on, Kit.still(Kit.workspace(class(c"NSWorkspace"))))
     Kit.set_view(i, b)

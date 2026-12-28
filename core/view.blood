@@ -222,9 +222,10 @@ pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 /// beside the app's main views on a Mac, and in the top bar on an iPhone; pressing it sends
 /// `message`, which leads to what is happening. While it is `on` the dot is green and rings ripple
 /// from its edge, except for people who reduce motion; otherwise it is grey.
-/// `title` is its tooltip, and what VoiceOver says.
+/// `title` is its tooltip, and what VoiceOver says. Leave `message` out where the person is there
+/// already: then the dot only shows, and can't be pressed.
 @derive(Eq, Show)
-pub struct Live { pub title: str, pub message: Msg, pub on: bool = true }
+pub struct Live { pub title: str, pub message: Option<Msg> = .None, pub on: bool = true }
 
 @derive(Eq, Show)
 pub struct Screen {

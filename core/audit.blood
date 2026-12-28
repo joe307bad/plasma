@@ -142,9 +142,9 @@ const MAX_TOAST: u64 = 80
 
 test "what is happening now has a name" {
     let s = Screen.new("Runs", Primary.none())
-    s.live = .Some(Live { title: "Tests Running", message: Msg { kind: 1 } })
+    s.live = .Some(Live { title: "Tests Running", message: .Some(Msg { kind: 1 }) })
     assert audit(s) == []
-    s.live = .Some(Live { title: "", message: Msg { kind: 1 } })
+    s.live = .Some(Live { title: "" })
     assert audit(s).len() == 1
 }
 

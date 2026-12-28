@@ -134,8 +134,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.set_active(Kit.pin(Kit.middle_x(middle), Kit.middle_x(b), 0.0), true)
         Kit.set_active(Kit.pin(Kit.middle(middle), Kit.middle(b), 0.0), true)
         ripple(Kit.layer(middle), SMALLEST_TAP, l.on, Kit.still())
-        note_press(b, l.message, p)
-        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        if l.message is .Some(m) { note_press(b, m, p); Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64) } else { Kit.set_enabled(b, false) }
         Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
     }
     Kit.set_buttons(item, buttons)

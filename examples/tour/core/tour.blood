@@ -158,7 +158,7 @@ pub fn draw(m: Model) -> plasma.Screen {
     s.toast = toast(m)
     // A count that has begun and isn't done goes on wherever the person is.
     let counting = m.count > 0 && m.count < m.goal
-    s.live = .Some(plasma.Live { title: if counting { "Counting" } else { "Not Counting" }, message: plasma.Msg { kind: GO, arg: 1 }, on: counting })
+    s.live = .Some(plasma.Live { title: if counting { "Counting" } else { "Not Counting" }, message: if s.title == "Controls" { .None } else { .Some(plasma.Msg { kind: GO, arg: 1 }) }, on: counting })
     s
 }
 
@@ -317,8 +317,11 @@ test "a count that goes on says so everywhere, and leads to itself" {
     let m = Model {}
     assert !(draw(m).live ?? return assert false).on
     m.go("counting")
+    m.place = 0
     let l = draw(m).live ?? return assert false
-    on(mut m, l.message)
+    on(mut m, l.message ?? return assert false)
+    // There, it only shows: pressing it would lead to where the person is.
+    assert (draw(m).live ?? return assert false).message is .None
     assert m.place == 1 && plasma.audit(draw(m)) == []
     m.count = m.goal
     assert !(draw(m).live ?? return assert false).on
