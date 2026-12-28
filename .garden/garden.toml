@@ -8,6 +8,43 @@ id = "plasma"
 name = "Plasma"
 about = "Native Mac and iPhone apps from one description of a screen, with Apple's guidelines enforced."
 
+# What a machine needs before Plasma can be built and tested on it. Garden's `diagnose` checks each
+# one, and runs `install` when it is missing. `help` is for what only a person can do.
+[[need]]
+id = "blood"
+name = "Blood 0.0.23"
+check = "blood --version"
+expect = "blood 0.0.23"
+install = "sh .garden/blood.sh"
+path = ["~/.garden/tools/blood-0.0.23"]
+help = "Install it from https://github.com/anomalyco/blood/releases/tag/v0.0.23"
+
+[[need]]
+id = "packages"
+name = "The packages package.lock pins"
+check = "blood pkg fetch"
+help = "Needs the network the first time."
+
+[[need]]
+id = "xcode"
+name = "Xcode 26 or newer"
+check = "xcrun --sdk iphonesimulator --show-sdk-version | awk -F. '{ print } $1 >= 26 { ok = 1 } END { exit !ok }'"
+help = "Install Xcode from the Mac App Store and open it once. If it is installed, run: sudo xcode-select -s /Applications/Xcode.app"
+
+[[need]]
+id = "simulator"
+name = "An iOS 26 simulator or newer"
+check = "xcrun simctl list runtimes | grep -E 'iOS (2[6-9]|[3-9][0-9])'"
+help = "Run: xcodebuild -downloadPlatform iOS (several gigabytes)"
+
+[[need]]
+id = "robot"
+name = "Robot Framework, with Quartz to find windows"
+check = "python3 -c 'import robot, Quartz' && command -v robot"
+install = "python3 -m venv ~/.garden/robot-venv && ~/.garden/robot-venv/bin/pip install --quiet robotframework pyobjc-framework-Quartz"
+path = ["~/.garden/robot-venv/bin"]
+help = "Needs Python 3 and the network."
+
 [[scenario]]
 id = "production"
 name = "Get Plasma production ready"
