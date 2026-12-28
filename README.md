@@ -60,7 +60,21 @@ target/tour-mac                            # or: target/tour-mac --show table
 
 ### Add Plasma to your project
 
-Depend on it from your app's `package.blood`, pinned to a commit:
+Add Plasma as a git submodule, pinned to a commit, and list its packages in your `workspace.blood`. The renderers call AppKit and UIKit, and Blood allows that only for packages in your own workspace, not for ones fetched as dependencies:
+
+```sh
+git submodule add https://github.com/joe307bad/plasma.git plasma
+git -C plasma checkout COMMIT && git add plasma
+```
+
+```blood
+Workspace {
+    members: ["plasma/core", "plasma/mac", "plasma/phone", "myapp", "myapp/mac"]
+    toolchain: "0.0.23"
+}
+```
+
+Your app's own package depends on `plasma` alone, with no `allow_ffi` and no capabilities, so it can only describe screens. The package with `main` adds the renderer:
 
 ```blood
 Package {
@@ -68,14 +82,11 @@ Package {
     src: "."
     entry: "myapp.mac.main"
     caps: []
-    deps: [
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", rev: "COMMIT", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, source: .Git { url: "https://github.com/joe307bad/plasma.git", rev: "COMMIT", path: "mac" } }
-    ]
+    deps: [Dep { name: "myapp" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
 }
 ```
 
-Then `blood pkg lock` records the commit and a hash of what it fetched in `package.lock`, so every build uses exactly that code. Your app's own packages depend on `plasma` with no `allow_ffi`: only the renderer reaches AppKit or UIKit, which is what keeps an app to Apple's controls.
+`plasma` alone has no FFI, so a package that only describes screens, such as a shared model with its tests, can also take it as an ordinary git dependency: `Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", rev: "COMMIT", path: "core" } }`, recorded by `blood pkg lock`.
 
 ## A screen in Plasma
 
