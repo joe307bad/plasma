@@ -1,0 +1,102 @@
+/// The Plasma Tour on an iPhone. UIKit owns the main loop and calls the four functions below; the
+/// app keeps nothing between calls, so each reads the model from a file, changes it and draws.
+///
+/// For tests, which can't tap: `-PlasmaOpen PLACE` opens at a place, such as `table`, and
+/// `-PlasmaAudit 1` checks every screen's layout and says what is wrong on stderr.
+namespace tour.phone
+
+@target(os: "macos")
+priv extern service Hooks {
+    @c_symbol("tour_opened") fn opened_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("tour_linked") fn linked_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("tour_pressed") fn pressed_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj)>
+    @c_symbol("tour_chosen") fn chosen_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+}
+
+/// Checks one screen at a time: iOS ends an app that takes long to start.
+const AUDIT: u32 = 100
+
+fn saved_at() -> str needs { std.sys.Env, std.sys.Fs } {
+    let folder = "${std.os.env("HOME") ?? "."}/Library/Application Support"
+    std.sys.Fs.create_dir(folder) ?? ()
+    "$folder/tour.txt"
+}
+
+fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs } { tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? "") }
+
+fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(saved_at(), m.saved()) ?? () }
+
+/// The message that leads to a place's screen.
+fn at(place: u64) -> plasma.Msg { plasma.Msg { kind: tour.GO, arg: place } }
+
+/// The first screen: the places, as a list.
+fn first(m: tour.Model) -> plasma.Screen {
+    let home = m.clone()
+    home.place = 0
+    let s = tour.draw(home)
+    s.title = tour.NAME
+    s
+}
+
+fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
+    let m = load()
+    tour.on(mut m, at(place))
+    keep(m)
+    plasma.phone.enter(this, at(place), tour.draw(m), animated)
+}
+
+@c_fn("tour_opened") pub fn opened(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, scene: plasma.phone.Obj, _session: plasma.phone.Obj, _options: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        // Every launch starts afresh, so photographs and audits are always of the same screens.
+        keep(tour.Model {})
+        plasma.phone.open(this, scene, tour.NAME, [first(load())])
+        if plasma.phone.asked_for() is .Some(path) {
+            let m = load()
+            m.go(path)
+            go(this, m.place, false)
+        }
+        if plasma.phone.auditing() { plasma.phone.soon(this, plasma.Msg { kind: AUDIT }) }
+        plasma.phone.act_as_asked(this)
+    }
+}
+
+@c_fn("tour_chosen") pub fn chosen(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, table: plasma.phone.Obj, path: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        let row = plasma.phone.chosen_row(table, path)
+        if plasma.phone.row_message(first(load()), row) is .Some(m) { go(this, m.arg, true) }
+    }
+}
+
+@c_fn("tour_pressed") pub fn pressed(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, control: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        let msg = plasma.phone.message_of(this, control) ?? return
+        if msg.kind == AUDIT { audit(this, msg.arg); return }
+        let m = load()
+        if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else { tour.on(mut m, msg) }
+        keep(m)
+        if msg.kind == tour.GO { plasma.phone.enter(this, msg, tour.draw(m), true) } else { plasma.phone.update(this, at(m.place), tour.draw(m)) }
+    }
+}
+
+@c_fn("tour_linked") pub fn linked(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _scene: plasma.phone.Obj, _contexts: plasma.phone.Obj) {}
+
+/// Opens screen `i` of every screen there is, says what is wrong with its layout, and asks to be
+/// told to check the next. The count of problems rides above the screen's number.
+fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, plasma.phone.Kit } {
+    let (i, found) = (arg & 0xffff, arg >> 16)
+    let all = tour.everywhere()
+    if i == 0 { std.sys.Stdio.eprintln("audit: begins") }
+    if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
+    plasma.phone.home(this)
+    go(this, all[i].arg, false)
+    let problems = plasma.phone.audit(this)
+    for p in problems { std.sys.Stdio.eprintln("audit: ${tour.everywhere()[i].arg}: $p") }
+    plasma.phone.soon(this, plasma.Msg { kind: AUDIT, arg: (found + problems.len()) << 16 | i + 1 })
+}
+
+/// Where the app begins: the linker is told so with `-e`.
+@export("tour_main") pub fn begin(_count: i32, _words: u64) -> i32 {
+    provide { plasma.phone.Kit, Hooks } {
+        plasma.phone.start(plasma.phone.Callbacks { opened: Hooks.opened_cb(), linked: Hooks.linked_cb(), pressed: Hooks.pressed_cb(), chosen: Hooks.chosen_cb() })
+    }
+}

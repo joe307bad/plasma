@@ -2,6 +2,7 @@ index	Start	Plasma	Native Mac and iPhone apps written only in Blood, drawn with 
 install	Start	Install	What you need, how to try the tour, and how to add Plasma to your own project as a pinned submodule.
 first-app	Start	Your first app	Build a small Mac app with a counter, a sidebar and a test, from an empty folder.
 concepts	Start	How Plasma works	Models, messages and drawing; why screens are data; and how the description reaches AppKit and UIKit.
+comparison	Start	Compared with others	How Plasma differs from the other interface toolkits for Blood, with a matrix of what each one trades.
 screens	Guides	Screens	The parts of a plasma.Screen, from its title and main action to its sidebar, toolbar and body.
 views	Guides	Views	Every kind of content a screen can hold, with an example of each.
 navigation	Guides	Navigation	Places in the sidebar, choices above it, a sort order, main views, links, and Back and Forward.

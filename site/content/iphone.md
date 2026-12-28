@@ -37,7 +37,7 @@ Plasma keeps no state for the app. Each callback loads the model, applies the me
 }
 ```
 
-The package names its exported symbols, such as `ffi: Ffi { symbols: ["myapp_opened", "myapp_pressed"] }`, and an `extern service` hands them to `start`. Garden's [`garden/phone/main.blood`](https://github.com/joe307bad/blood/blob/main/garden/phone/main.blood) is a complete app in under 200 lines.
+The package names its exported symbols, such as `ffi: Ffi { symbols: ["myapp_opened", "myapp_pressed"] }`, and an `extern service` hands them to `start`. The tour's iPhone app, [`examples/tour/phone/main.blood`](https://github.com/joe307bad/plasma/blob/main/examples/tour/phone/main.blood), is a complete example in about 100 lines: it keeps its model in a file between callbacks, opens at a place for `-PlasmaOpen`, and audits every screen for `-PlasmaAudit`. Garden's [`garden/phone/main.blood`](https://github.com/joe307bad/blood/blob/main/garden/phone/main.blood) is a larger one.
 
 ## Moving between screens
 
@@ -70,6 +70,15 @@ A simulator can't be tapped from a script, so an app reads launch options:
 `phone/photograph.sh` uses them to open and photograph every screen. See [Testing](/testing/).
 
 ## Build one
+
+The tour, for the simulator:
+
+```sh
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots welcome= table=table
+```
+
+In general:
 
 ```sh
 sh plasma/phone/bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD sim OUT_DIR ICON.png

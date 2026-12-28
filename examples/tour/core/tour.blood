@@ -41,6 +41,28 @@ pub fn Model.go(mut m: Model, path: str) {
     for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i } }
 }
 
+/// The model as one line, for an iPhone, where UIKit calls the app back and nothing is kept
+/// between calls: place, count, part, which tasks are done, then the name.
+pub fn Model.saved(m: Model) -> str {
+    let done: str = ""
+    for d in m.done { done.push(if d { "1" } else { "0" }) }
+    "${m.place} ${m.count} ${m.part} $done ${m.name}"
+}
+
+/// A model from `saved`. Anything it can't read is left as it starts.
+pub fn Model.from_saved(line: str) -> Model {
+    let m = Model {}
+    let words: Vec<str> = []
+    for w in line.trim().split(" ") { words.push(w.clone()) }
+    if words.len() < 4 { return m }
+    m.place = std.num.min(std.num.parse_u64(words[0]) ?? 0, PLACES.len() - 1)
+    m.count = std.num.parse_u64(words[1]) ?? 0
+    m.part = std.num.min(std.num.parse_u64(words[2]) ?? 0, 2)
+    if words[3].len() == m.done.len() { for i in 0..m.done.len() { m.done[i] = words[3].byte(i) == 49 } }
+    if words.len() > 4 { m.name = line.trim()[words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4..].clone() }
+    m
+}
+
 pub fn on(mut m: Model, msg: plasma.Msg) {
     match msg.kind {
         GO => if msg.arg < PLACES.len() { m.place = msg.arg }
@@ -147,4 +169,15 @@ test "the counter, the greeting, the table and the sections change what is shown
     m.go("sections")
     on(mut m, plasma.Msg { kind: PART, arg: 2 })
     assert "${draw(m).body}".contains("A Mac puts it beside")
+}
+
+test "the model is the same after it is saved and read back" {
+    let m = Model {}
+    m.go("table")
+    on(mut m, plasma.Msg { kind: ADD })
+    on(mut m, plasma.Msg { kind: TOGGLE, arg: 2 })
+    on(mut m, plasma.Msg { kind: PART, arg: 1 })
+    greet(mut m, "Ada Lovelace")
+    assert Model.from_saved(m.saved()) == m
+    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11").place == 3
 }

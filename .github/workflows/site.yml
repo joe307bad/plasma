@@ -33,6 +33,7 @@ jobs:
           blood build site.main -o target/site-build
           target/site-build target/site-dist
           if grep -rl "<script" target/site-dist --include=*.html; then echo "::error::a page has a script; the site is meant to have none"; exit 1; fi
+          if grep -rlE "\]\((https?:|/)" target/site-dist --include=*.html; then echo "::error::a page shows a Markdown link as text"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with: { name: site, path: target/site-dist }
 

@@ -18,6 +18,7 @@ fn entries() -> Vec<Entry> {
         Entry { route: "/install/", file: "install", group: "Start" }
         Entry { route: "/first-app/", file: "first-app", group: "Start" }
         Entry { route: "/concepts/", file: "concepts", group: "Start" }
+        Entry { route: "/comparison/", file: "comparison", group: "Start" }
         Entry { route: "/screens/", file: "screens", group: "Guides" }
         Entry { route: "/views/", file: "views", group: "Guides" }
         Entry { route: "/navigation/", file: "navigation", group: "Guides" }

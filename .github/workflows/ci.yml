@@ -13,7 +13,7 @@ permissions: { contents: read }
 jobs:
   mac:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install the pinned Blood release
@@ -32,6 +32,7 @@ jobs:
           blood build tour.mac.main -o target/tour-mac
           blood build plasma.window.main -o target/bin/plasma-window
           blood check plasma.phone
+          blood check tour.phone
       - name: Use cases
         run: |
           python3 -m venv target/venv
@@ -40,6 +41,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: robot, path: target/robot, if-no-files-found: ignore }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: target/shots, if-no-files-found: ignore }
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

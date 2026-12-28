@@ -1,0 +1,8 @@
+/// The Plasma Tour for iPhone: the same screens as on a Mac, drawn with UIKit.
+Package {
+    name: "tour.phone"
+    src: "."
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi { symbols: ["tour_*"] }
+    deps: [Dep { name: "tour" }, Dep { name: "plasma" }, Dep { name: "plasma.phone", allow_ffi: true }]
+}

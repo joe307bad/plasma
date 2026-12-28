@@ -60,6 +60,13 @@ blood build tour.mac.main -o target/tour-mac
 target/tour-mac                            # or: target/tour-mac --show table
 ```
 
+The same tour on an iPhone simulator, with Xcode 26:
+
+```sh
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots table=table
+```
+
 ### Add Plasma to your project
 
 Add Plasma as a git submodule, pinned to a commit, and list its packages in your `workspace.blood`. The renderers call AppKit and UIKit, and Blood allows that only for packages in your own workspace, not for ones fetched as dependencies:
@@ -151,7 +158,7 @@ Rules that depend on real text and layout run as an audit, `plasma.audit(screen)
 | `plasma.phone` | [`phone/`](phone) | Draws a screen on iOS 26 with UIKit |
 | `plasma.window` | [`window/`](window) | `plasma-window`: times from launch to a window on screen, for benchmarks |
 | `plasma.probe` | [`probe/`](probe) | A minimal AppKit program, for finding out what the runtime allows |
-| `tour`, `tour.mac` | [`examples/tour/`](examples/tour) | The example app |
+| `tour`, `tour.mac`, `tour.phone` | [`examples/tour/`](examples/tour) | The example app, on a Mac and an iPhone |
 | `site` | [`site/`](site) | The documentation site, built with [blood-web](https://github.com/anomalyco/blood-web) |
 
 Scripts: [`mac/bundle.sh`](mac/bundle.sh) and [`phone/bundle.sh`](phone/bundle.sh) wrap a program in a signed app bundle, [`phone/photograph.sh`](phone/photograph.sh) photographs and audits an app in the iOS simulator, and [`tools/testflight.sh`](tools/testflight.sh) and [`mac/release.sh`](mac/release.sh) sign and upload.
