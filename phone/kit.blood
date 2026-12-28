@@ -223,6 +223,7 @@ pub extern service Kit {
     @objc("addSublayer:") fn add_layer(l: Obj, inner: Obj)
     @objc("setRemovedOnCompletion:") fn set_ends(a: Obj, yes: bool)
     @objc("initWithCustomView:") fn init_bar_view(i: Obj, v: Obj) -> Obj
+    @objc("setUserInteractionEnabled:") fn set_touchable(v: Obj, yes: bool)
     fn still() -> bool = "UIAccessibilityIsReduceMotionEnabled"
     @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)
     @objc("setMaximumValue:") fn set_most_f(s: Obj, v: f32)

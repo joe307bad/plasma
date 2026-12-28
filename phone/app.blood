@@ -117,11 +117,23 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
     // What is happening now: a dot at the end of the row, so the others stay in place.
     if s.live is .Some(l) {
-        let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
-        Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP), true)
-        Kit.set_active(Kit.exactly(Kit.height(b), SMALLEST_TAP), true)
+        // The bar makes a button as big as what is in it, whatever its constraints say: room all
+        // round makes this one big enough to tap, with the dot in its middle.
+        let look = Kit.plain(class(c"UIButtonConfiguration"))
+        let half = SMALLEST_TAP / 2.0
+        Kit.set_insets(look, Insets { top: half, leading: half, bottom: half, trailing: half })
+        let b = Kit.button(class(c"UIButton"), look, .None)
         Kit.set_spoken(b, .Some(str_of(if l.title == "" { "More" } else { l.title })))
-        ripple(Kit.layer(b), SMALLEST_TAP, l.on, Kit.still())
+        // The bar may still make it lower, so the dot keeps to its middle.
+        let middle = make(c"UIView")
+        Kit.set_auto(middle, false)
+        Kit.set_touchable(middle, false)
+        Kit.add_view(b, middle)
+        Kit.set_active(Kit.exactly(Kit.width(middle), SMALLEST_TAP), true)
+        Kit.set_active(Kit.exactly(Kit.height(middle), SMALLEST_TAP), true)
+        Kit.set_active(Kit.pin(Kit.middle_x(middle), Kit.middle_x(b), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(middle), Kit.middle(b), 0.0), true)
+        ripple(Kit.layer(middle), SMALLEST_TAP, l.on, Kit.still())
         note_press(b, l.message, p)
         Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
         Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
