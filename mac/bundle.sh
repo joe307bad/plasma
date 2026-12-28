@@ -37,7 +37,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>BuildMachineOSBuild</key><string>$(sw_vers -buildVersion)</string><key>DTCompiler</key><string>com.apple.compilers.llvm.clang.1_0</string>
 </dict></plist>
 P
-/usr/libexec/PlistBuddy -c "Merge $work/icon.plist" "$app/Contents/Info.plist"; plutil -lint "$app/Contents/Info.plist"
+merge=$(mktemp); cp "$work/icon.plist" "$merge"; /usr/libexec/PlistBuddy -c "Merge $merge" "$app/Contents/Info.plist"; rm -f "$merge"; plutil -lint "$app/Contents/Info.plist"
 cp "$here/../phone/PrivacyInfo.xcprivacy" "$app/Contents/Resources/"
 for f in "$@"; do cp "$f" "$app/Contents/Resources/records/"; done
 sed "s/@FOLDER@/$folder/" "$here/sandbox.entitlements" > "$work/sandbox.entitlements"

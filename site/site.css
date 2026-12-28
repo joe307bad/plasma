@@ -213,6 +213,9 @@ h2:hover .anchor, h3:hover .anchor, .anchor:focus-visible { opacity: 1; text-dec
   box-shadow: 0 18px 50px -24px rgba(30, 10, 80, .45);
 }
 
+/* A phone's screenshot is tall: show it about the size of a phone. */
+.prose img[alt*="iPhone"] { width: 300px; max-width: 80%; border-radius: 28px; }
+
 .table { margin: 0 0 1.5rem; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
 .prose table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .prose th, .prose td { padding: .6rem .85rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -313,3 +316,6 @@ h2:hover .anchor, h3:hover .anchor, .anchor:focus-visible { opacity: 1; text-dec
   .layout { display: block; }
   .prose pre { white-space: pre-wrap; }
 }
+
+/* A name in a table cell stays whole. */
+.prose td code { white-space: nowrap; }

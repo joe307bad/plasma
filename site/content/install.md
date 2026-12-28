@@ -29,6 +29,15 @@ target/tour-mac
 
 ![The tour's controls: a counter, a meter and a greeting form](shot:tour-controls)
 
+With Xcode 26, the same tour runs in the iPhone simulator:
+
+```sh
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots controls=controls
+```
+
+![The tour's controls on an iPhone](shot:tour-iphone-controls)
+
 ## Add Plasma to a project
 
 The renderers call AppKit and UIKit through Blood's foreign-function interface. Blood allows that only for packages in your own workspace, never for ones it fetches as dependencies. So Plasma goes into your project as a git submodule, pinned to a commit:

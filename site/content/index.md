@@ -9,6 +9,10 @@ Plasma is a [Blood](https://github.com/anomalyco/blood) package for writing apps
 
 ![The Plasma Tour on a Mac: a table of tasks with coloured dots](shot:tour-table)
 
+The same description, drawn by UIKit on an iPhone:
+
+![The Plasma Tour on an iPhone: the same table of tasks](shot:tour-iphone-table)
+
 Because the controls are Apple's, an app gets Liquid Glass, Dark Mode, Dynamic Type, VoiceOver and full keyboard use without asking for them. There is no Swift, Objective-C or C to write, and no bindings to generate: Blood calls Apple's frameworks directly.
 
 > **Status: early.** Plasma runs real apps, including [Garden](https://github.com/joe307bad/blood/tree/main/garden) on the Mac and on TestFlight. Blood is pre-alpha, though, and Plasma's API can change between commits. Pin the commit you build against.

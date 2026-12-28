@@ -32,6 +32,10 @@ s.body.push(.Table {
 
 ![The tour's table: three tasks with dots for Written and Checked](shot:tour-table)
 
+On an iPhone, each line becomes a link with its dots beneath:
+
+![The tour's table on an iPhone](shot:tour-iphone-table)
+
 ## Columns
 
 A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it.

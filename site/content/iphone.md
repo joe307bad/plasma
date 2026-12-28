@@ -3,6 +3,8 @@ title: iPhone
 description: How an iPhone app starts, the callbacks UIKit calls, moving between screens, and the launch options for tests.
 ---
 
+![The tour on an iPhone: its list of places](shot:tour-iphone-welcome)
+
 The same screens work on an iPhone. What differs is how the app starts: UIKit owns the main loop and calls the app, so an iPhone app is a few exported functions rather than one `run`.
 
 ## The callbacks

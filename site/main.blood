@@ -263,7 +263,7 @@ fn build(out: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.I
     let css = site.add_asset("site.css", "site/site.css")?
 
     let shots = Shots {}
-    for name in ["tour-table", "tour-controls"] {
+    for name in ["tour-table", "tour-controls", "tour-iphone-welcome", "tour-iphone-controls", "tour-iphone-table", "tour-iphone-sections"] {
         let url = site.add_asset("$name.png", "docs/shots/$name.png")?
         shots.names.push(name.clone())
         shots.urls.push(url)

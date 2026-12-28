@@ -4,11 +4,15 @@
 # Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
 # PATH is where it opens. Every screen is audited at the smallest, usual and largest text.
 set -eu
-app=$1 id=$2; mkdir -p "$3"; shift 3; name=$(basename "$app" .app)
+app=$1 id=$2; mkdir -p "$3"
 # The simulator opens the log files itself, from another folder.
-out=$(cd "$3" && pwd)
-runtime=$(xcrun simctl list runtimes ios | awk '/^iOS 26/ && !/unavailable/{id=$NF} END{print id}')
-phone=$(xcrun simctl create Plasma "iPhone 17 Pro" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
+out=$(cd "$3" && pwd); shift 3; name=$(basename "$app" .app)
+# The newest iOS 26 or later, on an iPhone 17 Pro or, where that is gone, the newest Pro.
+runtime=$(xcrun simctl list runtimes ios | awk '/^iOS (2[6-9]|[3-9][0-9])/ && !/unavailable/{id=$NF} END{print id}')
+[ -n "$runtime" ] || { echo "photograph.sh: no iOS 26 or later simulator; install one with: xcodebuild -downloadPlatform iOS" >&2; exit 1; }
+model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone 17 Pro [(]/{m=$1} END{print m}')
+[ -n "$model" ] || model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone [0-9]+ Pro [(]/{m=$1} END{print m}')
+phone=$(xcrun simctl create Plasma "$model" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
 xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3
 xcrun simctl install "$phone" "$app"

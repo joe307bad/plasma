@@ -14,6 +14,12 @@ A guideline that can be checked while compiling is a compile error: a button wit
   <img src="docs/shots/tour-table.png" width="49%" alt="The Plasma Tour on a Mac: a table of tasks with coloured dots">
   <img src="docs/shots/tour-controls.png" width="49%" alt="The Plasma Tour on a Mac: a counter, a meter and a greeting form">
 </p>
+<p align="center">
+  <img src="docs/shots/tour-iphone-welcome.png" width="24%" alt="The Plasma Tour on an iPhone: its places">
+  <img src="docs/shots/tour-iphone-controls.png" width="24%" alt="The Plasma Tour on an iPhone: the counter and greeting">
+  <img src="docs/shots/tour-iphone-table.png" width="24%" alt="The Plasma Tour on an iPhone: the table of tasks">
+  <img src="docs/shots/tour-iphone-sections.png" width="24%" alt="The Plasma Tour on an iPhone: a page in sections">
+</p>
 
 **Documentation: [plasma.joebad.com](https://plasma.joebad.com)**
 

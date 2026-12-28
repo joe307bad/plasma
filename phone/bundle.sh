@@ -26,7 +26,8 @@ xcode_number=$(xcodebuild -version | awk '/^Xcode/{split($2,v,"."); printf "%02d
 sed -e "s/@SCHEME@/${id##*.}/g" -e "s/@NAME@/$name/g" -e "s/@ID@/$id/g" -e "s/@VERSION@/$version/g" -e "s/@BUILD@/$build/g" -e "s/@PLATFORM@/$platform/g" \
   -e "s/@SDK_KIND@/$sdk/g" -e "s/@SDK@/$sdk$sdk_version/g" -e "s/@SDK_VERSION@/$sdk_version/g" -e "s/@SDK_BUILD@/$sdk_build/g" -e "s/@XCODE@/$xcode_number/g" \
   -e "s/@XCODE_BUILD@/$xcode/g" -e "s/@OS_BUILD@/$os_build/g" "$here/Info.plist" > "$app/Info.plist"
-/usr/libexec/PlistBuddy -c "Merge $work/icon.plist" "$app/Info.plist"
+# PlistBuddy splits its command on spaces, so the merged file goes where its path has none.
+merge=$(mktemp); cp "$work/icon.plist" "$merge"; /usr/libexec/PlistBuddy -c "Merge $merge" "$app/Info.plist"; rm -f "$merge"
 plutil -lint "$app/Info.plist"
 cp "$here/PrivacyInfo.xcprivacy" "$app/"
 for f in "$@"; do mkdir -p "$app/records"; cp "$f" "$app/records/"; done
