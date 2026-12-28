@@ -140,7 +140,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
-    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { Kit.remove_view(old) }
+    // Drawn again, it stays where the reader had scrolled to.
+    let at: Option<Size> = .None
+    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { if Kit.is_kind(old, class(c"UIScrollView")) { at = .Some(Kit.scrolled(old)) }; Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
     Kit.set_auto(scroll, false)
@@ -156,6 +158,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.add_view(scroll, body)
     edges(body, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
 }
 
 fn edges(a: Obj, b: Obj) needs { Kit } {
