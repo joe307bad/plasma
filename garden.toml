@@ -95,13 +95,11 @@ verify = ["blood test examples/tour/core passes", "The tour opens on each place 
 [[scenario.case]]
 id = "app-store"
 name = "An app passes App Store review"
-uses = ["garden"]
 
 [[scenario.case]]
 id = "package"
 name = "Another project can add Plasma, with a version and a licence"
 about = "A Blood project depends on github.com/joe307bad/plasma at a commit, and the MIT licence comes with it."
-uses = ["garden"]
 verify = ["Garden builds with Plasma from this repository, pinned in its package.lock"]
 
 [[scenario.case]]
