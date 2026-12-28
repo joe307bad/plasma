@@ -168,7 +168,7 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
 
 /// Everything that decides what the toolbar holds.
 fn tools_of(s: plasma.Screen) -> str {
-    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)}"
+    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)} ${s.live}"
     for b in s.tools { out.push(" $b") }
     for b in s.primary() { out.push(" main $b") }
     out
@@ -282,6 +282,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             Kit.put(items, g, name)
             w.tabs = .Some(g)
         }
+        if s.live is .Some(l) { live_dot(l, names, items, mut p) }
         Kit.push(names, str_of("NSToolbarFlexibleSpaceItem"))
         for b in s.tools { let _ = tool(b, false, names, items, mut p) }
         for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
@@ -294,6 +295,39 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         Kit.set_toolbar(w.window, bar)
     } else { p.buttons.truncate(w.fixed) }
     if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
+}
+
+/// The dot that pulses beside the views while something is happening.
+fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { Kit } {
+    let name = str_of("live")
+    let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
+    Kit.set_label(i, str_of(l.title))
+    let b = Kit.button(class(c"NSButton"), str_of(""), .None, .None)
+    Kit.set_image(b, symbol(.Dot, l.title))
+    Kit.set_image_position(b, 1)
+    Kit.set_bordered(b, false)
+    Kit.set_control_size(b, 1)
+    Kit.set_tint(b, color(.Good))
+    Kit.set_tip(b, str_of(l.title))
+    Kit.set_spoken(b, .Some(str_of(l.title)))
+    // Room to press it, more than the dot itself.
+    Kit.set_active(Kit.exactly(Kit.width(b), 28.0), true)
+    Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
+    wire(b, plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message), mut p)
+    if !Kit.still(Kit.workspace(class(c"NSWorkspace"))) {
+        Kit.set_layered(b, true)
+        let a = Kit.animation(class(c"CABasicAnimation"), str_of("opacity"))
+        Kit.set_from(a, Kit.decimal(class(c"NSNumber"), 1.0))
+        Kit.set_to(a, Kit.decimal(class(c"NSNumber"), 0.25))
+        Kit.set_duration(a, 0.9)
+        Kit.set_reverses(a, true)
+        Kit.set_repeats(a, 1.0e9)
+        Kit.animate(Kit.layer(b), a, str_of("live"))
+    }
+    Kit.set_view(i, b)
+    Kit.set_bordered(i, false)
+    Kit.push(names, name)
+    Kit.put(items, i, name)
 }
 
 fn tool(b: plasma.Button, main: bool, names: Obj, items: Obj, mut p: Pressables) -> Obj needs { Kit } {

@@ -8,7 +8,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "objc_*", "class_addMethod", "sel_registerName", "plasma_*", "NS*", "@indirect",
-            "activateIgnoringOtherApps:", "addArrangedSubview:", "addButtonWithTitle:", "addItem:",
+            "activateIgnoringOtherApps:", "setWantsLayer:", "layer", "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setAutoreverses:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "accessibilityDisplayShouldReduceMotion", "addArrangedSubview:", "addButtonWithTitle:", "addItem:",
             "addItemWithTitle:action:keyEquivalent:", "addObject:", "addSplitViewItem:", "addSubview:",
             "addTableColumn:", "alloc", "bottomAnchor", "buttonWithTitle:target:action:", "center",
             "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentView", "bounds", "superview", "layoutSubtreeIfNeeded", "controlAccentColor",

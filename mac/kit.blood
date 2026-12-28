@@ -176,6 +176,17 @@ pub extern service Kit {
     @objc("setHidden:") fn set_hidden(v: Obj, yes: bool)
     @objc("safeAreaLayoutGuide") fn safe_area(v: Obj) -> Obj
     @objc("setControlSize:") fn set_control_size(c: Obj, size: u64)
+    @objc("setWantsLayer:") fn set_layered(v: Obj, yes: bool)
+    @objc("layer") fn layer(v: Obj) -> Obj
+    @objc("animationWithKeyPath:") fn animation(c: Obj, path: Obj) -> Obj
+    @objc("setFromValue:") fn set_from(a: Obj, n: Obj)
+    @objc("setToValue:") fn set_to(a: Obj, n: Obj)
+    @objc("setDuration:") fn set_duration(a: Obj, seconds: f64)
+    @objc("setAutoreverses:") fn set_reverses(a: Obj, yes: bool)
+    @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
+    @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
+    @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj
+    @objc("accessibilityDisplayShouldReduceMotion") fn still(workspace: Obj) -> bool
     @objc("setHoldingPriority:") fn set_holding(i: Obj, priority: f32)
     @objc("setAutovalidates:") fn set_autovalidates(i: Obj, yes: bool)
     @objc("scrollableTextView") fn scrollable_text(c: Obj) -> Obj

@@ -218,6 +218,13 @@ pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, p
 @derive(Eq, Show)
 pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 
+/// Something that is happening now and goes on by itself, such as a test run. A small dot pulses
+/// beside the app's main views on a Mac, and in the top bar on an iPhone; pressing it sends
+/// `message`, which leads to what is happening. It keeps still for people who reduce motion.
+/// `title` is its tooltip, and what VoiceOver says.
+@derive(Eq, Show)
+pub struct Live { pub title: str, pub message: Msg }
+
 @derive(Eq, Show)
 pub struct Screen {
     pub title: str
@@ -241,6 +248,8 @@ pub struct Screen {
     pub body: Vec<View> = []
     /// Work in progress, or how it went: see `Toast`.
     pub toast: Option<Toast> = .None
+    /// Something is happening now, somewhere in the app: see `Live`.
+    pub live: Option<Live> = .None
     priv primary: Vec<Button> = []
 }
 

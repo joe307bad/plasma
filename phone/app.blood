@@ -26,8 +26,9 @@ pub fn keep_fresh(this: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(this, Kit
 /// Has the app told `m`, as if it had been pressed, as soon as it is idle.
 pub fn soon(this: Obj, m: plasma.Msg) needs { Kit } { Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), 0.0) }
 
-/// Has the app told `m`, as if it had been pressed, in so many seconds.
-pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), seconds) }
+/// Has the app told `m`, as if it had been pressed, in so many seconds. Asked again before then, it
+/// is told once, counting from the last time.
+pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.forget(class(c"NSObject"), this, Kit.sel(c"plasmaPress:"), packed(m)); Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), seconds) }
 
 /// The app's callbacks: a window is ready, something was pressed, a place was chosen, and a link
 /// to the app was opened while it ran.
@@ -114,6 +115,13 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
+    // What is happening now: a dot that pulses, at the end of the row so the others stay in place.
+    if s.live is .Some(l) {
+        let dot = bar_button(plasma.Button.icon(.Dot, if l.title == "" { "More" } else { l.title }, l.message), false, p)
+        Kit.set_tint(dot, color(.Good))
+        if !Kit.still() { Kit.add_effect(dot, Kit.effect(class(c"NSSymbolPulseEffect"))) }
+        Kit.push(buttons, dot)
+    }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { Kit.remove_view(old) }

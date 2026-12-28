@@ -74,6 +74,8 @@ pub fn everywhere() -> Vec<plasma.Msg> {
 /// second main view, and `sync` and `sync-failed` the table with its pretend sync begun.
 pub fn Model.go(mut m: Model, path: str) {
     if path.lower() == "settings" { m.tab = 1; return }
+    // The table while a count goes on elsewhere, which a pulsing dot says.
+    if path.lower() == "counting" { m.place = 2; m.tab = 0; m.count = 3; return }
     // The table with its pretend sync begun, which goes well or, the second time, fails.
     if path.lower() == "sync" || path.lower() == "sync-failed" { m.place = 2; m.tab = 0; m.syncs = if path.lower() == "sync" { 0 } else { 1 }; m.toast = 1; return }
     for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i; m.tab = 0 } }
@@ -154,6 +156,8 @@ fn tabs(mut s: plasma.Screen, tab: u64) {
 pub fn draw(m: Model) -> plasma.Screen {
     let s = screen(m)
     s.toast = toast(m)
+    // A count that has begun and isn't done goes on wherever the person is.
+    if m.count > 0 && m.count < m.goal { s.live = .Some(plasma.Live { title: "Counting", message: plasma.Msg { kind: GO, arg: 1 } }) }
     s
 }
 
@@ -306,6 +310,17 @@ test "the counter, the greeting, the table and the sections change what is shown
     on(mut m, plasma.Msg { kind: REMIND, arg: 0 })
     on(mut m, plasma.Msg { kind: EVERY, arg: 40 })
     assert m.goal == 7 && !m.remind && m.every == 12
+}
+
+test "a count that goes on says so everywhere, and leads to itself" {
+    let m = Model {}
+    assert draw(m).live is .None
+    m.go("counting")
+    let l = draw(m).live ?? return assert false
+    on(mut m, l.message)
+    assert m.place == 1 && plasma.audit(draw(m)) == []
+    m.count = m.goal
+    assert draw(m).live is .None
 }
 
 test "the tasks turn round and fold away" {

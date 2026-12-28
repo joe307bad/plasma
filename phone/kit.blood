@@ -207,6 +207,10 @@ pub extern service Kit {
     @objc("initWithItems:") fn init_segments(c: Obj, items: Obj) -> Obj
     @objc("setSelectedSegmentIndex:") fn set_segment(c: Obj, i: i64)
     @objc("selectedSegmentIndex") fn segment(c: Obj) -> i64
+    @objc("cancelPreviousPerformRequestsWithTarget:selector:object:") fn forget(c: Obj, target: Obj, s: Sel, with: Obj)
+    @objc("effect") fn effect(c: Obj) -> Obj
+    @objc("addSymbolEffect:") fn add_effect(i: Obj, e: Obj)
+    fn still() -> bool = "UIAccessibilityIsReduceMotionEnabled"
     @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)
     @objc("setMaximumValue:") fn set_most_f(s: Obj, v: f32)
     @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)

@@ -31,7 +31,7 @@ Package {
             "systemGreenColor", "systemGroupedBackgroundColor", "systemImageNamed:", "systemOrangeColor", "systemYellowColor",
             "systemRedColor", "tag", "tintColor", "topAnchor",
             "topViewController", "trailingAnchor", "unsignedLongLongValue", "view",
-            "popToRootViewControllerAnimated:", "plainButtonConfiguration", "setImagePadding:", "setImagePlacement:", "setBaseForegroundColor:", "setContentInsets:", "setContentHorizontalAlignment:",
+            "popToRootViewControllerAnimated:", "plainButtonConfiguration", "setImagePadding:", "effect", "addSymbolEffect:", "cancelPreviousPerformRequestsWithTarget:selector:object:", "UIAccessibilityIsReduceMotionEnabled", "setImagePlacement:", "setBaseForegroundColor:", "setContentInsets:", "setContentHorizontalAlignment:",
             "constraintGreaterThanOrEqualToConstant:", "widthAnchor", "accessibilityLabel", "object_getClassName", "contentView", "bounds", "isHidden", "isKindOfClass:",
             "performSelector:withObject:afterDelay:", "URLContexts", "allObjects", "URL", "absoluteString",
             "centerYAnchor", "imageWithTintColor:renderingMode:",
