@@ -168,7 +168,7 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
 
 /// Everything that decides what the toolbar holds.
 fn tools_of(s: plasma.Screen) -> str {
-    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)}"
+    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)} ${s.live}"
     for b in s.tools { out.push(" $b") }
     for b in s.primary() { out.push(" main $b") }
     out
@@ -282,6 +282,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             Kit.put(items, g, name)
             w.tabs = .Some(g)
         }
+        if s.live is .Some(l) { live_dot(l, names, items, mut p) }
         Kit.push(names, str_of("NSToolbarFlexibleSpaceItem"))
         for b in s.tools { let _ = tool(b, false, names, items, mut p) }
         for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
@@ -295,6 +296,61 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
     } else { p.buttons.truncate(w.fixed) }
     if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
 }
+
+/// The dot that pulses beside the views while something is happening.
+fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { Kit } {
+    let name = str_of("live")
+    let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
+    Kit.set_label(i, str_of(l.title))
+    let b = Kit.button(class(c"NSButton"), str_of(""), .None, .None)
+    Kit.set_bordered(b, false)
+    Kit.set_tip(b, str_of(l.title))
+    Kit.set_spoken(b, .Some(str_of(l.title)))
+    // Room to press it, more than the dot itself.
+    Kit.set_active(Kit.exactly(Kit.width(b), 28.0), true)
+    Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
+    wire(b, plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message), mut p)
+    Kit.set_layered(b, true)
+    ripple(Kit.layer(b), 28.0, l.on, Kit.still(Kit.workspace(class(c"NSWorkspace"))))
+    Kit.set_view(i, b)
+    Kit.set_bordered(i, false)
+    Kit.push(names, name)
+    Kit.put(items, i, name)
+}
+
+/// A still dot in the middle of a square layer, `side` points wide. With `on` it is green, and a
+/// ring leaves its edge, grows and fades, over and over; otherwise it is grey.
+fn ripple(all: Obj, side: f64, on: bool, still: bool) needs { Kit } {
+    let tone = Kit.cg_color(color(if on { .Good } else { .Secondary }))
+    let at = (side - LIVE_DOT) / 2.0
+    if on && !still {
+        let ring = Kit.layer(class(c"CALayer"))
+        Kit.set_layer_frame(ring, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+        Kit.set_corner(ring, LIVE_DOT / 2.0)
+        Kit.set_line(ring, 1.0)
+        Kit.set_line_color(ring, tone)
+        // Unseen but for the animation.
+        Kit.set_opacity(ring, 0.0)
+        let grows: Vec<(str, f64, f64)> = [("transform.scale", 1.0, 2.6), ("opacity", 0.9, 0.0)]
+        for (what, from, to) in grows {
+            let a = Kit.animation(class(c"CABasicAnimation"), str_of(what))
+            Kit.set_from(a, Kit.decimal(class(c"NSNumber"), from))
+            Kit.set_to(a, Kit.decimal(class(c"NSNumber"), to))
+            Kit.set_duration(a, 1.6)
+            Kit.set_repeats(a, 1.0e9)
+            // It goes on after the app was away.
+            Kit.set_ends(a, false)
+            Kit.animate(ring, a, str_of(what))
+        }
+        Kit.add_layer(all, ring)
+    }
+    let dot = Kit.layer(class(c"CALayer"))
+    Kit.set_layer_frame(dot, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+    Kit.set_corner(dot, LIVE_DOT / 2.0)
+    Kit.set_fill_color(dot, tone)
+    Kit.add_layer(all, dot)
+}
+const LIVE_DOT: f64 = 10.0
 
 fn tool(b: plasma.Button, main: bool, names: Obj, items: Obj, mut p: Pressables) -> Obj needs { Kit } {
     let name = str_of("tool-${p.buttons.len()}")

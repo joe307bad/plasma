@@ -207,6 +207,26 @@ pub extern service Kit {
     @objc("initWithItems:") fn init_segments(c: Obj, items: Obj) -> Obj
     @objc("setSelectedSegmentIndex:") fn set_segment(c: Obj, i: i64)
     @objc("selectedSegmentIndex") fn segment(c: Obj) -> i64
+    @objc("cancelPreviousPerformRequestsWithTarget:selector:object:") fn forget(c: Obj, target: Obj, s: Sel, with: Obj)
+    @objc("animationWithKeyPath:") fn animation(c: Obj, path: Obj) -> Obj
+    @objc("setFromValue:") fn set_from(a: Obj, n: Obj)
+    @objc("setToValue:") fn set_to(a: Obj, n: Obj)
+    @objc("setDuration:") fn set_duration(a: Obj, seconds: f64)
+    @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
+    @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
+    @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("setFrame:") fn set_layer_frame(l: Obj, move r: Rect)
+    @objc("setBorderWidth:") fn set_line(l: Obj, points: f64)
+    @objc("setBorderColor:") fn set_line_color(l: Obj, c: Obj)
+    @objc("setOpacity:") fn set_opacity(l: Obj, n: f32)
+    @objc("addSublayer:") fn add_layer(l: Obj, inner: Obj)
+    @objc("setRemovedOnCompletion:") fn set_ends(a: Obj, yes: bool)
+    @objc("initWithCustomView:") fn init_bar_view(i: Obj, v: Obj) -> Obj
+    @objc("setUserInteractionEnabled:") fn set_touchable(v: Obj, yes: bool)
+    @objc("contentOffset") fn scrolled(s: Obj) -> Size
+    @objc("setContentOffset:") fn scroll_to(s: Obj, move to: Size)
+    fn still() -> bool = "UIAccessibilityIsReduceMotionEnabled"
     @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)
     @objc("setMaximumValue:") fn set_most_f(s: Obj, v: f32)
     @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)

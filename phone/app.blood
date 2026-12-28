@@ -26,8 +26,9 @@ pub fn keep_fresh(this: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(this, Kit
 /// Has the app told `m`, as if it had been pressed, as soon as it is idle.
 pub fn soon(this: Obj, m: plasma.Msg) needs { Kit } { Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), 0.0) }
 
-/// Has the app told `m`, as if it had been pressed, in so many seconds.
-pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), seconds) }
+/// Has the app told `m`, as if it had been pressed, in so many seconds. Asked again before then, it
+/// is told once, counting from the last time.
+pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.forget(class(c"NSObject"), this, Kit.sel(c"plasmaPress:"), packed(m)); Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), seconds) }
 
 /// The app's callbacks: a window is ready, something was pressed, a place was chosen, and a link
 /// to the app was opened while it ran.
@@ -114,9 +115,34 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
+    // What is happening now: a dot at the end of the row, so the others stay in place.
+    if s.live is .Some(l) {
+        // The bar makes a button as big as what is in it, whatever its constraints say: room all
+        // round makes this one big enough to tap, with the dot in its middle.
+        let look = Kit.plain(class(c"UIButtonConfiguration"))
+        let half = SMALLEST_TAP / 2.0
+        Kit.set_insets(look, Insets { top: half, leading: half, bottom: half, trailing: half })
+        let b = Kit.button(class(c"UIButton"), look, .None)
+        Kit.set_spoken(b, .Some(str_of(if l.title == "" { "More" } else { l.title })))
+        // The bar may still make it lower, so the dot keeps to its middle.
+        let middle = make(c"UIView")
+        Kit.set_auto(middle, false)
+        Kit.set_touchable(middle, false)
+        Kit.add_view(b, middle)
+        Kit.set_active(Kit.exactly(Kit.width(middle), SMALLEST_TAP), true)
+        Kit.set_active(Kit.exactly(Kit.height(middle), SMALLEST_TAP), true)
+        Kit.set_active(Kit.pin(Kit.middle_x(middle), Kit.middle_x(b), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(middle), Kit.middle(b), 0.0), true)
+        ripple(Kit.layer(middle), SMALLEST_TAP, l.on, Kit.still())
+        note_press(b, l.message, p)
+        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
+    }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
-    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { Kit.remove_view(old) }
+    // Drawn again, it stays where the reader had scrolled to.
+    let at: Option<Size> = .None
+    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { if Kit.is_kind(old, class(c"UIScrollView")) { at = .Some(Kit.scrolled(old)) }; Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
     Kit.set_auto(scroll, false)
@@ -132,6 +158,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.add_view(scroll, body)
     edges(body, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
 }
 
 fn edges(a: Obj, b: Obj) needs { Kit } {
@@ -139,6 +166,40 @@ fn edges(a: Obj, b: Obj) needs { Kit } {
 }
 
 /// The bar gives these their glass. The main action uses the prominent style.
+/// A still dot in the middle of a square layer, `side` points wide. With `on` it is green, and a
+/// ring leaves its edge, grows and fades, over and over; otherwise it is grey.
+fn ripple(all: Obj, side: f64, on: bool, still: bool) needs { Kit } {
+    let tone = Kit.cg_color(color(if on { .Good } else { .Secondary }))
+    let at = (side - LIVE_DOT) / 2.0
+    if on && !still {
+        let ring = Kit.layer(class(c"CALayer"))
+        Kit.set_layer_frame(ring, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+        Kit.set_radius(ring, LIVE_DOT / 2.0)
+        Kit.set_line(ring, 1.0)
+        Kit.set_line_color(ring, tone)
+        // Unseen but for the animation.
+        Kit.set_opacity(ring, 0.0)
+        let grows: Vec<(str, f64, f64)> = [("transform.scale", 1.0, 2.6), ("opacity", 0.9, 0.0)]
+        for (what, from, to) in grows {
+            let a = Kit.animation(class(c"CABasicAnimation"), str_of(what))
+            Kit.set_from(a, Kit.decimal(class(c"NSNumber"), from))
+            Kit.set_to(a, Kit.decimal(class(c"NSNumber"), to))
+            Kit.set_duration(a, 1.6)
+            Kit.set_repeats(a, 1.0e9)
+            // It goes on after the app was away.
+            Kit.set_ends(a, false)
+            Kit.animate(ring, a, str_of(what))
+        }
+        Kit.add_layer(all, ring)
+    }
+    let dot = Kit.layer(class(c"CALayer"))
+    Kit.set_layer_frame(dot, Rect { x: at, y: at, width: LIVE_DOT, height: LIVE_DOT })
+    Kit.set_radius(dot, LIVE_DOT / 2.0)
+    Kit.set_background(dot, tone)
+    Kit.add_layer(all, dot)
+}
+const LIVE_DOT: f64 = 10.0
+
 fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } {
     let style: i64 = if main { 2 } else { 0 }
     let action = Kit.sel(c"plasmaPress:")

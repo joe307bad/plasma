@@ -142,6 +142,14 @@ Stages something goes through, side by side where there is room. Each has a name
 
 A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed. Without the file yet, the view says so in words.
 
+## Something happening now
+
+```blood
+s.live = .Some(plasma.Live { title: "Tests Running", message: plasma.Msg { kind: RUN } })
+```
+
+A screen's `live` is for what goes on by itself, such as a test run. A small dot sits beside the app's main views on a Mac, and in the top bar on an iPhone. It is green, and rings ripple from its edge; with `on: false` it is grey and still, for when nothing is happening. Pressing it sends `message`, which leads to what is happening, or to what last did. For people who reduce motion there are no rings.
+
 ## Toasts
 
 A screen's `toast` floats over the bottom of the window, in Liquid Glass, about work the app is doing, such as talking to a server. It isn't part of the body, so it stays where it is when the page under it changes. Its three states each come with what makes it go away:

@@ -127,6 +127,7 @@ pub fn audit(s: Screen) -> Vec<Finding> {
     for t in s.tools { button(t, mut out) }
     for p in s.primary { button(p, mut out) }
     for v in s.body { view(v, 0, mut out) }
+    if s.live is .Some(l) { if l.title == "" || l.title.len() > MAX_TOAST { out.push(Finding { rule: "what is live has a short name", about: s.title.clone() }) } }
     if s.toast is .Some(t) {
         let words = t.text()
         if words == "" { out.push(Finding { rule: "a toast says what is happening", about: s.title.clone() }) }
@@ -138,6 +139,14 @@ pub fn audit(s: Screen) -> Vec<Finding> {
 
 /// What fits on one line of a toast at the largest text size.
 const MAX_TOAST: u64 = 80
+
+test "what is happening now has a name" {
+    let s = Screen.new("Runs", Primary.none())
+    s.live = .Some(Live { title: "Tests Running", message: Msg { kind: 1 } })
+    assert audit(s) == []
+    s.live = .Some(Live { title: "", message: Msg { kind: 1 } })
+    assert audit(s).len() == 1
+}
 
 test "a toast says what is happening, in one short sentence" {
     let s = Screen.new("Sync", Primary.none())
