@@ -44,6 +44,40 @@ fn wire(control: Obj, b: plasma.Button, mut p: Pressables) needs { Kit } {
     Kit.set_enabled(control, b.is_enabled())
 }
 
+/// Points a control that sends a value at the queue; `meaning` reads the value once it is pressed.
+fn wire_message(control: Obj, m: plasma.Msg, mut p: Pressables) needs { Kit } {
+    p.buttons.push(Press { message: m, confirm: .None })
+    Kit.set_tag(control, p.buttons.len().to_i64())
+    Kit.set_target(control, .Some(p.queue))
+    Kit.set_action(control, Kit.sel(c"addObject:"))
+}
+
+/// What pressing `control`, tagged `tag`, means. A segment counts on from its control's tag, and a
+/// switch, slider or stepper sends what it is set to as the message's `arg`.
+fn meaning(control: Obj, tag: i64, p: Pressables) -> Option<Press> needs { Kit } {
+    let at = if Kit.is_kind(control, class(c"NSSegmentedControl")) { tag - 1 + Kit.segment(control) } else { tag - 1 }
+    if at < 0 || at.to_u64() >= p.buttons.len() { return .None }
+    let hit = p.buttons[at.to_u64()].clone()
+    if Kit.is_kind(control, class(c"NSSwitch")) { hit.message.arg = if Kit.state(control) > 0 { 1 } else { 0 } }
+    if Kit.is_kind(control, class(c"NSSlider")) || Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
+    .Some(hit)
+}
+
+/// A setting's line: its name at the start and its control at the end, as in System Settings.
+fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_alignment(row, 10)
+    Kit.set_spacing(row, 10.0)
+    Kit.add_arranged(row, words(label, .Body, .Label, false))
+    let gap = make(c"NSView")
+    Kit.set_hug(gap, 1.0, 0)
+    Kit.add_arranged(row, gap)
+    if also is .Some(a) { Kit.add_arranged(row, a) }
+    Kit.add_arranged(row, control)
+    row
+}
+
 fn press(b: plasma.Button, mut p: Pressables) -> Obj needs { Kit } {
     let v = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
     if b.symbol() is .Some(s) { Kit.set_image(v, symbol(s, b.title())); Kit.set_image_position(v, 1); Kit.set_tip(v, str_of(b.title())) }
@@ -81,7 +115,7 @@ fn centered(v: Obj) -> Obj needs { Kit } {
 }
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
-fn fills(v: plasma.View) -> bool { match v { .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
+fn fills(v: plasma.View) -> bool { match v { .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
 
 fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p: Pressables) -> Obj needs { Kit } {
     let s = make(c"NSStackView")
@@ -354,6 +388,57 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spoken(view, .Some(str_of(said)))
             Kit.set_active(Kit.exactly(Kit.height(view), MEDIA_HEIGHT), true)
             view
+        }
+        .Switch { label, on, message } => {
+            let s = make(c"NSSwitch")
+            Kit.set_state(s, if on { 1 } else { 0 })
+            Kit.set_spoken(s, .Some(str_of(label)))
+            wire_message(s, message, mut p)
+            setting(label, s, .None)
+        }
+        .Segments { label, options, chosen, message } => {
+            let labels = make(c"NSMutableArray")
+            for o in options { Kit.push(labels, str_of(o)) }
+            // Select one.
+            let c = Kit.segmented(class(c"NSSegmentedControl"), labels, 0, p.queue, Kit.sel(c"addObject:"))
+            Kit.set_segment(c, chosen.to_i64())
+            Kit.set_spoken(c, .Some(str_of(label)))
+            // A message for each segment: the control's tag is the first one's.
+            let first = p.buttons.len() + 1
+            for i in 0..options.len() { p.buttons.push(Press { message: plasma.Msg { kind: message.kind, arg: i }, confirm: .None }) }
+            Kit.set_tag(c, first.to_i64())
+            c
+        }
+        .Slider { label, value, least, most, reads, message } => {
+            let s = Kit.slider(class(c"NSSlider"), value.to_f64(), least.to_f64(), most.to_f64(), p.queue, Kit.sel(c"addObject:"))
+            // Sent once it is let go: drawing again while it is dragged would end the drag.
+            Kit.set_continuous(s, false)
+            if most - least <= 20 { Kit.set_ticks(s, (most - least + 1).to_i64()); Kit.set_ticks_only(s, true) }
+            Kit.set_spoken(s, .Some(str_of("$label: $reads")))
+            wire_message(s, message, mut p)
+            let row = make(c"NSStackView")
+            Kit.set_way(row, 0)
+            Kit.set_spacing(row, 12.0)
+            let name = words(label, .Body, .Label, false)
+            Kit.set_active(Kit.exactly(Kit.width(name), 110.0), true)
+            Kit.set_hug(s, 1.0, 0)
+            let said = words(reads, .Callout, .Secondary, false)
+            Kit.set_active(Kit.exactly(Kit.width(said), 150.0), true)
+            Kit.add_arranged(row, name)
+            Kit.add_arranged(row, s)
+            Kit.add_arranged(row, said)
+            row
+        }
+        .Stepper { label, value, least, most, reads, message } => {
+            let s = make(c"NSStepper")
+            Kit.set_min(s, least.to_f64())
+            Kit.set_max(s, most.to_f64())
+            Kit.set_increment(s, 1.0)
+            Kit.set_wraps(s, false)
+            Kit.set_value(s, value.to_f64())
+            Kit.set_spoken(s, .Some(str_of("$label: $reads")))
+            wire_message(s, message, mut p)
+            setting(label, s, .Some(words(reads, .Body, .Secondary, false)))
         }
         .Divider => { let box = make(c"NSBox"); Kit.set_box_type(box, 2); box }
         .Gap => { let g = make(c"NSView"); Kit.set_hug(g, 1.0, 0); g }

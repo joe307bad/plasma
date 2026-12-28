@@ -38,6 +38,8 @@ Package {
             "sharedApplication", "dictionary", "URLWithString:", "openURL:options:completionHandler:",
             "setPlaceholder:", "setBorderStyle:", "setKeyboardType:", "setAutocapitalizationType:", "setAutocorrectionType:",
             "setViewControllers:", "viewControllers", "setSelectedIndex:", "initWithTitle:image:tag:", "setTabBarItem:",
+            "setOn:animated:", "isOn", "initWithItems:", "setSelectedSegmentIndex:", "selectedSegmentIndex", "setMinimumValue:", "setMaximumValue:",
+            "setValue:animated:", "value", "setContinuous:", "setValue:", "setStepValue:",
             "layoutIfNeeded", "sizeThatFits:", "subviews", "text", "imageWithContentsOfFile:", "setContentMode:",
         ]
     }

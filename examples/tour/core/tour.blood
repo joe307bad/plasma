@@ -1,5 +1,6 @@
 /// A tour of Plasma: one screen description, drawn by Apple's own controls. Each place in the
-/// sidebar shows one part: words, controls, a table and a page in sections.
+/// sidebar shows one part: words, controls, a table and a page in sections. A second main view,
+/// Settings, is a form of switches, a stepper and a slider.
 namespace tour
 
 pub const NAME: str = "Plasma Tour"
@@ -13,6 +14,16 @@ pub struct Model {
     pub part: u64 = 0
     /// Which of the table's tasks are done.
     pub done: Vec<bool> = [true, false, false]
+    /// Which main view shows: 0 the tour, 1 Settings.
+    pub tab: u64 = 0
+    /// Which tasks the table shows: all, those left, or those done.
+    pub filter: u64 = 0
+    /// What the counter counts towards.
+    pub goal: u64 = 10
+    pub remind: bool = true
+    /// Hours between reminders.
+    pub every: u64 = 3
+    pub sound: bool = false
 }
 
 /// What can happen. `arg` says which, where there are several.
@@ -24,52 +35,84 @@ pub const RESET: u32 = 3
 pub const GREET: u32 = 4
 pub const PART: u32 = 5
 pub const TOGGLE: u32 = 6
+pub const TAB: u32 = 7
+pub const FILTER: u32 = 8
+pub const GOAL: u32 = 9
+pub const REMIND: u32 = 10
+pub const EVERY: u32 = 11
+pub const SOUND: u32 = 12
+pub const COUNT: u32 = 13
+pub const ALL_DONE: u32 = 14
 
 const PLACES: [str; 4] = ["Welcome", "Controls", "Table", "Sections"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
 const STEPS: [str; 2] = ["Written", "Checked"]
+const FILTERS: [str; 3] = ["All", "Left", "Done"]
 
 /// Every screen there is, for audits and tests.
 pub fn everywhere() -> Vec<plasma.Msg> {
     let out: Vec<plasma.Msg> = []
     for i in 0..PLACES.len() { out.push(plasma.Msg { kind: GO, arg: i }) }
+    out.push(plasma.Msg { kind: TAB, arg: 1 })
     out
 }
 
-/// The place in the sidebar that a path names, such as `controls`, for `--show`.
+/// The place in the sidebar that a path names, such as `controls`, for `--show`; `settings` is the
+/// second main view.
 pub fn Model.go(mut m: Model, path: str) {
-    for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i } }
+    if path.lower() == "settings" { m.tab = 1; return }
+    for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i; m.tab = 0 } }
 }
 
 /// The model as one line, for an iPhone, where UIKit calls the app back and nothing is kept
-/// between calls: place, count, part, which tasks are done, then the name.
+/// between calls: place, count, part, which tasks are done, the tab, filter, goal, the reminders,
+/// then the name.
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.name}"
 }
+
+const SAVED_WORDS: u64 = 10
 
 /// A model from `saved`. Anything it can't read is left as it starts.
 pub fn Model.from_saved(line: str) -> Model {
     let m = Model {}
     let words: Vec<str> = []
     for w in line.trim().split(" ") { words.push(w.clone()) }
-    if words.len() < 4 { return m }
+    if words.len() < SAVED_WORDS { return m }
     m.place = std.num.min(std.num.parse_u64(words[0]) ?? 0, PLACES.len() - 1)
     m.count = std.num.parse_u64(words[1]) ?? 0
     m.part = std.num.min(std.num.parse_u64(words[2]) ?? 0, 2)
     if words[3].len() == m.done.len() { for i in 0..m.done.len() { m.done[i] = words[3].byte(i) == 49 } }
-    if words.len() > 4 { m.name = line.trim()[words[0].len() + words[1].len() + words[2].len() + words[3].len() + 4..].clone() }
+    m.tab = std.num.min(std.num.parse_u64(words[4]) ?? 0, 1)
+    m.filter = std.num.min(std.num.parse_u64(words[5]) ?? 0, 2)
+    m.goal = std.num.max(std.num.min(std.num.parse_u64(words[6]) ?? 10, 20), 5)
+    m.remind = words[7] == "1"
+    m.every = std.num.max(std.num.min(std.num.parse_u64(words[8]) ?? 3, 12), 1)
+    m.sound = words[9] == "1"
+    m.count = std.num.min(m.count, m.goal)
+    let used: u64 = SAVED_WORDS
+    for i in 0..SAVED_WORDS { used += words[i].len() }
+    if words.len() > SAVED_WORDS { m.name = line.trim()[used..].clone() }
     m
 }
 
 pub fn on(mut m: Model, msg: plasma.Msg) {
     match msg.kind {
         GO => if msg.arg < PLACES.len() { m.place = msg.arg }
-        ADD => m.count += 1
+        ADD => if m.count < m.goal { m.count += 1 }
         RESET => m.count = 0
+        COUNT => m.count = std.num.min(msg.arg, m.goal)
         PART => if msg.arg < 3 { m.part = msg.arg }
         TOGGLE => if msg.arg < m.done.len() { m.done[msg.arg] = !m.done[msg.arg] }
+        ALL_DONE => for i in 0..m.done.len() { m.done[i] = true }
+        TAB => if msg.arg < 2 { m.tab = msg.arg }
+        FILTER => if msg.arg < FILTERS.len() { m.filter = msg.arg }
+        GOAL => { m.goal = std.num.max(std.num.min(msg.arg, 20), 5); m.count = std.num.min(m.count, m.goal) }
+        REMIND => m.remind = msg.arg == 1
+        EVERY => m.every = std.num.max(std.num.min(msg.arg, 12), 1)
+        SOUND => m.sound = msg.arg == 1
         _ => {}
     }
 }
@@ -77,10 +120,18 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
 /// What was typed in, once Greet is pressed.
 pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
 
+/// The app's two main views: a tab bar on an iPhone, a switch in the toolbar on a Mac.
+fn tabs(mut s: plasma.Screen, tab: u64) {
+    s.tabs = [plasma.Tab { title: "Tour", symbol: .Leaf, message: plasma.Msg { kind: TAB, arg: 0 } }, plasma.Tab { title: "Settings", symbol: .Gear, message: plasma.Msg { kind: TAB, arg: 1 } }]
+    s.tab = tab
+}
+
 pub fn draw(m: Model) -> plasma.Screen {
+    if m.tab == 1 { return settings(m) }
     // The one primary action belongs to the screen where it matters.
-    let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Play, "Add One", plasma.Msg { kind: ADD })) } else { plasma.Primary.none() }
+    let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
     let s = plasma.Screen.new(PLACES[m.place], primary)
+    tabs(mut s, 0)
     let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document]
     for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
@@ -99,10 +150,12 @@ fn welcome(mut s: plasma.Screen) {
 }
 
 fn controls(m: Model, mut s: plasma.Screen) {
-    s.subtitle = "Buttons, a field and a meter"
+    s.subtitle = "Buttons, a stepper and a field"
+    s.tools.push(plasma.Button.icon(.Refresh, "Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0))
     s.body.push(.Group { title: "Counter", items: [
         plasma.text("${m.count}", .LargeTitle)
-        .Meter { label: "Towards ten", value: std.num.min(m.count, 10).to_f64(), most: 10.0, reads: "${std.num.min(m.count, 10)} of 10", color: .Accent }
+        .Stepper { label: "Count", value: m.count, least: 0, most: m.goal, reads: "${m.count} of ${m.goal}", message: plasma.Msg { kind: COUNT } }
+        .Meter { label: "Towards ${m.goal}", value: m.count.to_f64(), most: m.goal.to_f64(), reads: "${m.count} of ${m.goal}", color: if m.count == m.goal { .Good } else { .Accent } }
         .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }] }
     ] })
     s.body.push(.Group { title: "Greeting", items: [
@@ -116,8 +169,11 @@ fn table(m: Model, mut s: plasma.Screen) {
     let left: u64 = 0
     for d in m.done { if !d { left += 1 } }
     s.subtitle = "$left of ${m.done.len()} left"
+    s.tools.push(plasma.Button.icon(.Check, "Mark All Done", plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0))
+    s.body.push(.Segments { label: "Show", options: [FILTERS[0].clone(), FILTERS[1].clone(), FILTERS[2].clone()], chosen: m.filter, message: plasma.Msg { kind: FILTER } })
     let lines: Vec<plasma.Line> = []
     for i in 0..TASKS.len() {
+        if m.filter == 1 && m.done[i] || m.filter == 2 && !m.done[i] { continue }
         let cells: Vec<plasma.Cell> = []
         for j in 0..STEPS.len() {
             let yes = m.done[i] || j == 0
@@ -127,7 +183,7 @@ fn table(m: Model, mut s: plasma.Screen) {
         lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i } })
     }
     s.body.push(.Table { first: "Task", columns: [plasma.Column { title: "W", about: "Written" }, plasma.Column { title: "C", about: "Checked" }, plasma.Column { title: "State" }], lines })
-    s.body.push(plasma.note("Press a task or a dot to mark it done."))
+    s.body.push(plasma.note("Press a task to mark it done."))
 }
 
 fn sections(m: Model, mut s: plasma.Screen) {
@@ -136,11 +192,31 @@ fn sections(m: Model, mut s: plasma.Screen) {
     let parts: Vec<plasma.Part> = []
     for i in 0..names.len() { parts.push(plasma.Part { title: names[i].clone(), message: plasma.Msg { kind: PART, arg: i } }) }
     let body: Vec<plasma.View> = match m.part {
-        0 => [plasma.text("Sections split a long page into parts, listed down the side.", .Body)]
+        0 => [plasma.text("Sections split a long page into parts. A Mac lists them down the side; an iPhone puts them above, as segments.", .Body)]
         1 => [.Steps { items: [plasma.Step { title: "Described", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Drawn", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Shipped", symbol: .Circle, color: .Secondary, state: "next" }] }]
-        _ => [plasma.markdown("1. An iPhone puts the list above\n2. A Mac puts it beside")]
+        _ => [plasma.markdown("1. An iPhone puts the parts above\n2. A Mac puts them beside")]
     }
     s.body.push(.Sections { items: parts, chosen: m.part, body })
+}
+
+fn settings(m: Model) -> plasma.Screen {
+    let s = plasma.Screen.new("Settings", plasma.Primary.none())
+    tabs(mut s, 1)
+    s.body.push(.Group { title: "Reminders", items: [
+        .Switch { label: "Remind me", on: m.remind, message: plasma.Msg { kind: REMIND } }
+        .Stepper { label: "Every", value: m.every, least: 1, most: 12, reads: if m.every == 1 { "hour" } else { "${m.every} hours" }, message: plasma.Msg { kind: EVERY } }
+        .Divider
+        .Switch { label: "Play a sound", on: m.sound, message: plasma.Msg { kind: SOUND } }
+    ] })
+    s.body.push(.Group { title: "Counter", items: [
+        .Slider { label: "Goal", value: m.goal, least: 5, most: 20, reads: "${m.goal} presses", message: plasma.Msg { kind: GOAL } }
+        plasma.note("The counter on Controls counts up to this.")
+    ] })
+    s.body.push(.Group { title: "About", items: [
+        .Row { space: .Regular, items: [.Image { symbol: .Leaf, color: .Accent, spoken: .Decorative }, plasma.text(NAME, .Headline), .Gap, plasma.note("1.0")] }
+        plasma.note("One description of each screen, drawn by AppKit on a Mac and UIKit on an iPhone.")
+    ] })
+    s
 }
 
 test "every screen of the tour keeps Plasma's rules" {
@@ -158,6 +234,9 @@ test "the counter, the greeting, the table and the sections change what is shown
     on(mut m, plasma.Msg { kind: ADD })
     on(mut m, plasma.Msg { kind: ADD })
     assert "${draw(m).body}".contains("2 of 10")
+    on(mut m, plasma.Msg { kind: COUNT, arg: 99 })
+    assert m.count == 10 && draw(m).primary()[0].is_enabled() == false
+    on(mut m, plasma.Msg { kind: RESET })
     greet(mut m, " Ada ")
     assert "${draw(m).body}".contains("Hello, Ada!")
     on(mut m, plasma.Msg { kind: RESET })
@@ -166,9 +245,19 @@ test "the counter, the greeting, the table and the sections change what is shown
     assert draw(m).subtitle == "2 of 3 left" && draw(m).primary().is_empty()
     on(mut m, plasma.Msg { kind: TOGGLE, arg: 1 })
     assert draw(m).subtitle == "1 of 3 left"
+    on(mut m, plasma.Msg { kind: FILTER, arg: 1 })
+    assert !"${draw(m).body}".contains("Draw it on a Mac") && "${draw(m).body}".contains("Draw it on an iPhone")
+    on(mut m, plasma.Msg { kind: ALL_DONE })
+    assert draw(m).subtitle == "0 of 3 left"
     m.go("sections")
     on(mut m, plasma.Msg { kind: PART, arg: 2 })
-    assert "${draw(m).body}".contains("A Mac puts it beside")
+    assert "${draw(m).body}".contains("A Mac puts them beside")
+    m.go("settings")
+    assert draw(m).title == "Settings" && draw(m).places.is_empty() && draw(m).tab == 1
+    on(mut m, plasma.Msg { kind: GOAL, arg: 7 })
+    on(mut m, plasma.Msg { kind: REMIND, arg: 0 })
+    on(mut m, plasma.Msg { kind: EVERY, arg: 40 })
+    assert m.goal == 7 && !m.remind && m.every == 12
 }
 
 test "the model is the same after it is saved and read back" {
@@ -178,6 +267,9 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: TOGGLE, arg: 2 })
     on(mut m, plasma.Msg { kind: PART, arg: 1 })
     greet(mut m, "Ada Lovelace")
+    on(mut m, plasma.Msg { kind: GOAL, arg: 12 })
+    on(mut m, plasma.Msg { kind: SOUND, arg: 1 })
+    on(mut m, plasma.Msg { kind: FILTER, arg: 2 })
     assert Model.from_saved(m.saved()) == m
-    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11").place == 3
+    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0").place == 3
 }

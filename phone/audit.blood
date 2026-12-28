@@ -8,7 +8,7 @@ const SMALLEST_TAP: f64 = 44.0
 
 fn told(o: Option<Obj>) -> str needs { Kit } { match o { .Some(s) => (Kit.utf8(s).to_str() ?? "").clone(), .None => "" } }
 
-fn inspect(v: Obj, inside_of: str, width: f64, mut a: Audit) needs { Kit } {
+fn inspect(v: Obj, inside_of: str, width: f64, row: f64, mut a: Audit) needs { Kit } {
     if Kit.is_hidden(v) { return }
     let box = Kit.bounds(v)
     let kind = Kit.class_name(v).to_str() ?? ""
@@ -28,19 +28,23 @@ fn inspect(v: Obj, inside_of: str, width: f64, mut a: Audit) needs { Kit } {
     if Kit.is_kind(v, class(c"UITableViewCell")) {
         a.controls += 1
         if box.height < SMALLEST_TAP { a.problems.push("a row is ${box.height.to_i64()} points high, too small to tap") }
-        inspect(Kit.cell_view(v), path, width, mut a)
+        inspect(Kit.cell_view(v), path, width, box.height, mut a)
         return
     }
     if Kit.is_kind(v, class(c"UIControl")) && !Kit.is_kind(v, class(c"UIProgressView")) {
         a.controls += 1
         let name = told(Kit.spoken(v))
-        if box.width < SMALLEST_TAP || box.height < SMALLEST_TAP { a.problems.push("\"$name\" is ${box.width.to_i64()} by ${box.height.to_i64()} points, too small to tap") }
+        // UIKit fixes a switch's and a stepper's size below 44 points; as in Settings, the row they
+        // sit in must be tall enough instead.
+        let fixed = Kit.is_kind(v, class(c"UISwitch")) || Kit.is_kind(v, class(c"UIStepper"))
+        let high = if fixed { std.num.max(box.height, row) } else { box.height }
+        if box.width < SMALLEST_TAP || high < SMALLEST_TAP { a.problems.push("\"$name\" is ${box.width.to_i64()} by ${box.height.to_i64()} points, too small to tap") }
         if name == "" { a.problems.push("a control has no name for VoiceOver") }
         // A line that is typed in scrolls; its insides are UIKit's.
         if Kit.is_kind(v, class(c"UITextField")) { return }
     }
     let inside = Kit.subviews(v)
-    for i in 0..Kit.count(inside) { inspect(Kit.at(inside, i), path, width, mut a) }
+    for i in 0..Kit.count(inside) { inspect(Kit.at(inside, i), path, width, box.height, mut a) }
 }
 
 /// Whether the app was launched to check itself, with `-PlasmaAudit 1`.
@@ -69,11 +73,11 @@ pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
     if Kit.attached(top, Kit.sel(c"plasmaBody")) is .Some(scroll) {
         // A table's rows are inside a view of UIKit's. Another scroll view also holds decorations of
         // UIKit's; what Plasma drew there is all in one stack.
-        if Kit.is_kind(scroll, class(c"UITableView")) { inspect(scroll, "", width, mut a) } else {
+        if Kit.is_kind(scroll, class(c"UITableView")) { inspect(scroll, "", width, 0.0, mut a) } else {
             let inside = Kit.subviews(scroll)
-            for i in 0..Kit.count(inside) { let v = Kit.at(inside, i); if Kit.is_kind(v, class(c"UIStackView")) { inspect(v, "", width, mut a) } }
+            for i in 0..Kit.count(inside) { let v = Kit.at(inside, i); if Kit.is_kind(v, class(c"UIStackView")) { inspect(v, "", width, 0.0, mut a) } }
         }
-    } else { inspect(page, "", width, mut a) }
+    } else { inspect(page, "", width, 0.0, mut a) }
     if a.texts == 0 { a.problems.push("there was nothing to check in ${parts(page, 5)}") }
     a.problems
 }

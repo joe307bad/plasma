@@ -88,5 +88,7 @@ Each adapts to light and dark appearance and to increased contrast. Never let a 
 | `.Link` | `link` |
 | `.Wrench` | `wrench.and.screwdriver` |
 | `.Results` | `chart.bar.doc.horizontal` |
+| `.Plus` | `plus` |
+| `.Gear` | `gearshape` |
 
 A symbol that isn't here can be added to the enum and to `Symbol.name` in `core/tokens.blood`, in the same pull request as the screen that needs it.

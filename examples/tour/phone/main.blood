@@ -29,31 +29,38 @@ fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(sa
 /// The message that leads to a place's screen.
 fn at(place: u64) -> plasma.Msg { plasma.Msg { kind: tour.GO, arg: place } }
 
-/// The first screen: the places, as a list.
+/// The first screen of the Tour tab: the places, as a list.
 fn first(m: tour.Model) -> plasma.Screen {
     let home = m.clone()
     home.place = 0
+    home.tab = 0
     let s = tour.draw(home)
     s.title = tour.NAME
     s
 }
 
+/// The tour's screens, in its first tab.
+fn shown(m: tour.Model) -> plasma.Screen { let t = m.clone(); t.tab = 0; tour.draw(t) }
+
+/// The Settings tab's one screen.
+fn settings(m: tour.Model) -> plasma.Screen { let t = m.clone(); t.tab = 1; tour.draw(t) }
+
 fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
     let m = load()
     tour.on(mut m, at(place))
     keep(m)
-    plasma.phone.enter(this, at(place), tour.draw(m), animated)
+    plasma.phone.enter(this, at(place), shown(m), animated)
 }
 
 @c_fn("tour_opened") pub fn opened(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, scene: plasma.phone.Obj, _session: plasma.phone.Obj, _options: plasma.phone.Obj) {
     provide { std.sys.Host, plasma.phone.Kit } {
         // Every launch starts afresh, so photographs and audits are always of the same screens.
         keep(tour.Model {})
-        plasma.phone.open(this, scene, tour.NAME, [first(load())])
+        plasma.phone.open(this, scene, tour.NAME, [first(load()), settings(load())])
         if plasma.phone.asked_for() is .Some(path) {
             let m = load()
             m.go(path)
-            go(this, m.place, false)
+            if m.tab == 1 { plasma.phone.turn(this, 1) } else { go(this, m.place, false) }
         }
         if plasma.phone.auditing() { plasma.phone.soon(this, plasma.Msg { kind: AUDIT }) }
         plasma.phone.act_as_asked(this)
@@ -73,8 +80,11 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         if msg.kind == AUDIT { audit(this, msg.arg); return }
         let m = load()
         if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else { tour.on(mut m, msg) }
+        m.tab = 0
         keep(m)
-        if msg.kind == tour.GO { plasma.phone.enter(this, msg, tour.draw(m), true) } else { plasma.phone.update(this, at(m.place), tour.draw(m)) }
+        // Settings is its own tab, with one screen.
+        if plasma.phone.here(this) is .Some(h) { if h.kind == tour.TAB { plasma.phone.update(this, h, settings(m)); return } }
+        if msg.kind == tour.GO { plasma.phone.enter(this, msg, shown(m), true) } else { plasma.phone.update(this, at(m.place), shown(m)) }
     }
 }
 
@@ -88,9 +98,16 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
     if i == 0 { std.sys.Stdio.eprintln("audit: begins") }
     if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
     plasma.phone.home(this)
-    go(this, all[i].arg, false)
-    let problems = plasma.phone.audit(this)
-    for p in problems { std.sys.Stdio.eprintln("audit: ${tour.everywhere()[i].arg}: $p") }
+    let problems: Vec<str> = []
+    if all[i].kind == tour.TAB {
+        plasma.phone.turn(this, 1)
+        problems = plasma.phone.audit(this)
+        plasma.phone.turn(this, 0)
+    } else {
+        go(this, all[i].arg, false)
+        problems = plasma.phone.audit(this)
+    }
+    for p in problems { std.sys.Stdio.eprintln("audit: ${if all[i].kind == tour.TAB { "settings" } else { "${all[i].arg}" }}: $p") }
     plasma.phone.soon(this, plasma.Msg { kind: AUDIT, arg: (found + problems.len()) << 16 | i + 1 })
 }
 

@@ -227,6 +227,19 @@ pub extern service Kit {
     @objc("addButtonWithTitle:") fn add_answer(a: Obj, t: Obj) -> Obj
     @objc("setHasDestructiveAction:") fn set_destructive(b: Obj, yes: bool)
     @objc("runModal") fn ask(a: Obj) -> i64
+    @objc("isKindOfClass:") fn is_kind(o: Obj, c: Obj) -> bool
+    @objc("setState:") fn set_state(b: Obj, state: i64)
+    @objc("state") fn state(b: Obj) -> i64
+    @objc("segmentedControlWithLabels:trackingMode:target:action:") fn segmented(c: Obj, labels: Obj, mode: u64, target: Obj, action: Sel) -> Obj
+    @objc("setSelectedSegment:") fn set_segment(c: Obj, i: i64)
+    @objc("selectedSegment") fn segment(c: Obj) -> i64
+    @objc("sliderWithValue:minValue:maxValue:target:action:") fn slider(c: Obj, value: f64, least: f64, most: f64, target: Obj, action: Sel) -> Obj
+    @objc("setContinuous:") fn set_continuous(c: Obj, yes: bool)
+    @objc("setNumberOfTickMarks:") fn set_ticks(s: Obj, n: i64)
+    @objc("setAllowsTickMarkValuesOnly:") fn set_ticks_only(s: Obj, yes: bool)
+    @objc("setIncrement:") fn set_increment(s: Obj, by: f64)
+    @objc("setValueWraps:") fn set_wraps(s: Obj, yes: bool)
+    @objc("integerValue") fn integer_value(c: Obj) -> i64
 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
 

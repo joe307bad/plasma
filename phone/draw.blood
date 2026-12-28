@@ -63,6 +63,95 @@ fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
 
 fn is_text(v: plasma.View) -> bool { v is .Text { .. } }
 
+/// UIControlEventValueChanged: a switch, segments, slider or stepper was changed.
+const CHANGED: u64 = 4096
+
+/// A rounded card on the grouped background, as Settings draws its groups.
+fn card(space: f64, edge: f64) -> Obj needs { Kit } {
+    let c = line(true, space)
+    Kit.use_margins(c, true)
+    Kit.set_margins(c, Insets { top: edge, leading: 16.0, bottom: edge, trailing: 16.0 })
+    Kit.set_background(c, Kit.color_card(class(c"UIColor")))
+    Kit.set_radius(Kit.layer(c), 20.0)
+    c
+}
+
+/// A setting's line: its name at the start, its control at the end.
+fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
+    let row = line(false, 12.0)
+    Kit.add_arranged(row, words(label, .Body, .Label))
+    let slack = make(c"UIView")
+    Kit.set_hug(slack, 1.0, 0)
+    Kit.add_arranged(row, slack)
+    if also is .Some(a) { Kit.set_hug(a, 751.0, 0); Kit.set_resist(a, 751.0, 0); Kit.add_arranged(row, a) }
+    Kit.set_hug(control, 1000.0, 0)
+    Kit.set_resist(control, 1000.0, 0)
+    Kit.add_arranged(row, control)
+    Kit.set_active(Kit.at_least(Kit.height(row), SMALLEST_TAP), true)
+    row
+}
+
+/// Options side by side, one chosen, each with its own message: the control's tag is the first's.
+fn segmented(label: str, titles: Vec<str>, chosen: u64, messages: Vec<plasma.Msg>, p: Pressables) -> Obj needs { Kit } {
+    let items = make(c"NSMutableArray")
+    for t in titles { Kit.push(items, str_of(t)) }
+    let c = Kit.init_segments(Kit.alloc(class(c"UISegmentedControl")), items)
+    Kit.set_segment(c, chosen.to_i64())
+    Kit.set_spoken(c, .Some(str_of(label)))
+    let first = Kit.count(p.messages) + 1
+    for m in messages { Kit.push(p.messages, Kit.number(class(c"NSNumber"), m.kind.to_u64() << 32 | m.arg & 0xffffffff)) }
+    Kit.set_tag(c, first.to_i64())
+    Kit.set_active(Kit.at_least(Kit.height(c), SMALLEST_TAP), true)
+    Kit.on_press(c, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+    c
+}
+
+/// One line of a table on an iPhone: a row of a list, with its name and note, its dots at the end
+/// and an arrow, the whole row pressed at once.
+fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj needs { Kit } {
+    let note: str = l.note.clone()
+    let said: str = l.title.clone()
+    if l.note != "" { said.push(", ${l.note}") }
+    let dots: Vec<plasma.Color> = []
+    for i in 0..std.num.min(l.cells.len(), columns.len()) {
+        let name = if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }
+        match l.cells[i] {
+            .Dot { color: tone, spoken, .. } => { if dots.len() < 4 { dots.push(tone) }; said.push(", $name: $spoken") }
+            .Words { text } => if text != "" { note.push(if note == "" { text.clone() } else { " · $text" }); said.push(", $name: $text") }
+        }
+    }
+    let look = Kit.plain(class(c"UIButtonConfiguration"))
+    Kit.set_title(look, str_of(l.title))
+    if note != "" { Kit.set_subtitle(look, str_of(note)) }
+    Kit.set_text_color_base(look, color(.Label))
+    Kit.set_insets(look, Insets { top: 10.0, leading: 0.0, bottom: 10.0, trailing: 32.0 + 20.0 * dots.len().to_f64() })
+    let v = Kit.button(class(c"UIButton"), look, .None)
+    // The dots and the arrow, at the end.
+    let end = line(false, 8.0)
+    Kit.set_auto(end, false)
+    Kit.set_is_spoken(end, false)
+    for tone in dots {
+        let d = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot))
+        Kit.set_tint(d, color(tone))
+        Kit.set_content_mode(d, 1)
+        Kit.set_active(Kit.exactly(Kit.width(d), 12.0), true)
+        Kit.set_active(Kit.exactly(Kit.height(d), 12.0), true)
+        Kit.add_arranged(end, d)
+    }
+    let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+    Kit.set_tint(on, color(.Secondary))
+    Kit.add_arranged(end, on)
+    Kit.add_view(v, end)
+    Kit.set_active(Kit.pin(Kit.trailing(end), Kit.trailing(v), 0.0), true)
+    Kit.set_active(Kit.pin(Kit.middle(end), Kit.middle(v), 0.0), true)
+    Kit.set_across(v, 4)
+    Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+    Kit.set_spoken(v, .Some(str_of(said)))
+    note_press(v, l.message, p)
+    Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
+    v
+}
+
 fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
     match v {
         .Text { text, style, color: tone } => words(text, style, tone)
@@ -97,11 +186,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                 Kit.set_traits(t, 65536)
                 Kit.add_arranged(outer, t)
             }
-            let card = line(true, 14.0)
-            Kit.use_margins(card, true)
-            Kit.set_margins(card, Insets { top: 16.0, leading: 16.0, bottom: 16.0, trailing: 16.0 })
-            Kit.set_background(card, Kit.color_card(class(c"UIColor")))
-            Kit.set_radius(Kit.layer(card), 20.0)
+            let card = card(14.0, 16.0)
             for i in items { Kit.add_arranged(card, draw(i, p)) }
             Kit.add_arranged(outer, card)
             outer
@@ -174,9 +259,18 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             v
         }
         .Sections { items, chosen, body } => {
-            // On an iPhone the list goes above what the open one shows.
+            // On an iPhone the parts go above what the open one shows: as segments, where they fit.
+            if items.len() >= 2 && items.len() <= 4 {
+                let all = line(true, 20.0)
+                let titles: Vec<str> = []
+                let messages: Vec<plasma.Msg> = []
+                for t in items { titles.push(t.title.clone()); messages.push(t.message) }
+                Kit.add_arranged(all, segmented("Parts", titles, chosen, messages, p))
+                for v in body { Kit.add_arranged(all, draw(v, p)) }
+                return all
+            }
             let links: Vec<plasma.View> = []
-            for i in 0..items.len() { links.push(.Link { title: items[i].title.clone(), note: if i == chosen { "Open" } else { "" }, symbol: .Forward, color: if i == chosen { .Accent } else { .Secondary }, spoken: .Decorative, message: items[i].message }) }
+            for i in 0..items.len() { links.push(.Link { title: items[i].title.clone(), note: if i == chosen { "Open" } else { "" }, symbol: .Document, color: if i == chosen { .Accent } else { .Secondary }, spoken: .Decorative, message: items[i].message }) }
             let all: Vec<plasma.View> = [.Group { title: "", items: links }]
             for v in body { all.push(v.clone()) }
             draw(.Column { items: all, space: .Regular }, p)
@@ -194,23 +288,14 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             all
         }
         .Table { columns, lines, .. } => {
-            // No room for columns: each line is a link, with its dots under it as steps.
-            let items: Vec<plasma.View> = []
-            for l in lines {
-                let said: Vec<str> = []
-                let dots: Vec<plasma.Step> = []
-                for i in 0..std.num.min(l.cells.len(), columns.len()) {
-                    match l.cells[i] {
-                        .Dot { color: tone, spoken, .. } => if dots.len() < 8 { dots.push(plasma.Step { title: columns[i].title.clone(), symbol: .Dot, color: tone, state: spoken.clone() }) }
-                        .Words { text } => if text != "" { said.push("${columns[i].title} $text") }
-                    }
-                }
-                let note: str = l.note.clone()
-                for w in said { note.push(if note == "" { w.clone() } else { " · $w" }) }
-                items.push(.Link { title: l.title.clone(), note, symbol: .List, color: .Secondary, spoken: .Decorative, message: l.message })
-                if dots.len() > 0 { items.push(.Steps { items: dots }) }
+            // No room for columns: a list of rows in a card, each with its dots at the end.
+            if lines.is_empty() { return words("Nothing to show", .Callout, .Secondary) }
+            let c = card(0.0, 4.0)
+            for k in 0..lines.len() {
+                if k > 0 { Kit.add_arranged(c, draw(.Divider, p)) }
+                Kit.add_arranged(c, table_line(lines[k], columns, p))
             }
-            draw(.Column { items, space: .Snug }, p)
+            c
         }
         .Steps { items } => {
             // Below each other: side by side they wouldn't fit at any text size.
@@ -243,6 +328,55 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         .Video { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "A video" }
             words(if file == "" { "$said, which isn't here yet" } else { "$said, to watch on a Mac" }, .Callout, .Secondary)
+        }
+        .Switch { label, on, message } => {
+            let s = make(c"UISwitch")
+            Kit.set_on(s, on, false)
+            Kit.set_spoken(s, .Some(str_of(label)))
+            note_press(s, message, p)
+            Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+            setting(label, s, .None)
+        }
+        .Segments { label, options, chosen, message } => {
+            let messages: Vec<plasma.Msg> = []
+            for i in 0..options.len() { messages.push(plasma.Msg { kind: message.kind, arg: i }) }
+            segmented(label, options, chosen, messages, p)
+        }
+        .Slider { label, value, least, most, reads, message } => {
+            let all = line(true, 6.0)
+            let head = line(false, 8.0)
+            let said = words(reads, .Callout, .Secondary)
+            Kit.set_hug(said, 751.0, 0)
+            Kit.set_resist(said, 751.0, 0)
+            Kit.add_arranged(head, words(label, .Body, .Label))
+            let slack = make(c"UIView")
+            Kit.set_hug(slack, 1.0, 0)
+            Kit.add_arranged(head, slack)
+            Kit.add_arranged(head, said)
+            let s = make(c"UISlider")
+            Kit.set_least_f(s, least.to_f64().to_f32())
+            Kit.set_most_f(s, most.to_f64().to_f32())
+            Kit.set_slider(s, value.to_f64().to_f32(), false)
+            // Sent once it is let go: drawing again while it is dragged would end the drag.
+            Kit.set_continuous(s, false)
+            Kit.set_spoken(s, .Some(str_of("$label: $reads")))
+            Kit.set_active(Kit.at_least(Kit.height(s), SMALLEST_TAP), true)
+            note_press(s, message, p)
+            Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+            Kit.add_arranged(all, head)
+            Kit.add_arranged(all, s)
+            all
+        }
+        .Stepper { label, value, least, most, reads, message } => {
+            let s = make(c"UIStepper")
+            Kit.set_least_d(s, least.to_f64())
+            Kit.set_most_d(s, most.to_f64())
+            Kit.set_step_by(s, 1.0)
+            Kit.set_step(s, value.to_f64())
+            Kit.set_spoken(s, .Some(str_of("$label: $reads")))
+            note_press(s, message, p)
+            Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+            setting(label, s, .Some(words(reads, .Body, .Secondary)))
         }
         .Divider => { let d = make(c"UIView"); Kit.set_background(d, Kit.color_line(class(c"UIColor"))); Kit.set_active(Kit.exactly(Kit.height(d), 0.5), true); d }
         .Gap => { let g = make(c"UIView"); Kit.set_hug(g, 1.0, 0); g }

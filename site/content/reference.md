@@ -83,6 +83,10 @@ pub enum View {
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     Editor { label: str, value: str }
+    Switch { label: str, on: bool, message: Msg }
+    Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
+    Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Divider
     Gap
 }

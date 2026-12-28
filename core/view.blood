@@ -79,6 +79,18 @@ pub enum View {
     /// Several lines of text that can be typed in, under its name, such as markdown. Like a field,
     /// what it holds is read when something is pressed, and a screen has one at most.
     Editor { label: str, value: str }
+    /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
+    /// and 0 for off.
+    Switch { label: str, on: bool, message: Msg }
+    /// Two to five options side by side, one chosen. Choosing one sends `message` with its number as
+    /// `arg`. `label` is what VoiceOver reads.
+    Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    /// A value dragged along a scale from `least` to `most`; `reads` is the value in words. Letting go
+    /// sends `message` with the value as `arg`.
+    Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
+    /// A number stepped up and down between `least` and `most`, with what it `reads` beside it. Each
+    /// step sends `message` with the new value as `arg`.
+    Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Divider
     /// Takes the room left over in a row.
     Gap

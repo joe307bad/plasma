@@ -52,7 +52,9 @@ fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kin
 | No empty text and no empty groups | text, groups |
 | Pictures and videos say what they show | images, pictures, video, links |
 | Bars are never colour and length alone, and stay inside their scale | meters |
-| Every field has a name | fields, editors |
+| Every field and control has a name | fields, editors, switches, segments, sliders, steppers |
+| Two to five segments, with short names, one of them chosen | segments |
+| A value is said in words, and stays inside its scale | sliders, steppers |
 | One to eight steps, each with a name and state | steps |
 | A table names its columns, and its lines have a name and a cell for each | tables |
 | Dots are never colour alone | table cells |
@@ -66,7 +68,7 @@ Audit every screen your app can show, not only the first. [Testing](/testing/) s
 `phone/photograph.sh` opens every screen of an app in a simulated iPhone, at the smallest, usual and largest text sizes, and checks that:
 
 - no text is cut off or outside the screen
-- every control is at least 44 by 44 points
+- every control is at least 44 by 44 points. UIKit fixes the size of a switch and a stepper below that, so for those two the line they sit on must be 44 points high, as in Settings
 - every control has a name for VoiceOver
 
 ## Not checked

@@ -177,6 +177,21 @@ pub extern service Kit {
     @objc("setAccessibilityLabel:") fn set_spoken(v: Obj, text: Option<Obj>)
     @objc("setIsAccessibilityElement:") fn set_is_spoken(v: Obj, yes: bool)
     @objc("setAccessibilityTraits:") fn set_traits(v: Obj, traits: u64)
+    @objc("setOn:animated:") fn set_on(s: Obj, on: bool, animated: bool)
+    @objc("isOn") fn is_on(s: Obj) -> bool
+    @objc("initWithItems:") fn init_segments(c: Obj, items: Obj) -> Obj
+    @objc("setSelectedSegmentIndex:") fn set_segment(c: Obj, i: i64)
+    @objc("selectedSegmentIndex") fn segment(c: Obj) -> i64
+    @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)
+    @objc("setMaximumValue:") fn set_most_f(s: Obj, v: f32)
+    @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)
+    @objc("value") fn slider_value(s: Obj) -> f32
+    @objc("setContinuous:") fn set_continuous(s: Obj, yes: bool)
+    @objc("setMinimumValue:") fn set_least_d(s: Obj, v: f64)
+    @objc("setMaximumValue:") fn set_most_d(s: Obj, v: f64)
+    @objc("setValue:") fn set_step(s: Obj, v: f64)
+    @objc("value") fn step_value(s: Obj) -> f64
+    @objc("setStepValue:") fn set_step_by(s: Obj, v: f64)
 }
 
 /// Every class named here ships with iOS 26.

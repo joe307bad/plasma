@@ -27,7 +27,7 @@ target/tour-mac
 
 `target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table` and `sections`.
 
-![The tour's controls on a Mac: a counter, a meter and a greeting form](shot:tour-controls)
+![The tour's controls on a Mac: a counter with a stepper and a meter, and a greeting form](shot:tour-controls)
 ![The tour's controls on an iPhone](shot:tour-iphone-controls)
 
 With Xcode 26, the same tour runs in the iPhone simulator:

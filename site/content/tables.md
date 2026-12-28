@@ -33,7 +33,7 @@ s.body.push(.Table {
 ![The tour's table on a Mac: three tasks with dots for Written and Checked](shot:tour-table)
 ![The tour's table on an iPhone](shot:tour-iphone-table)
 
-On an iPhone, each line becomes a link with its dots beneath.
+On an iPhone there is no room for columns: each line becomes a row of a list, with its dots at the end and an arrow, and pressing it does what pressing its title does on a Mac.
 
 ## Columns
 
@@ -53,13 +53,16 @@ An iPhone has no room for columns. It shows each line as a link, with its dots i
 
 ## Sections
 
-Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts the list above.
+Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts them above, as segments when there are two to four, and as a list when there are more.
 
 ```blood
 let parts: Vec<plasma.Part> = []
 for i in 0..names.len() { parts.push(plasma.Part { title: names[i].clone(), message: plasma.Msg { kind: PART, arg: i } }) }
 s.body.push(.Sections { items: parts, chosen: m.part, body: [ ... ] })
 ```
+
+![The tour's sections on a Mac: parts down the side](shot:tour-sections)
+![The tour's sections on an iPhone: parts as segments](shot:tour-iphone-sections)
 
 `body` is what the chosen part shows. Only the chosen part is drawn, so the others cost nothing. The audit reports sections with no parts, a part without a name, or `chosen` past the end.
 

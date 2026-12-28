@@ -44,6 +44,8 @@ Package {
             "sharedWorkspace", "URLWithString:", "openURL:",
             "absoluteString", "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", "postEvent:atStart:",
             "updateWindows", "widthAnchor", "wrappingLabelWithString:",
+            "isKindOfClass:", "setState:", "state", "segmentedControlWithLabels:trackingMode:target:action:", "setSelectedSegment:", "selectedSegment",
+            "sliderWithValue:minValue:maxValue:target:action:", "setContinuous:", "setNumberOfTickMarks:", "setAllowsTickMarkValuesOnly:", "setIncrement:", "setValueWraps:", "integerValue",
             "heightAnchor", "initWithContentsOfFile:", "setImageScaling:", "fileURLWithPath:", "playerWithURL:", "setPlayer:",
         ]
         macos: Link { frameworks: ["AppKit", "AVKit", "AVFoundation"] }

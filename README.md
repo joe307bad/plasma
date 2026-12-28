@@ -22,12 +22,12 @@ A guideline that can be checked while compiling is a compile error: a button wit
 </p>
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-controls-dark.png">
-    <img src="docs/shots/tour-controls.png" width="72%" alt="The Plasma Tour on a Mac: a counter, a meter and a greeting form">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-settings-dark.png">
+    <img src="docs/shots/tour-settings.png" width="72%" alt="The Plasma Tour's Settings on a Mac: switches, a stepper and a slider">
   </picture>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-iphone-controls-dark.png">
-    <img src="docs/shots/tour-iphone-controls.png" width="23%" alt="The same controls on an iPhone">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shots/tour-iphone-settings-dark.png">
+    <img src="docs/shots/tour-iphone-settings.png" width="23%" alt="The same Settings on an iPhone">
   </picture>
 </p>
 
@@ -163,7 +163,7 @@ Each program in [`refusals/`](refusals) breaks one rule and must not compile; [`
 | Liquid Glass is for controls, not content | `glass` | Content has no glass to ask for |
 | Standard controls only | `forged` | A button can only be made by its constructors |
 
-Rules that depend on real text and layout run as an audit, `plasma.audit(screen)`, in your app's tests: short title-case button names without a full stop, at most a few toolbar buttons, two to five main views, every field, link, place and table column named, dots and bars never told apart by colour alone, pictures that say what they show, and screens no deeper than six levels. On an iPhone, `phone/photograph.sh` also checks every screen at the smallest, usual and largest text sizes for clipped text, controls under 44 points and missing VoiceOver names.
+Rules that depend on real text and layout run as an audit, `plasma.audit(screen)`, in your app's tests: short title-case button names without a full stop, at most a few toolbar buttons, two to five main views, every field, control, link, place and table column named, sliders and steppers inside their scales, dots and bars never told apart by colour alone, pictures that say what they show, and screens no deeper than six levels. On an iPhone, `phone/photograph.sh` also checks every screen at the smallest, usual and largest text sizes for clipped text, controls under 44 points and missing VoiceOver names.
 
 ## Packages
 

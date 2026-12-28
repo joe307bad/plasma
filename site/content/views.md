@@ -86,6 +86,30 @@ A field is one line; an editor is several, such as Markdown. A screen has one of
 if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
 ```
 
+## Switches, segments, sliders and steppers
+
+```blood
+.Switch { label: "Remind me", on: m.remind, message: plasma.Msg { kind: REMIND } }
+.Segments { label: "Show", options: ["All", "Left", "Done"], chosen: m.filter, message: plasma.Msg { kind: FILTER } }
+.Slider { label: "Goal", value: m.goal, least: 5, most: 20, reads: "${m.goal} presses", message: plasma.Msg { kind: GOAL } }
+.Stepper { label: "Every", value: m.every, least: 1, most: 12, reads: "${m.every} hours", message: plasma.Msg { kind: EVERY } }
+```
+
+Controls that hold a value. Changing one sends its message with the new value as `arg`: `1` or `0` for a switch, the chosen option's number for segments, and the number itself for a slider or a stepper. The app keeps the value in its model and draws it again, like everything else:
+
+```blood
+REMIND => m.remind = msg.arg == 1
+FILTER => m.filter = msg.arg
+GOAL => m.goal = msg.arg
+```
+
+A Mac draws them with `NSSwitch`, `NSSegmentedControl`, `NSSlider` (with a tick for each whole number on a short scale) and `NSStepper`; an iPhone with `UISwitch`, `UISegmentedControl`, `UISlider` and `UIStepper`. A switch or a stepper sits at the end of a line with its name at the start, as in Settings. A slider sends its value once it is let go.
+
+![The tour's Settings on a Mac: switches, a stepper and a slider](shot:tour-settings)
+![The tour's Settings on an iPhone](shot:tour-iphone-settings)
+
+`label` is what VoiceOver reads, and a slider and a stepper also say what they `reads`. The audit reports a control without a name, segments with fewer than two or more than five options, and a value outside `least` to `most`.
+
 ## Steps
 
 ```blood

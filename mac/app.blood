@@ -431,7 +431,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 continue
             }
             if tag < 1 || tag.to_u64() > p.buttons.len() { continue }
-            let hit = p.buttons[tag.to_u64() - 1]
+            let hit = meaning(Kit.at(w.queue, i), tag, p) ?? continue
             let go = if hit.confirm is .Some(c) { agreed(c) } else { true }
             if go { on(mut state, hit.message); changed = true }
         }

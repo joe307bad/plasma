@@ -91,8 +91,16 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     let all = Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaMessages")) ?? return .None
     let tag = Kit.tag(control)
     if tag < 1 || tag.to_u64() > Kit.count(all) { return .None }
-    let n = Kit.value(Kit.at(all, tag.to_u64() - 1))
-    .Some(plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff })
+    // A segment counts on from its control's tag.
+    let at = if Kit.is_kind(control, class(c"UISegmentedControl")) { tag - 1 + Kit.segment(control) } else { tag - 1 }
+    if at < 0 || at.to_u64() >= Kit.count(all) { return .None }
+    let n = Kit.value(Kit.at(all, at.to_u64()))
+    let m = plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff }
+    // A switch, slider or stepper sends what it is set to.
+    if Kit.is_kind(control, class(c"UISwitch")) { m.arg = if Kit.is_on(control) { 1 } else { 0 } }
+    if Kit.is_kind(control, class(c"UISlider")) { m.arg = std.num.max(Kit.slider_value(control) + 0.5, 0.0).to_u64() }
+    if Kit.is_kind(control, class(c"UIStepper")) { m.arg = std.num.max(Kit.step_value(control) + 0.5, 0.0).to_u64() }
+    .Some(m)
 }
 
 /// Fills a view controller with a screen's body, title and buttons.
