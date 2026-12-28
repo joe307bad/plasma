@@ -1,0 +1,63 @@
+---
+title: Tables and sections
+description: Tables of lines with coloured dots and words, and long pages split into parts.
+---
+
+## Tables
+
+A table lists lines, each with a title and a note in the first column and one cell for each other column. A cell is a coloured dot or a few words.
+
+```blood
+s.body.push(.Table {
+    first: "Task",
+    columns: [
+        plasma.Column { title: "W", about: "Written" }
+        plasma.Column { title: "C", about: "Checked" }
+        plasma.Column { title: "State" }
+    ],
+    lines: [
+        plasma.Line {
+            title: "Write the screen",
+            note: "Task 1",
+            cells: [
+                .Dot { color: .Good, spoken: "done", message: .Some(plasma.Msg { kind: TOGGLE, arg: 0 }) }
+                .Dot { color: .Pending, spoken: "not yet", message: .None }
+                .Words { text: "Done" }
+            ],
+            message: plasma.Msg { kind: OPEN, arg: 0 },
+        }
+    ],
+})
+```
+
+![The tour's table: three tasks with dots for Written and Checked](shot:tour-table)
+
+## Columns
+
+A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it.
+
+## Dots
+
+A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and optionally a message, which makes it pressable. Colour is never the only way to tell: the audit reports a dot whose `spoken` is empty.
+
+`.Pending` is the colour for what hasn't happened yet, between good and bad.
+
+## Lines
+
+Pressing a line's title sends its `message`. Every line needs a cell for each column; the audit reports a line with too few or too many.
+
+An iPhone has no room for columns. It shows each line as a link, with its dots in a row under its title.
+
+## Sections
+
+Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts the list above.
+
+```blood
+let parts: Vec<plasma.Part> = []
+for i in 0..names.len() { parts.push(plasma.Part { title: names[i].clone(), message: plasma.Msg { kind: PART, arg: i } }) }
+s.body.push(.Sections { items: parts, chosen: m.part, body: [ ... ] })
+```
+
+`body` is what the chosen part shows. Only the chosen part is drawn, so the others cost nothing. The audit reports sections with no parts, a part without a name, or `chosen` past the end.
+
+Garden uses sections for each use case: Details, Scenario, Tickets, Dependencies, Setup Tasks, Verification Tasks and Results.

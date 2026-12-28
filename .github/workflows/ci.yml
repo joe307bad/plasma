@@ -30,8 +30,9 @@ jobs:
           blood check plasma.phone
       - name: Use cases
         run: |
-          python3 -m pip install --quiet robotframework
-          python3 -m robot --outputdir target/robot tests
+          python3 -m venv target/venv
+          target/venv/bin/pip install --quiet robotframework
+          target/venv/bin/robot --outputdir target/robot .garden/tests
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: robot, path: target/robot, if-no-files-found: ignore }

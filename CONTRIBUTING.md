@@ -25,7 +25,7 @@ blood test examples/tour/core
 sh refusals/check.sh
 blood build tour.mac.main -o target/tour-mac
 blood check plasma.phone
-robot --outputdir target/robot tests        # on a Mac
+robot --outputdir target/robot .garden/tests   # on a Mac
 ```
 
 A change to how something looks needs a screenshot of the tour, on a Mac and, for `phone/`, from `phone/photograph.sh`. Take it of the window only (`screencapture -l WINDOW_ID`), not the whole screen.
@@ -36,6 +36,7 @@ A change to how something looks needs a screenshot of the tour, on a Mac and, fo
 - **`mac/` and `phone/`** draw that description. They may only use Apple's own controls. A new Objective-C selector must be added to the package's `ffi.symbols` list, which is reviewed.
 - **`examples/tour/`** should use every view Plasma has. A new view gets a place in the tour and a test there.
 - **`refusals/`** holds one program per compile-time rule.
+- **`site/`** is the documentation at [plasma.joebad.com](https://plasma.joebad.com).
 
 ## Adding a view
 
@@ -43,14 +44,26 @@ A change to how something looks needs a screenshot of the tour, on a Mac and, fo
 2. Add the rules that keep it within Apple's guidelines to [`core/audit.blood`](core/audit.blood): names that must not be empty, colours that must not carry meaning alone.
 3. Draw it in [`mac/draw.blood`](mac/draw.blood) and [`phone/draw.blood`](phone/draw.blood), with the system's own control. If one platform can't show it yet, say so in its doc comment and draw the closest thing.
 4. Use it in the tour, with a test.
+5. Document it in [`site/content/views.md`](site/content/views.md) and [`reference.md`](site/content/reference.md).
 
 ## Adding a guideline rule
 
 If the rule can be in the types, make it so, and add a program to [`refusals/`](refusals) that breaks it. Its first line says why, as `//! refused: ...`. `refusals/check.sh` requires it to be refused, and `control.blood` must still compile. If the rule depends on real text or layout, add it to the audit, with a test that a screen breaking it is found.
 
+## Documentation
+
+The site is Markdown in [`site/content/`](site/content), one file per page, made into static HTML by [`site/main.blood`](site/main.blood) with [blood-web](https://github.com/anomalyco/blood-web). It has no JavaScript, and CI fails if a page gains a script. A new page also needs a line in `entries()` in `main.blood`, which sets its address and its place in the sidebar. Build it and look at it:
+
+```sh
+blood build site.main -o target/site-build && target/site-build
+python3 -m http.server -d target/site-dist 4173
+```
+
+A change to the API changes the pages that describe it, in the same pull request. A merge to `main` that changes `site/` deploys it to Fly.io.
+
 ## Use cases and Garden
 
-What Plasma must do is in [`garden.toml`](garden.toml), as scenarios and use cases. Change it in the same pull request as the code it is about. A Robot test in [`tests/`](tests) proves a use case when it is tagged `case:plasma/SCENARIO/CASE`. Garden reads the file at a commit and keeps each result against the commit it tested.
+Everything Garden reads is in [`.garden/`](.garden). What Plasma must do is in [`.garden/garden.toml`](.garden/garden.toml), as scenarios and use cases. Change it in the same pull request as the code it is about. A Robot test in [`.garden/tests/`](.garden/tests) proves a use case when it is tagged `case:plasma/SCENARIO/CASE`. Garden reads the file at a commit and keeps each result against the commit it tested.
 
 ## Style
 

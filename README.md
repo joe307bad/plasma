@@ -15,6 +15,8 @@ A guideline that can be checked while compiling is a compile error: a button wit
   <img src="docs/shots/tour-controls.png" width="49%" alt="The Plasma Tour on a Mac: a counter, a meter and a greeting form">
 </p>
 
+**Documentation: [plasma.joebad.com](https://plasma.joebad.com)**
+
 > **Status: early.** Plasma works and runs real apps, but Blood is pre-alpha and Plasma's API may change between commits. Pin a commit, as below.
 
 ## Contents
@@ -150,6 +152,7 @@ Rules that depend on real text and layout run as an audit, `plasma.audit(screen)
 | `plasma.window` | [`window/`](window) | `plasma-window`: times from launch to a window on screen, for benchmarks |
 | `plasma.probe` | [`probe/`](probe) | A minimal AppKit program, for finding out what the runtime allows |
 | `tour`, `tour.mac` | [`examples/tour/`](examples/tour) | The example app |
+| `site` | [`site/`](site) | The documentation site, built with [blood-web](https://github.com/anomalyco/blood-web) |
 
 Scripts: [`mac/bundle.sh`](mac/bundle.sh) and [`phone/bundle.sh`](phone/bundle.sh) wrap a program in a signed app bundle, [`phone/photograph.sh`](phone/photograph.sh) photographs and audits an app in the iOS simulator, and [`tools/testflight.sh`](tools/testflight.sh) and [`mac/release.sh`](mac/release.sh) sign and upload.
 
@@ -159,13 +162,13 @@ Scripts: [`mac/bundle.sh`](mac/bundle.sh) and [`phone/bundle.sh`](phone/bundle.s
 |---|---|---|
 | Unit tests and the audit of every tour screen | `blood test core` and `blood test examples/tour/core` | anywhere |
 | Every rule refuses a program that breaks it | `sh refusals/check.sh` | anywhere |
-| Use cases, on a real window | `robot tests` ([Robot Framework](https://robotframework.org)) | a Mac |
+| Use cases, on a real window | `robot .garden/tests` ([Robot Framework](https://robotframework.org)) | a Mac |
 | Layout at every text size | `sh phone/photograph.sh APP ID OUT` | a Mac with Xcode 26 |
-| Launch time and memory against Apple's apps | `checks` with [`garden.toml`](garden.toml) | a Mac |
+| Launch time and memory against Apple's apps | `checks` with [`.garden/garden.toml`](.garden/garden.toml) | a Mac |
 
 CI runs the first three on every pull request, on GitHub's macOS 26 runners.
 
-Plasma is the first project driven by [Garden](https://github.com/joe307bad/blood/tree/main/garden), its software factory. [`garden.toml`](garden.toml) lists what Plasma must do as scenarios and use cases. Garden reads it at a commit through GitHub's API, and keeps every Robot result, screenshot and video against the commit, and its message, that it tested. Each test in [`tests/`](tests) is tagged `case:plasma/SCENARIO/CASE` for the use case it proves.
+Plasma is the first project driven by [Garden](https://github.com/joe307bad/blood/tree/main/garden), its software factory. [`.garden/garden.toml`](.garden/garden.toml) lists what Plasma must do as scenarios and use cases. Garden reads it at a commit through GitHub's API, and keeps every Robot result, screenshot and video against the commit, and its message, that it tested. Each test in [`.garden/tests/`](.garden/tests) is tagged `case:plasma/SCENARIO/CASE` for the use case it proves.
 
 ## Performance
 
@@ -176,11 +179,11 @@ Medians on GitHub's macOS 26 runner, for an app built with Plasma against apps A
 | Launch to window | 590 ms | 724 ms | 1012 ms | 888 ms |
 | Memory | 24.8 MB | 33.8 MB | 39.6 MB | 37.3 MB |
 
-These apps do more than a small Plasma app does. The comparison shows that Plasma adds little, not that it makes a better editor. The figures were measured with Garden for Mac; [`garden.toml`](garden.toml) now measures the tour.
+These apps do more than a small Plasma app does. The comparison shows that Plasma adds little, not that it makes a better editor. The figures were measured with Garden for Mac; [`.garden/garden.toml`](.garden/garden.toml) now measures the tour.
 
 ## Project status
 
-Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`garden.toml`](garden.toml) are the roadmap.
+Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 
@@ -189,7 +192,7 @@ Limits:
 - A destructive press stays disabled on iPhone, because that renderer can't ask for confirmation yet.
 - Passing these checks isn't the same as passing App Store review.
 
-Docs: [plasma.joebad.com](https://plasma.joebad.com).
+The full documentation is at [plasma.joebad.com](https://plasma.joebad.com), built from [`site/`](site).
 
 ## Contributing
 

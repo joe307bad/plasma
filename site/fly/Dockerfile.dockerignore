@@ -1,0 +1,6 @@
+# Everything the workspace names; not build output.
+.git
+target
+shots
+*.db
+.DS_Store

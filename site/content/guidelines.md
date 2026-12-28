@@ -1,0 +1,74 @@
+---
+title: Guidelines
+description: Which of Apple's Human Interface Guidelines Plasma enforces, and whether the compiler, a test or a real screen catches each one.
+---
+
+Each rule is checked as early as it can be. What a type can express is refused by the compiler. What depends on the words is checked by `plasma.audit` in your tests. What depends on layout is checked on a real screen.
+
+## Refused by the compiler
+
+`refusals/` holds one small program for each rule. Every one must fail to compile, and `control.blood`, which keeps every rule, must compile, so each is known to fail for its own reason:
+
+```sh
+sh refusals/check.sh
+```
+
+| You can't | Refused program | Because |
+|---|---|---|
+| give a colour as a number | `color` | Dark Mode and contrast settings would be ignored |
+| give a font size | `size` | text must follow the reader's chosen size |
+| space things in points | `spacing` | screens would drift apart |
+| name a symbol that doesn't exist | `symbol` | it would show nothing |
+| show a picture without saying what it means | `unlabelled` | VoiceOver would skip or misread it |
+| make an icon button without a title | `icon` | VoiceOver would have nothing to say |
+| make a destructive button without a confirmation | `destructive` | one slip would lose data |
+| give a screen two main actions | `two_primaries` | neither would stand out |
+| leave open whether a screen has a main action | `no_primary` | it has to be a decision |
+| put Liquid Glass in the content | `glass` | it belongs to controls and navigation |
+| build a button around its constructors | `forged` | every rule above could be avoided |
+
+This is the whole program for the confirmation rule:
+
+```blood
+fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kind: 1 }) }
+```
+
+## Checked in tests
+
+`plasma.audit(screen)` returns a list of `Finding`s, each with the rule it breaks and what breaks it. An empty list means nothing does.
+
+| Rule | Applies to |
+|---|---|
+| Button titles are short, at most 24 characters | buttons |
+| Button titles use title case | buttons |
+| Button titles have no full stop | buttons |
+| At most 5 toolbar buttons | `tools` |
+| Two to five main views, or none | `tabs` |
+| A tab's name is one word | `tabs` |
+| The tabs and the sidebar show where you are | `tab`, `selected` |
+| Every place has a name | places |
+| Places nest one level at a time, three at most | places |
+| A choice has a name, options, and one of them chosen | choices and the sort order |
+| No empty text and no empty groups | text, groups |
+| Pictures and videos say what they show | images, pictures, video, links |
+| Bars are never colour and length alone, and stay inside their scale | meters |
+| Every field has a name | fields, editors |
+| One to eight steps, each with a name and state | steps |
+| A table names its columns, and its lines have a name and a cell for each | tables |
+| Dots are never colour alone | table cells |
+| Sections show which one is open | sections |
+| Screens stay shallow: at most 6 levels | the body |
+
+Audit every screen your app can show, not only the first. [Testing](/testing/) shows how.
+
+## Checked on a real screen
+
+`phone/photograph.sh` opens every screen of an app in a simulated iPhone, at the smallest, usual and largest text sizes, and checks that:
+
+- no text is cut off or outside the screen
+- every control is at least 44 by 44 points
+- every control has a name for VoiceOver
+
+## Not checked
+
+Contrast ratios, whether the words make sense, whether an app asks before collecting data, and everything about iPad. Passing every check isn't the same as passing App Store review.

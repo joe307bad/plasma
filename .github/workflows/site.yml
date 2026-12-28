@@ -1,0 +1,51 @@
+# The documentation at https://plasma.joebad.com. Every pull request builds it; a push to main that
+# changes it builds it again on Fly.io and serves it there. The site is static: HTML and one
+# stylesheet, made by site/main.blood with blood-web.
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "docs/shots/**", "core/**", "workspace.blood", "package.lock", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["site/**", "docs/shots/**", "workspace.blood", "package.lock", ".github/workflows/site.yml"]
+  workflow_dispatch:
+concurrency: { group: "site-${{ github.ref_name }}", cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Blood release
+        run: |
+          v=0.0.23; f=blood-$v-linux-x86_64.tar.gz
+          curl -fsSLO "https://github.com/anomalyco/blood/releases/download/v$v/$f"
+          echo "22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a  $f" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/blood" && tar -xzf "$f" -C "$RUNNER_TEMP/blood" && rm "$f"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      - name: Test and build the site
+        env: { BLOOD_CC: clang }
+        run: |
+          blood pkg fetch
+          blood test site
+          blood build site.main -o target/site-build
+          target/site-build target/site-dist
+          if grep -rl "<script" target/site-dist --include=*.html; then echo "::error::a page has a script; the site is meant to have none"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: target/site-dist }
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+      - name: Send it to Fly.io
+        env: { FLY_API_TOKEN: "${{ secrets.FLY_API_TOKEN }}" }
+        run: |
+          [ -n "$FLY_API_TOKEN" ] || { echo "::error::The secret FLY_API_TOKEN is missing: flyctl tokens create deploy -a plasma-joebad"; exit 1; }
+          flyctl deploy . --config site/fly/fly.toml --remote-only --ha=false

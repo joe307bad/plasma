@@ -1,0 +1,328 @@
+/// Just enough Markdown for documentation, written as blood-web views: `#` headings with anchors,
+/// paragraphs, `-` and `1.` lists, fenced code, tables, `>` notes, `---` rules, and inline code,
+/// links, images, `**strong**` and `*emphasis*`. Everything is text: no HTML passes through.
+namespace site
+
+/// A page that can't be built, and why.
+@derive(Eq, Show)
+pub struct BadPage { pub why: str }
+
+/// One page's words: the title and description between the `---` lines at its top, and the rest.
+@derive(Eq, Show)
+pub struct Source { pub title: str, pub description: str = "", pub body: str }
+
+pub fn Source.parse(name: str, text: str) -> Source fails { BadPage } {
+    let all = text.replace("\r", "")
+    if !all.starts_with("---\n") { fail BadPage { why: "$name: starts without its --- title block" } }
+    let end = all[4..].find("\n---") ?? fail BadPage { why: "$name: its title block has no closing ---" }
+    let s = Source { title: "", body: all[4 + end + 4..].clone() }
+    let block = all[4..4 + end].clone()
+    for line in block.split("\n") {
+        let colon = line.find(":") ?? continue
+        let value = line[colon + 1..].trim().clone()
+        let plain = if value.len() >= 2 && value.starts_with("\"") && value.ends_with("\"") { value[1..value.len() - 1].clone() } else { value }
+        match line[..colon].trim() {
+            "title" => s.title = plain
+            "description" => s.description = plain
+            _ => {}
+        }
+    }
+    if s.title == "" { fail BadPage { why: "$name: has no title" } }
+    s
+}
+
+/// A heading of a page, for its list of what is on it.
+@derive(Eq, Show)
+pub struct Heading { pub level: u64, pub text: str, pub id: str }
+
+/// The address of a heading: lower-case words joined by hyphens.
+pub fn slug(text: str) -> str {
+    let out: str = ""
+    let dash = false
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        let lower = if b >= 65 && b <= 90 { b + 32 } else { b }
+        if lower >= 97 && lower <= 122 || lower >= 48 && lower <= 57 {
+            if dash && out != "" { out.push("-") }
+            dash = false
+            out.push(text[i..i + 1].lower())
+        } else if b == 32 || b == 45 || b == 95 || b == 47 { dash = true }
+    }
+    out
+}
+
+/// What a heading line says, without its marks.
+fn heading_of(t: str) -> Option<(u64, str)> {
+    let n: u64 = 0
+    while n < t.len() && t.byte(n) == 35 { n += 1 }
+    if n == 0 || n > 4 || n >= t.len() || t.byte(n) != 32 { return .None }
+    .Some((n, plain_words(t[n + 1..].trim())))
+}
+
+/// The words of inline Markdown, without its marks, for headings and descriptions.
+pub fn plain_words(t: str) -> str { t.replace("`", "").replace("**", "") }
+
+/// Every heading of a page, in order.
+pub fn headings(md: str) -> Vec<Heading> {
+    let out: Vec<Heading> = []
+    let fenced = false
+    for line in md.split("\n") {
+        let t = line.trim()
+        if t.starts_with("```") { fenced = !fenced; continue }
+        if fenced { continue }
+        if heading_of(t) is .Some((n, words)) { out.push(Heading { level: n, text: words.clone(), id: slug(words) }) }
+    }
+    out
+}
+
+/// A list item's text and whether it is numbered, or nothing if the line isn't one.
+fn item_of(t: str) -> Option<(bool, str)> {
+    if t.starts_with("- ") || t.starts_with("* ") { return .Some((false, t[2..].trim().clone())) }
+    let i: u64 = 0
+    while i < t.len() && t.byte(i) >= 48 && t.byte(i) <= 57 { i += 1 }
+    if i > 0 && i + 1 < t.len() && (t.byte(i) == 46 || t.byte(i) == 41) && t.byte(i + 1) == 32 { return .Some((true, t[i + 2..].trim().clone())) }
+    .None
+}
+
+/// Whether a line is a table's rule under its head, such as `|---|:--|`.
+fn is_rule(t: str) -> bool {
+    if !t.starts_with("|") { return false }
+    for i in 0..t.len() { let b = t.byte(i); if !(b == 124 || b == 45 || b == 58 || b == 32) { return false } }
+    true
+}
+
+/// A table line's cells.
+fn cells(t: str) -> Vec<str> {
+    let inner = t.trim()
+    let a: u64 = if inner.starts_with("|") { 1 } else { 0 }
+    let b: u64 = if inner.ends_with("|") && inner.len() > a { inner.len() - 1 } else { inner.len() }
+    let out: Vec<str> = []
+    // A `|` inside backticks belongs to the code.
+    let start = a
+    let code = false
+    for i in a..b {
+        let c = inner.byte(i)
+        if c == 96 { code = !code }
+        if c == 124 && !code { out.push(inner[start..i].trim().clone()); start = i + 1 }
+    }
+    out.push(inner[start..b].trim().clone())
+    out
+}
+
+/// Whether a line starts a block of its own, which ends a paragraph.
+fn starts_block(t: str) -> bool {
+    t == "" || t.starts_with("```") || t.starts_with(">") || t.starts_with("|") || t == "---" || heading_of(t) is .Some(_) || item_of(t) is .Some(_)
+}
+
+/// Pictures by name, for `![what it shows](shot:NAME)`: the name and the address it was given.
+pub struct Shots { pub names: Vec<str> = [], pub urls: Vec<str> = [] }
+pub fn Shots.url(s: Shots, src: str) -> str {
+    if !src.starts_with("shot:") { return src.clone() }
+    for i in 0..s.names.len() { if s.names[i] == src[5..] { return s.urls[i].clone() } }
+    src.clone()
+}
+
+/// Draws Markdown.
+pub fn render(md: str, shots: Shots, mut v: web.View<web.NoMsg>) {
+    let lines: Vec<str> = []
+    for l in md.split("\n") { lines.push(l.clone()) }
+    let n = lines.len()
+    let i: u64 = 0
+    while i < n {
+        let t = lines[i].trim().clone()
+        if t == "" { i += 1; continue }
+        if t.starts_with("```") {
+            let lang = t[3..].trim().clone()
+            let code: str = ""
+            i += 1
+            while i < n && !lines[i].trim().starts_with("```") {
+                if code != "" { code.push("\n") }
+                code.push(lines[i])
+                i += 1
+            }
+            i += 1
+            v.pre { v =>
+                if lang != "" { v.attr("data-lang", lang) }
+                v.code { v => v.text(code) }
+            }
+            continue
+        }
+        if heading_of(t) is .Some((level, words)) {
+            let id = slug(words)
+            let words_md = t[level + 1..].trim().clone()
+            match level {
+                1 => v.h1 { v => v.id(id); inline(words_md, shots, mut v) }
+                2 => v.h2 { v => v.id(id); inline(words_md, shots, mut v); anchor(id, mut v) }
+                3 => v.h3 { v => v.id(id); inline(words_md, shots, mut v); anchor(id, mut v) }
+                _ => v.h4 { v => v.id(id); inline(words_md, shots, mut v) }
+            }
+            i += 1
+            continue
+        }
+        if t.starts_with("|") && i + 1 < n && is_rule(lines[i + 1].trim()) {
+            let head = cells(t)
+            let rows: Vec<Vec<str>> = []
+            i += 2
+            while i < n && lines[i].trim().starts_with("|") { rows.push(cells(lines[i])); i += 1 }
+            v.div { v =>
+                v.class("table")
+                v.table { v =>
+                    v.thead { v => v.tr { v => for h in head { v.th { v => inline(h, shots, mut v) } } } }
+                    v.tbody { v => for r in rows { v.tr { v => for c in r { v.td { v => inline(c, shots, mut v) } } } } }
+                }
+            }
+            continue
+        }
+        if t.starts_with(">") {
+            let paras: Vec<str> = []
+            let now: str = ""
+            while i < n && lines[i].trim().starts_with(">") {
+                let q = lines[i].trim()[1..].trim().clone()
+                if q == "" { if now != "" { paras.push(now.clone()); now = "" } } else { now.push(if now == "" { q } else { " $q" }) }
+                i += 1
+            }
+            if now != "" { paras.push(now) }
+            v.aside { v =>
+                v.class("note")
+                for p in paras { v.p { v => inline(p, shots, mut v) } }
+            }
+            continue
+        }
+        if t == "---" { v.hr(); i += 1; continue }
+        if item_of(t) is .Some((numbered, _)) {
+            let items: Vec<str> = []
+            while i < n {
+                let u = lines[i].trim().clone()
+                match item_of(u) {
+                    .Some((k, words)) => { if k != numbered { break }; items.push(words) }
+                    .None => {
+                        // A line indented under an item goes on with it.
+                        if u != "" && lines[i].starts_with("  ") && items.len() > 0 { let last = items.len() - 1; items[last].push(" $u") } else { break }
+                    }
+                }
+                i += 1
+            }
+            if numbered { v.ol { v => for it in items { v.li { v => inline(it, shots, mut v) } } } } else { v.ul { v => for it in items { v.li { v => inline(it, shots, mut v) } } } }
+            continue
+        }
+        let para: str = ""
+        while i < n && !starts_block(lines[i].trim()) {
+            if para != "" { para.push(" ") }
+            para.push(lines[i].trim())
+            i += 1
+        }
+        v.p { v => inline(para, shots, mut v) }
+    }
+}
+
+/// A link to the heading it sits in, for sharing a place on a page.
+fn anchor(id: str, mut v: web.View<web.NoMsg>) {
+    v.a("#$id") { v => v.class("anchor"); v.aria_label("Link to this section"); v.text("#") }
+}
+
+/// Where `mark` next appears in `t` from `from`, if it does.
+fn next(t: str, mark: str, from: u64) -> Option<u64> {
+    if from >= t.len() { return .None }
+    let at = t[from..].find(mark) ?? return .None
+    .Some(from + at)
+}
+
+/// Words inside a link or emphasis: code marks, and the rest as it is.
+fn words_only(t: str, mut v: web.View<web.NoMsg>) {
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < t.len() {
+        if t.byte(i) == 96 {
+            if next(t, "`", i + 1) is .Some(e) {
+                if i > start { v.text(t[start..i].clone()) }
+                let code = t[i + 1..e].clone()
+                v.code { v => v.text(code) }
+                i = e + 1; start = i; continue
+            }
+        }
+        i += 1
+    }
+    if start < t.len() { v.text(t[start..].clone()) }
+}
+
+/// Draws inline Markdown: code, links, pictures, strong and emphasis, and the words between.
+fn inline(t: str, shots: Shots, mut v: web.View<web.NoMsg>) {
+    let i: u64 = 0
+    let start: u64 = 0
+    while i < t.len() {
+        let b = t.byte(i)
+        // `code`
+        if b == 96 {
+            if next(t, "`", i + 1) is .Some(e) {
+                if i > start { v.text(t[start..i].clone()) }
+                let code = t[i + 1..e].clone()
+                v.code { v => v.text(code) }
+                i = e + 1; start = i; continue
+            }
+        }
+        // ![what it shows](address) and [words](address)
+        let picture = b == 33 && i + 1 < t.len() && t.byte(i + 1) == 91
+        if b == 91 || picture {
+            let open = if picture { i + 1 } else { i }
+            if next(t, "](", open + 1) is .Some(mid) {
+                if next(t, ")", mid + 2) is .Some(close) {
+                    if i > start { v.text(t[start..i].clone()) }
+                    let words = t[open + 1..mid].clone()
+                    let to = t[mid + 2..close].clone()
+                    if picture {
+                        v.img(shots.url(to), words) { v => v.attr("loading", "lazy") }
+                    } else {
+                        v.a(to) { v =>
+                            if to.starts_with("http") { v.class("out") }
+                            words_only(words, mut v)
+                        }
+                    }
+                    i = close + 1; start = i; continue
+                }
+            }
+        }
+        // **strong**
+        if b == 42 && i + 1 < t.len() && t.byte(i + 1) == 42 {
+            if next(t, "**", i + 2) is .Some(e) {
+                if i > start { v.text(t[start..i].clone()) }
+                let words = t[i + 2..e].clone()
+                v.strong { v => words_only(words, mut v) }
+                i = e + 2; start = i; continue
+            }
+        }
+        // *emphasis*, not a lone star between spaces
+        if b == 42 && i + 1 < t.len() && t.byte(i + 1) != 32 {
+            if next(t, "*", i + 1) is .Some(e) {
+                if i > start { v.text(t[start..i].clone()) }
+                let words = t[i + 1..e].clone()
+                v.em { v => words_only(words, mut v) }
+                i = e + 1; start = i; continue
+            }
+        }
+        i += 1
+    }
+    if start < t.len() { v.text(t[start..].clone()) }
+}
+
+test "a page's title block, headings and their addresses" {
+    let s = Source.parse("a.md", "---\ntitle: \"Screens\"\ndescription: What a screen holds\n---\n\n# Hi\n\n## The `Screen` type\n\n```\n## not a heading\n```\n")?
+    assert s.title == "Screens" && s.description == "What a screen holds"
+    let h = headings(s.body)
+    assert h.len() == 2 && h[1].text == "The Screen type" && h[1].id == "the-screen-type"
+    let r = try Source.parse("b.md", "# no block\n")
+    assert r is .Err(_)
+}
+
+test "tables split on bars outside code, and lists know their kind" {
+    assert cells("| `a|b` | c |") == ["`a|b`", "c"]
+    assert is_rule("|---|:--:|") && !is_rule("| a |")
+    assert item_of("1. one") == .Some((true, "one")) && item_of("- two") == .Some((false, "two")) && item_of("2026 was") is .None
+}
+
+test "Markdown becomes plain HTML, with nothing passed through" {
+    let v = web.View.new<web.NoMsg>()
+    render("Use `Screen.new` and **one** [main](/screens/) action.\n\n- a\n- b\n\n> Careful <b>here</b>\n\n| A | B |\n|---|---|\n| 1 | 2 |\n", Shots {}, mut v)
+    let html = v.render_html(.Static)
+    assert html.contains("<code>Screen.new</code>") && html.contains("<strong>one</strong>") && html.contains("<a href=\"/screens/\">main</a>")
+    assert html.contains("<li>a</li>") && html.contains("&lt;b&gt;") && html.contains("<td>1</td>")
+}

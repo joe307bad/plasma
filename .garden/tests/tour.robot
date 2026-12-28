@@ -1,13 +1,13 @@
 *** Settings ***
 Documentation     Plasma's use cases, proved on a Mac with the tour in examples/tour. Each test is tagged
-...               case:plasma/SCENARIO/CASE for the use case in garden.toml it proves. Run it with
+...               case:plasma/SCENARIO/CASE for the use case in .garden/garden.toml it proves. Run it with
 ...               Garden's listener, from `start_run`, so Garden keeps the result, its screenshots and
 ...               its video against the commit it tested. Needs Blood 0.0.23 on PATH.
 Library           Process
 Library           OperatingSystem
 
 *** Variables ***
-${ROOT}           ${CURDIR}/..
+${ROOT}           ${CURDIR}/../..
 ${TOUR}           ${ROOT}/target/tour-mac
 
 *** Test Cases ***

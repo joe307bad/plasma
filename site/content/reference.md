@@ -1,0 +1,165 @@
+---
+title: API reference
+description: Every public type and function in plasma, plasma.mac and plasma.phone.
+---
+
+## plasma
+
+The description of a screen. `caps: []`, no FFI.
+
+### Screen
+
+```blood
+pub struct Screen {
+    pub title: str
+    pub subtitle: str = ""
+    pub tabs: Vec<Tab> = []
+    pub tab: u64 = 0
+    pub back: Option<Msg> = .None
+    pub forward: Option<Msg> = .None
+    pub follow: Option<Msg> = .None
+    pub choices: Vec<Choice> = []
+    pub order: Option<Order> = .None
+    pub places: Vec<Place> = []
+    pub selected: u64 = 0
+    pub tools: Vec<Button> = []
+    pub body: Vec<View> = []
+}
+```
+
+| Function | Returns |
+|---|---|
+| `Screen.new(title, move primary: Primary)` | A screen. `title` can't be empty |
+| `s.primary()` | The main action: none or one button |
+
+### Primary
+
+A linear value: once made it must be given to exactly one screen.
+
+| Function | Returns |
+|---|---|
+| `Primary.action(move b: Button)` | A main action |
+| `Primary.none()` | No main action |
+
+### Button
+
+| Function | Returns |
+|---|---|
+| `Button.new(title, message)` | An ordinary button |
+| `Button.icon(symbol, title, message)` | A button with a symbol |
+| `Button.destructive(title, message, move confirm)` | A button that asks first |
+| `b.enabled_if(yes: bool)` | The same button, on or off |
+| `b.title()`, `b.symbol()`, `b.message()`, `b.confirmation()`, `b.is_enabled()` | Its parts |
+
+### Confirmation
+
+| Function | Returns |
+|---|---|
+| `Confirmation.new(question, detail, confirm)` | The question asked before a destructive action. `question` and `confirm` can't be empty |
+| `c.parts()` | `(question, detail, confirm)` |
+
+### Msg
+
+```blood
+pub struct Msg { pub kind: u32, pub arg: u64 = 0 }
+```
+
+### View
+
+```blood
+pub enum View {
+    Text { text: str, style: TextStyle, color: Color }
+    Image { symbol: Symbol, color: Color, spoken: Spoken }
+    Row { items: Vec<View>, space: Space }
+    Column { items: Vec<View>, space: Space }
+    Group { title: str, items: Vec<View> }
+    Meter { label: str, value: f64, most: f64, reads: str, color: Color }
+    Press { button: Button }
+    Field { label: str, value: str, hint: str }
+    Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
+    Steps { items: Vec<Step> }
+    Picture { file: str, spoken: Spoken }
+    Video { file: str, spoken: Spoken }
+    Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
+    Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
+    Editor { label: str, value: str }
+    Divider
+    Gap
+}
+```
+
+| Function | Returns |
+|---|---|
+| `plasma.text(words, style)` | `.Text` in the label colour |
+| `plasma.note(words)` | `.Text` in `.Callout` and `.Secondary` |
+| `plasma.markdown(md)` | Markdown as a column of views |
+
+### The smaller types
+
+```blood
+pub enum Spoken { Says { text: str }, Decorative }
+pub struct Place { pub title: str, pub symbol: Symbol, pub message: Msg, pub level: u64 = 0, pub color: Color = .Accent, pub spoken: Spoken = .Decorative, pub detail: str = "" }
+pub struct Tab { pub title: str, pub symbol: Symbol, pub message: Msg }
+pub struct Pick { pub title: str, pub symbol: Symbol, pub message: Msg }
+pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, pub open: Option<Msg> = .None, pub opened: bool = false }
+pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
+pub struct Part { pub title: str, pub message: Msg }
+pub struct Column { pub title: str, pub about: str = "" }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
+pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
+pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
+```
+
+### Audit
+
+```blood
+pub struct Finding { pub rule: str, pub about: str }
+pub fn audit(s: Screen) -> Vec<Finding>
+pub fn is_title_case(text: str) -> bool
+```
+
+The rules are listed in [Guidelines](/guidelines/#checked-in-tests).
+
+### Tokens
+
+`Color`, `TextStyle`, `Space` and `Symbol`, with `Space.points()` and `Symbol.name()`. See [Tokens](/tokens/).
+
+## plasma.mac
+
+Needs the `plasma.mac.Kit` service, provided in `main`.
+
+| Function | Does |
+|---|---|
+| `run<S>(name, move state, draw, on, link = .None)` | Runs the app until its window closes |
+| `typed()` | What the screen's field or editor holds |
+| `opened_link()` | The link that opened the app, once |
+| `browse(page)` | Opens a web page |
+| `app_folder()` | The bundle's resources folder |
+
+## plasma.phone
+
+Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the scene object UIKit passes in.
+
+| Function | Does |
+|---|---|
+| `start(c: Callbacks) -> i32` | Starts UIKit with the app's callbacks. Never returns |
+| `open(this, scene, name, screens)` | Shows the first screen of each main view |
+| `enter(this, msg, screen, animated)` | Pushes a screen |
+| `update(this, msg, screen)` | Redraws the screen on top |
+| `renew(this, i, name, screen)` | Redraws main view `i`'s first screen |
+| `turn(this, i)` | Changes main view |
+| `home(this)` | Goes back to the first screen |
+| `is_deep(this)` | Whether a screen is pushed |
+| `here(this)` | The message the top screen was opened with |
+| `message_of(this, control)` | The message a pressed control carries |
+| `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
+| `typed(this)` | What the screen's field holds |
+| `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
+| `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
+| `link_of(contexts)`, `first_link(options)` | A link that opened the app |
+| `browse(page)`, `app_folder()` | As on a Mac |
+| `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone](/iphone/#launch-options-for-tests) |
+
+## plasma.window
+
+A program, not a library: `plasma-window NAME COMMAND...`. See [Measuring apps](/measuring/#launch-time).

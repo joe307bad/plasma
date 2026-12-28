@@ -1,0 +1,307 @@
+/// Builds Plasma's documentation into a fully static site: plain HTML and one stylesheet, with no
+/// JavaScript and no WebAssembly. Pages are the Markdown files in site/content, in the order below.
+///
+///     blood build site.main -o target/site-build && target/site-build [OUT_DIR]
+///
+/// Run it from the repository's root. It writes target/site-dist unless told otherwise.
+namespace site
+
+const ORIGIN: str = "https://plasma.joebad.com"
+const REPO: str = "https://github.com/joe307bad/plasma"
+
+/// One page: where it is served, its file, and the section of the sidebar it sits in.
+struct Entry { route: str, file: str, group: str }
+
+fn entries() -> Vec<Entry> {
+    let all: Vec<Entry> = [
+        Entry { route: "/", file: "index", group: "Start" }
+        Entry { route: "/install/", file: "install", group: "Start" }
+        Entry { route: "/first-app/", file: "first-app", group: "Start" }
+        Entry { route: "/concepts/", file: "concepts", group: "Start" }
+        Entry { route: "/screens/", file: "screens", group: "Guides" }
+        Entry { route: "/views/", file: "views", group: "Guides" }
+        Entry { route: "/navigation/", file: "navigation", group: "Guides" }
+        Entry { route: "/buttons/", file: "buttons", group: "Guides" }
+        Entry { route: "/tables/", file: "tables", group: "Guides" }
+        Entry { route: "/mac/", file: "mac", group: "Guides" }
+        Entry { route: "/iphone/", file: "iphone", group: "Guides" }
+        Entry { route: "/guidelines/", file: "guidelines", group: "Quality" }
+        Entry { route: "/testing/", file: "testing", group: "Quality" }
+        Entry { route: "/measuring/", file: "measuring", group: "Quality" }
+        Entry { route: "/shipping/", file: "shipping", group: "Quality" }
+        Entry { route: "/reference/", file: "reference", group: "Reference" }
+        Entry { route: "/tokens/", file: "tokens", group: "Reference" }
+        Entry { route: "/faq/", file: "faq", group: "Reference" }
+    ]
+    all
+}
+
+/// One page read from its file.
+struct Page { entry: Entry, source: Source }
+
+fn mark(mut v: web.View<web.NoMsg>) {
+    v.svg("0 0 32 32") { v =>
+        v.class("brand__mark")
+        v.aria_hidden()
+        v.svg_circle { v => v.attr("cx", "16"); v.attr("cy", "16"); v.attr("r", "13"); v.attr("fill", "none"); v.attr("stroke", "currentColor"); v.attr("stroke-width", "2.5") }
+        v.svg_circle { v => v.attr("cx", "16"); v.attr("cy", "16"); v.attr("r", "5.5"); v.class("brand__core") }
+    }
+}
+
+fn header(mut v: web.View<web.NoMsg>) {
+    v.header { v =>
+        v.class("top")
+        v.a("/") { v => v.class("brand"); v.aria_label("Plasma documentation home"); mark(mut v); v.span { v => v.text("Plasma") } }
+        v.nav { v =>
+            v.class("top__links")
+            v.aria_label("Site")
+            v.a("/first-app/") { v => v.text("Get started") }
+            v.a("/reference/") { v => v.text("Reference") }
+            v.a(REPO) { v => v.text("GitHub") }
+        }
+    }
+}
+
+/// The list of pages, grouped, with the open one marked.
+fn sidebar(pages: Vec<Page>, here: str, mut v: web.View<web.NoMsg>) {
+    let groups: Vec<str> = []
+    for p in pages { if !groups.contains(p.entry.group) { groups.push(p.entry.group.clone()) } }
+    v.nav { v =>
+        v.class("side")
+        v.aria_label("Documentation")
+        for g in groups {
+            let name = g.clone()
+            v.p { v => v.class("side__group"); v.text(name) }
+            v.ul { v =>
+                for p in pages {
+                    if p.entry.group != g { continue }
+                    let route = p.entry.route.clone()
+                    let title = p.source.title.clone()
+                    let open = route == here
+                    v.li { v =>
+                        v.a(route) { v =>
+                            if open { v.attr("aria-current", "page") }
+                            v.text(title)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What is on this page, from its second-level headings.
+fn contents(body: str, mut v: web.View<web.NoMsg>) {
+    let hs: Vec<Heading> = []
+    for h in headings(body) { if h.level == 2 { hs.push(h.clone()) } }
+    if hs.len() < 2 { return }
+    v.aside { v =>
+        v.class("toc")
+        v.aria_label("On this page")
+        v.p { v => v.class("toc__title"); v.text("On this page") }
+        v.ul { v =>
+            for h in hs {
+                let to = "#${h.id}"
+                let words = h.text.clone()
+                v.li { v => v.a(to) { v => v.text(words) } }
+            }
+        }
+    }
+}
+
+/// The pages before and after this one.
+fn turns(pages: Vec<Page>, i: u64, mut v: web.View<web.NoMsg>) {
+    v.nav { v =>
+        v.class("turns")
+        v.aria_label("More pages")
+        if i > 0 {
+            let to = pages[i - 1].entry.route.clone()
+            let title = pages[i - 1].source.title.clone()
+            v.a(to) { v => v.class("turn"); v.span { v => v.text("Previous") }; v.strong { v => v.text(title) } }
+        }
+        if i + 1 < pages.len() {
+            let to = pages[i + 1].entry.route.clone()
+            let title = pages[i + 1].source.title.clone()
+            v.a(to) { v => v.class("turn turn--next"); v.span { v => v.text("Next") }; v.strong { v => v.text(title) } }
+        }
+    }
+}
+
+fn footer(file: str, mut v: web.View<web.NoMsg>) {
+    v.footer { v =>
+        v.class("foot")
+        if file != "" {
+            let edit = "$REPO/edit/main/site/content/$file.md"
+            v.a(edit) { v => v.text("Edit this page") }
+        }
+        v.span { v => v.text("Plasma is MIT licensed. This site is built in Blood with blood-web, and runs no JavaScript.") }
+    }
+}
+
+fn head(title: str, description: str, canonical: str, css: str, image: str = "") -> web.Head {
+    let h = web.Head.new(title)
+    h.description = description.clone()
+    h.canonical = canonical.clone()
+    h.theme_color = "#0e0d12"
+    h.color_scheme = "dark light"
+    h.favicon_svg("/favicon.svg")
+    h.stylesheet(css)
+    // Nothing runs on these pages, so they can promise it.
+    h.strict_csp = true
+    h.og = web.OgMeta { site_name: "Plasma", title: title.clone(), description: description.clone(), url: canonical.clone() }
+    if image != "" {
+        h.og.image = image.clone()
+        h.og.image_type = "image/png"
+        h.og.image_width = "1200"
+        h.og.image_height = "630"
+        h.og.image_alt = title.clone()
+        h.twitter = web.TwitterMeta { title: title.clone(), description: description.clone(), image: image.clone(), image_alt: title.clone() }
+    }
+    h
+}
+
+fn page_doc(pages: Vec<Page>, i: u64, shots: Shots, css: str, canonical: str, image: str) -> web.Document {
+    let p = pages[i].source.clone()
+    let route = pages[i].entry.route.clone()
+    let file = pages[i].entry.file.clone()
+    let group = pages[i].entry.group.clone()
+    let home = route == "/"
+    let v = web.View.new<web.NoMsg>()
+    v.div { v =>
+        v.class("shell")
+        header(mut v)
+        v.div { v =>
+            v.class("layout")
+            sidebar(pages, route, mut v)
+            v.main_el { v =>
+                v.class(if home { "doc doc--home" } else { "doc" })
+                v.article { v =>
+                    v.class("prose")
+                    if !home {
+                        v.p { v => v.class("eyebrow"); v.text(group) }
+                        v.h1 { v => v.text(p.title) }
+                        if p.description != "" { v.p { v => v.class("lede"); v.text(p.description) } }
+                    }
+                    render(p.body, shots, mut v)
+                }
+                turns(pages, i, mut v)
+                footer(file, mut v)
+            }
+            contents(p.body, mut v)
+        }
+    }
+    let title = if home { "Plasma: native Mac and iPhone apps in Blood" } else { "${p.title} · Plasma" }
+    web.Document.from_view(head(title, p.description, canonical, css, image), v)
+}
+
+fn missing_doc(css: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.div { v =>
+        v.class("shell")
+        header(mut v)
+        v.main_el { v =>
+            v.class("doc doc--alone")
+            v.article { v =>
+                v.class("prose")
+                v.h1 { v => v.text("Page not found") }
+                v.p { v => v.text("Nothing lives at this address. It may have moved when the documentation was rewritten.") }
+                v.p { v => v.a("/") { v => v.text("Go to the start") } }
+            }
+            footer("", mut v)
+        }
+    }
+    let h = head("Page not found · Plasma", "", "", css)
+    h.robots = "noindex"
+    let d = web.Document.from_view(h, v)
+    d.in_sitemap = false
+    d
+}
+
+fn read_pages() -> Vec<Page> needs { std.sys.Fs } fails { std.sys.IoError, BadPage } {
+    let pages: Vec<Page> = []
+    for e in entries() {
+        let path = "site/content/${e.file}.md"
+        let text = try { std.sys.Fs.read_text(path)? } catch {
+            std.Malformed { .. } => fail BadPage { why: "$path: isn't UTF-8" }
+            _ => ?
+        }
+        let source = Source.parse(path, text)?
+        pages.push(Page { source, entry: e.clone() })
+    }
+    pages
+}
+
+/// Writes each page's card as HTML, and site/og/cards.txt saying what they say.
+fn write_cards(dir: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let pages = try { read_pages()? } catch {
+        BadPage { why } => { std.sys.Stdio.eprintln("the cards weren't made: $why"); return false }
+        _ => ?
+    }
+    std.sys.Fs.make_dir_all(dir)?
+    let lines: str = ""
+    for p in pages {
+        std.sys.write_text("$dir/${p.entry.file}.html", card_html(p.entry.group, p.source, p.entry.route == "/"))?
+        lines.push(card_line(p.entry.file, p.entry.group, p.source))
+        lines.push("\n")
+    }
+    std.sys.write_text("$dir/cards.txt", lines)?
+    true
+}
+
+fn build(out: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let read = try { read_pages()? } catch {
+        BadPage { why } => { std.sys.Stdio.eprintln("the site wasn't built: $why"); return false }
+        _ => ?
+    }
+    let pages = read
+    let site = web_build.Site.new(out)
+    site.origin = ORIGIN
+    site.public_dir = "site/public"
+    // That file is for Cloudflare; Caddy sets the headers here.
+    site.emit_cf_headers = false
+    let css = site.add_asset("site.css", "site/site.css")?
+
+    let shots = Shots {}
+    for name in ["tour-table", "tour-controls"] {
+        let url = site.add_asset("$name.png", "docs/shots/$name.png")?
+        shots.names.push(name.clone())
+        shots.urls.push(url)
+    }
+
+    // Every page's card must be there, and must say what the page says now.
+    let wanted: str = ""
+    for p in pages { wanted.push(card_line(p.entry.file, p.entry.group, p.source)); wanted.push("\n") }
+    let kept = std.sys.Fs.read_text("site/og/cards.txt") ?? ""
+    if kept != wanted {
+        std.sys.Stdio.eprintln("the site wasn't built: the pages' cards are missing or out of date. On a Mac, run: sh site/og.sh")
+        return false
+    }
+    for i in 0..pages.len() {
+        let route = pages[i].entry.route.clone()
+        let canonical = site.canonical(route)
+        let file = pages[i].entry.file.clone()
+        let image = "$ORIGIN${site.add_asset("og/$file.png", "site/og/$file.png")?}"
+        site.add_page(route, page_doc(pages, i, shots, css, canonical, image))
+    }
+    site.add_page("/404.html", missing_doc(css))
+
+    let index: str = "# Plasma\n\n> Native Mac and iPhone apps written only in Blood.\n\n"
+    for p in pages { index.push("- [${p.source.title}]($ORIGIN${p.entry.route}): ${p.source.description}\n") }
+    site.add_raw("llms.txt", index)
+
+    let report = site.build()?
+    std.sys.Stdio.write_out(report.format_table())?
+    true
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let cards = args.len() == 2 && args[0] == "--cards"
+        let out = if cards { args[1].clone() } else if args.len() > 0 { args[0].clone() } else { "target/site-dist" }
+        let ok = try { if cards { write_cards(out)? } else { build(out)? } } catch {
+            e => { std.sys.Stdio.eprintln("the site wasn't built: $e"); false }
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}

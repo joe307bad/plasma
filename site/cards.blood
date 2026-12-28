@@ -1,0 +1,45 @@
+/// Each page's picture for links shared elsewhere (Open Graph and Twitter cards): 1200 by 630, made
+/// from the page's own title and description. `site.main --cards DIR` writes each as an HTML page,
+/// and `sh site/og.sh` photographs them into site/og/. The pictures are kept in the repository, so
+/// the site can be built where there is no browser; the build refuses one that is missing or out of
+/// date, by comparing site/og/cards.txt with the pages.
+namespace site
+
+/// What a card says, one line per page: the file, its section, title and description.
+pub fn card_line(file: str, group: str, s: Source) -> str { "$file\t$group\t${s.title}\t${s.description}" }
+
+const CARD_CSS: str = "*{box-sizing:border-box;margin:0}html,body{width:1200px;height:630px;overflow:hidden}body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif;color:#ecebf2;background:#0e0d12;background-image:radial-gradient(900px 520px at 1040px -60px,rgba(140,92,255,.55),transparent 62%),radial-gradient(700px 480px at -120px 700px,rgba(214,76,214,.28),transparent 60%);-webkit-font-smoothing:antialiased}.card{position:relative;display:flex;flex-direction:column;height:100%;padding:72px 84px 64px}.top{display:flex;align-items:center;gap:18px;font-size:34px;font-weight:650;letter-spacing:-.01em}.top svg{width:52px;height:52px}.eyebrow{margin-top:auto;color:#b9a3ff;font-size:26px;font-weight:650;letter-spacing:.14em;text-transform:uppercase}h1{margin-top:14px;font-size:84px;line-height:1.04;font-weight:760;letter-spacing:-.035em;max-width:1000px}h1.long{font-size:68px}p{margin-top:24px;max-width:960px;color:#a7a3bb;font-size:31px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.foot{display:flex;justify-content:space-between;margin-top:44px;padding-top:26px;border-top:2px solid rgba(255,255,255,.09);color:#75718a;font-size:24px;font-weight:550}"
+
+fn card_mark(mut v: web.View<web.NoMsg>) {
+    v.svg("0 0 32 32") { v =>
+        v.svg_circle { v => v.attr("cx", "16"); v.attr("cy", "16"); v.attr("r", "13"); v.attr("fill", "none"); v.attr("stroke", "#a487ff"); v.attr("stroke-width", "3") }
+        v.svg_circle { v => v.attr("cx", "16"); v.attr("cy", "16"); v.attr("r", "6"); v.attr("fill", "#a487ff") }
+    }
+}
+
+/// One page's card, as a whole HTML document.
+pub fn card_html(group: str, s: Source, home: bool) -> str {
+    let title = if home { "Native Mac and iPhone apps, written in Blood" } else { s.title.clone() }
+    let eyebrow = if home { "Documentation" } else { group.clone() }
+    let long = title.len() > 22
+    let v = web.View.new<web.NoMsg>()
+    v.div { v =>
+        v.class("card")
+        v.div { v => v.class("top"); card_mark(mut v); v.span { v => v.text("Plasma") } }
+        v.div { v => v.class("eyebrow"); v.text(eyebrow) }
+        v.h1 { v => if long { v.class("long") }; v.text(title) }
+        if s.description != "" { let d = s.description.clone(); v.p { v => v.text(d) } }
+        v.div { v => v.class("foot"); v.span { v => v.text("plasma.joebad.com") }; v.span { v => v.text("Apple's controls, written in Blood") } }
+    }
+    let h = web.Head.new(title)
+    h.inline_css.push(CARD_CSS.clone())
+    h.view_transitions = false
+    web.Document.from_view(h, v).render()
+}
+
+test "a card says the page's section, title and description" {
+    let s = Source { title: "Screens", description: "The parts of a screen.", body: "" }
+    let html = card_html("Guides", s, false)
+    assert html.contains(">Guides<") && html.contains("<h1>Screens</h1>") && html.contains("The parts of a screen.") && !html.contains("<script")
+    assert card_line("screens", "Guides", s) == "screens\tGuides\tScreens\tThe parts of a screen."
+}

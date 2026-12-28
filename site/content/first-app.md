@@ -1,0 +1,147 @@
+---
+title: Your first app
+description: Build a small Mac app with a counter, a sidebar and a test, from an empty folder.
+---
+
+This page builds a counter for the Mac. It assumes you have [installed](/install/) Blood and a Mac with macOS 26.
+
+## Make the project
+
+```sh
+mkdir counter && cd counter && git init
+git submodule add https://github.com/joe307bad/plasma.git plasma
+mkdir -p app mac
+```
+
+`workspace.blood` names every package:
+
+```blood
+Workspace {
+    members: ["plasma/core", "plasma/mac", "app", "mac"]
+    toolchain: "0.0.23"
+}
+```
+
+## Describe the screen
+
+`app/package.blood`:
+
+```blood
+Package {
+    name: "counter"
+    src: "."
+    caps: []
+    deps: [Dep { name: "plasma" }]
+}
+```
+
+`app/counter.blood` holds everything the app knows and shows:
+
+```blood
+namespace counter
+
+pub const NAME: str = "Counter"
+
+/// Everything the app remembers. Everything it shows comes from this.
+pub struct Model { pub count: u64 = 0 }
+
+pub const ADD: u32 = 1
+pub const RESET: u32 = 2
+
+pub fn draw(m: Model) -> plasma.Screen {
+    let add = plasma.Button.icon(.Play, "Add One", plasma.Msg { kind: ADD })
+    let s = plasma.Screen.new("Counter", plasma.Primary.action(add))
+    s.subtitle = "Press Add One in the toolbar"
+    s.body.push(.Group { title: "Count", items: [
+        plasma.text("${m.count}", .LargeTitle)
+        .Press { button: plasma.Button.new("Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }
+    ] })
+    s
+}
+
+pub fn on(mut m: Model, msg: plasma.Msg) {
+    match msg.kind {
+        ADD => m.count += 1
+        RESET => m.count = 0
+        _ => {}
+    }
+}
+```
+
+`Screen.new` takes the screen's one main action. On a Mac it is the prominent button in the toolbar. A screen without one says so with `plasma.Primary.none()`: leaving the question open doesn't compile.
+
+## Test it
+
+Add a test to the same file. It runs anywhere, because the screen is only data:
+
+```blood
+test "Add One counts, and the screen keeps Apple's guidelines" {
+    let m = Model {}
+    on(mut m, plasma.Msg { kind: ADD })
+    on(mut m, plasma.Msg { kind: ADD })
+    assert "${draw(m).body}".contains("2")
+    assert plasma.audit(draw(m)) == []
+}
+```
+
+```sh
+blood test app
+```
+
+`plasma.audit` returns what is wrong with a screen's words and structure. An empty list means nothing is.
+
+## Draw it on a Mac
+
+`mac/package.blood`:
+
+```blood
+Package {
+    name: "counter.mac"
+    src: "."
+    entry: "counter.mac.main"
+    caps: []
+    deps: [Dep { name: "counter" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+}
+```
+
+`mac/main.blood`:
+
+```blood
+namespace counter.mac
+
+pub fn main() {
+    provide { std.sys.Host, plasma.mac.Kit } {
+        plasma.mac.run<counter.Model>(
+            counter.NAME,
+            counter.Model {},
+            |m: counter.Model| -> plasma.Screen { counter.draw(m) },
+            |mut m: counter.Model, move msg: plasma.Msg| { counter.on(mut m, msg) },
+        )
+    }
+}
+```
+
+```sh
+blood build counter.mac.main -o target/counter
+target/counter
+```
+
+A window opens with a toolbar, the Add One button and the count. `run` returns when the window closes.
+
+## Add a sidebar
+
+Places are destinations in the sidebar. A place's message should select something, never do something:
+
+```blood
+pub const GO: u32 = 3
+
+s.places.push(plasma.Place { title: "Count", symbol: .Leaf, message: plasma.Msg { kind: GO, arg: 0 } })
+s.places.push(plasma.Place { title: "About", symbol: .Info, message: plasma.Msg { kind: GO, arg: 1 } })
+s.selected = m.place
+```
+
+Add `place: u64 = 0` to the model, set it in `on` when a `GO` arrives, and let `draw` choose what the body holds by `m.place`. That is the whole pattern: every change goes through `on`, and every screen comes from `draw`.
+
+## Make it an app
+
+`plasma/mac/bundle.sh` wraps the program in a sandboxed `.app` with an icon, ready for TestFlight. [Shipping an app](/shipping/) covers it.

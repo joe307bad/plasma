@@ -1,0 +1,48 @@
+---
+title: FAQ
+description: Common questions about Plasma, Blood, SwiftUI, the App Store and what comes next.
+---
+
+## Why not SwiftUI?
+
+SwiftUI is Swift, and Plasma exists so that an app can be written in one language, Blood, from its model to its screens. Plasma also does something SwiftUI doesn't: it refuses to compile a screen that breaks one of Apple's guidelines, where that can be known while compiling.
+
+## Is it a web view?
+
+No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript engine and no custom drawing.
+
+## Can I draw something of my own?
+
+Not yet. Plasma draws standard controls only, which is what lets it check them. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
+
+## Does it work on iPad, watchOS or visionOS?
+
+An iPad runs the iPhone app, with the iPhone's layout. There is no iPad layout, and nothing for watchOS or visionOS.
+
+## Can I use it from Linux?
+
+You can write screens, test them, audit them and type-check the renderers on Linux. Linking a Mac or iPhone app needs a Mac with Xcode 26.
+
+## Why is Plasma a submodule, not a dependency?
+
+The renderers call Apple's frameworks through Blood's foreign-function interface. Blood allows that only for packages in your own workspace, never for ones it fetches, so a dependency can't smuggle system access into your app. The description, `plasma` alone, has no FFI and can be an ordinary dependency. [Install](/install/) shows both.
+
+## Will an app built with it pass App Store review?
+
+Garden, built with Plasma, is on TestFlight. Passing Plasma's checks is not the same as passing review, though: review also judges content, privacy and behaviour, and a Mac app's folder exception in its sandbox may need to become an app group.
+
+## How stable is the API?
+
+Not yet. Blood is pre-alpha and Plasma changes with what its apps need. Pin a commit and move it on purpose.
+
+## What is planned?
+
+The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: alerts other than confirmations, sheets, menus, date pickers, contrast checks and an iPad layout.
+
+## Why "Plasma"?
+
+Plasma is the clear, translucent part of blood, as Liquid Glass is the translucent layer of Apple's interface.
+
+## How is this site made?
+
+In Blood, with [blood-web](https://github.com/anomalyco/blood-web). The pages are Markdown in `site/content`, turned into static HTML by `site/main.blood`. It ships one stylesheet and no JavaScript.

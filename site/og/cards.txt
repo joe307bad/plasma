@@ -1,0 +1,18 @@
+index	Start	Plasma	Native Mac and iPhone apps written only in Blood, drawn with Apple's own controls, with Apple's guidelines enforced by the compiler.
+install	Start	Install	What you need, how to try the tour, and how to add Plasma to your own project as a pinned submodule.
+first-app	Start	Your first app	Build a small Mac app with a counter, a sidebar and a test, from an empty folder.
+concepts	Start	How Plasma works	Models, messages and drawing; why screens are data; and how the description reaches AppKit and UIKit.
+screens	Guides	Screens	The parts of a plasma.Screen, from its title and main action to its sidebar, toolbar and body.
+views	Guides	Views	Every kind of content a screen can hold, with an example of each.
+navigation	Guides	Navigation	Places in the sidebar, choices above it, a sort order, main views, links, and Back and Forward.
+buttons	Guides	Buttons	Ordinary, icon and destructive buttons, confirmations, turning a button off, and the rules for their titles.
+tables	Guides	Tables and sections	Tables of lines with coloured dots and words, and long pages split into parts.
+mac	Guides	Mac	Running an app with plasma.mac.run, reading fields, menus, links into the app, and what the window does by itself.
+iphone	Guides	iPhone	How an iPhone app starts, the callbacks UIKit calls, moving between screens, and the launch options for tests.
+guidelines	Quality	Guidelines	Which of Apple's Human Interface Guidelines Plasma enforces, and whether the compiler, a test or a real screen catches each one.
+testing	Quality	Testing	Unit tests and audits of every screen, the refusal checks, use-case tests with Robot Framework, and checks on a simulated iPhone.
+measuring	Quality	Measuring apps	How launch time and memory are measured, and how a Plasma app compares with the apps Apple ships.
+shipping	Quality	Shipping an app	Mac and iPhone bundles, the sandbox, signing in the cloud, TestFlight, and a notarized download for a release.
+reference	Reference	API reference	Every public type and function in plasma, plasma.mac and plasma.phone.
+tokens	Reference	Tokens	Every colour, text style, spacing and symbol a screen can use, and what each becomes on screen.
+faq	Reference	FAQ	Common questions about Plasma, Blood, SwiftUI, the App Store and what comes next.
