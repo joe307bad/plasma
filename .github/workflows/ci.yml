@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the pinned Blood release
         run: sh .github/blood.sh
+      - name: Fetch the pinned dependencies
+        run: blood pkg fetch
       - name: Unit tests and the screen audit
         run: |
           blood test core
