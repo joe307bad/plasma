@@ -71,7 +71,7 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     [Documentation]    The same screens drawn by UIKit in an iOS 26 simulator. Each place is photographed
     ...                into target/shots, and every screen is audited at the smallest, usual and largest
     ...                text for clipped text, small controls and missing VoiceOver names. Needs Xcode 26 or later.
-    [Tags]    case:plasma/production/phone    case:plasma/production/second-app
+    [Tags]    case:plasma/production/phone    case:plasma/production/second-app    case:plasma/production/markdown
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
@@ -85,6 +85,7 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
     FOR    ${name}    IN    welcome    controls    table    sections    settings
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
+        Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
 
 *** Keywords ***
