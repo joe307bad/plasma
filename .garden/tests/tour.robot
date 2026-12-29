@@ -79,11 +79,11 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
     ${r}=    Run Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}
-    ...    tour-iphone-welcome\=    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
+    ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
-    FOR    ${name}    IN    welcome    controls    table    sections    settings
+    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
