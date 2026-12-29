@@ -159,6 +159,7 @@ pub extern service Kit {
     @objc("setTintColor:") fn set_tint(o: Obj, c: Obj)
     @objc("preferredFontForTextStyle:") fn font(c: Obj, style: Obj) -> Obj
     @objc("configurationWithTextStyle:") fn symbol_size(c: Obj, style: Obj) -> Obj
+    @objc("setPreferredSymbolConfigurationForImage:") fn set_look_symbol_size(look: Obj, c: Obj)
     @objc("setPreferredSymbolConfiguration:") fn set_symbol_size(v: Obj, c: Obj)
     @objc("labelColor") fn color_label(c: Obj) -> Obj
     @objc("secondaryLabelColor") fn color_secondary(c: Obj) -> Obj

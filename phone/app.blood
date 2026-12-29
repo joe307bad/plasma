@@ -112,8 +112,6 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
     if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
-    // UINavigationItemLargeTitleDisplayModeInline.
-    if s.title_in_bar { Kit.set_title_mode(item, 3) }
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
@@ -221,6 +219,9 @@ fn remember(c: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(c, Kit.sel(c"plasm
 
 /// Shows the first screen of one main view: its list of places, or the screen itself without any.
 fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } {
+    // UINavigationItemLargeTitleDisplayModeInline. Only here: beside a Back button UIKit would make
+    // the title large again.
+    if s.title_in_bar { Kit.set_title_mode(Kit.item(first), 3) }
     if s.places.is_empty() && s.choices.is_empty() { fill(this, first, s) } else {
         let cells = make(c"NSMutableArray")
         for (title, picture) in listed(s) {
