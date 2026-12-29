@@ -374,7 +374,6 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                                     Kit.set_bordered(b, false)
                                     Kit.set_tint(b, color(tone))
                                     Kit.set_active(Kit.exactly(Kit.width(b), CELL_WIDTH), true)
-                                    Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
                                     wire(b, plasma.Button.icon(.Dot, "$said: $spoken", m), mut p)
                                     b
                                 }
