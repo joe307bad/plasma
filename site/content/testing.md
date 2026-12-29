@@ -66,6 +66,18 @@ python3 -m venv .venv && .venv/bin/pip install robotframework
 
 Plasma is the first project driven by [Garden](https://github.com/joe307bad/blood/tree/main/garden), a software factory. Everything Garden reads lives in the repository's `.garden/` folder. `.garden/garden.toml` lists what Plasma must do as scenarios and use cases, with their setup and verification tasks and benchmarks. Garden reads it at an exact commit through GitHub's API, and keeps every Robot result, screenshot and video against the commit and the commit message it tested.
 
+## Without taking over the Mac
+
+Set these in the environment of a Mac app that a test starts, so somebody can go on working meanwhile:
+
+| Variable | Effect |
+|---|---|
+| `PLASMA_BEHIND=1` | The window opens behind all others, with no icon in the Dock. The app never takes the keyboard, and opens no browser |
+| `PLASMA_TYPE=TEXT` | Fills in the screen's field |
+| `PLASMA_PRESS=KIND` | Does what a button with that message kind would |
+
+`screencapture -l WINDOW` photographs a window that others cover.
+
 ## On a simulated iPhone
 
 ```sh

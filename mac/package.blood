@@ -17,7 +17,7 @@ Package {
             "imageViewWithImage:", "imageWithSystemSymbolName:accessibilityDescription:", "indexSetWithIndex:",
             "init", "initWithContentRect:styleMask:backing:defer:", "initWithFrame:", "initWithIdentifier:",
             "initWithItemIdentifier:", "initWithTitle:", "isVisible", "labelColor", "labelWithString:",
-            "leadingAnchor", "makeKeyAndOrderFront:", "nextEventMatchingMask:untilDate:inMode:dequeue:",
+            "leadingAnchor", "makeKeyAndOrderFront:", "orderBack:", "processInfo", "environment", "nextEventMatchingMask:untilDate:inMode:dequeue:",
             "objectAtIndex:", "objectForKey:", "preferredFontForTextStyle:options:", "reloadData",
             "removeAllObjects", "removeFromSuperview", "runModal", "secondaryLabelColor",
             "selectRowIndexes:byExtendingSelection:", "selectedRow", "sendEvent:", "separatorItem",

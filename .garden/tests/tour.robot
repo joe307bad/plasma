@@ -5,6 +5,8 @@ Documentation     Plasma's use cases, proved on a Mac with the tour in examples/
 ...               its video against the commit it tested. Needs Blood 0.0.23 on PATH.
 Library           Process
 Library           OperatingSystem
+# The tour's windows open behind all others and never take the keyboard: somebody may be working here.
+Suite Setup       Set Environment Variable    PLASMA_BEHIND    1
 
 *** Variables ***
 ${ROOT}           ${CURDIR}/../..

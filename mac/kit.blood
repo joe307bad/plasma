@@ -81,6 +81,9 @@ pub extern service Kit {
     @objc("setToolbarStyle:") fn set_toolbar_style(w: Obj, style: i64)
     @objc("setTitleVisibility:") fn set_title_visibility(w: Obj, hidden: i64)
     @objc("makeKeyAndOrderFront:") fn show(w: Obj, sender: Option<Obj>)
+    @objc("orderBack:") fn show_behind(w: Obj, sender: Option<Obj>)
+    @objc("processInfo") fn process(c: Obj) -> Obj
+    @objc("environment") fn environment(p: Obj) -> Obj
     @objc("isVisible") fn visible(w: Obj) -> bool
     @objc("setReleasedWhenClosed:") fn keep_when_closed(w: Obj, release: bool)
 
