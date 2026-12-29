@@ -53,6 +53,20 @@ The tour opens at each place in its sidebar, and at Settings
         Terminate Process    ${place}
     END
 
+A list item that wraps in markdown stays one item
+    [Documentation]    Plasma's tests check what wrapped items, blank lines, headings and paragraphs become. Then
+    ...                the tour's Welcome, whose third item is written over two lines, shows it as one.
+    [Tags]    case:plasma/production/markdown
+    ${r}=    Run Process    blood    test    core    cwd=${ROOT}    stderr=STDOUT
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    0
+    Should Contain    ${r.stdout}    failed=0
+    Build The Tour
+    Start Process    ${TOUR}    --show    welcome    alias=markdown
+    Sleep    3s
+    Process Should Be Running    markdown
+    [Teardown]    Terminate Process    markdown
+
 The tour runs on an iPhone, and its layout keeps the guidelines at every text size
     [Documentation]    The same screens drawn by UIKit in an iOS 26 simulator. Each place is photographed
     ...                into target/shots, and every screen is audited at the smallest, usual and largest
