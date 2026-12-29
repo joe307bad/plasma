@@ -4,7 +4,7 @@ Thanks for helping. Plasma is small on purpose, and every part of it is checked,
 
 ## Setting up
 
-1. Install [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). On a Mac: `sh .github/blood.sh` installs it the way CI does (set `RUNNER_TEMP` and `GITHUB_PATH` to folders of your own), or follow Blood's instructions.
+1. Install [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). On a Mac: `sh .garden/blood.sh` installs it in `~/.garden/tools/blood-0.0.23`, to add to your `PATH`, or follow Blood's instructions.
 2. For anything that opens a window: a Mac with Apple silicon and macOS 26. For the iPhone renderer, bundles and signing: Xcode 26.
 3. For the use cases: `python3 -m pip install robotframework`.
 
@@ -17,7 +17,7 @@ blood build tour.mac.main -o target/tour-mac && target/tour-mac
 
 ## Before you open a pull request
 
-Run what CI runs:
+CI runs the first three of these, on Linux. The rest need a Mac; on one, `sh tools/release.sh --check` runs them all at once on what you have committed:
 
 ```sh
 blood test core
@@ -79,7 +79,7 @@ A change to the API changes the pages that describe it, in the same pull request
 
 ## Releases
 
-Every push to `main` that passes CI becomes a GitHub release, `v0.0.N`, whose notes list each commit since the release before. Write commit subjects that read well in that list. A commit whose CI fails isn't released; its changes go out with the next one that passes.
+A release is made on a Mac, from a clean `main`: `sh tools/release.sh`. It runs every check, pushes `main`, and publishes the next `v0.0.N` with the Mac tour to download. The notes list each commit since the release before, so write commit subjects that read well in that list. Nothing is pushed or released if a check fails.
 
 ## Use cases and Garden
 
