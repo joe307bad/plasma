@@ -153,7 +153,12 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
     Kit.set_margins(body, Insets { top: 16.0, leading: 20.0, bottom: 32.0, trailing: 20.0 })
-    for v in s.body { Kit.add_arranged(body, draw(v, p)) }
+    for v in s.body {
+        let drawn = draw(v, p)
+        Kit.add_arranged(body, drawn)
+        // Links have room of their own above and below, and belong to what follows them.
+        if v is .Links { .. } { Kit.set_space_after(body, 4.0, drawn) }
+    }
     Kit.add_view(scroll, body)
     edges(body, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)

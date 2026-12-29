@@ -145,6 +145,7 @@ pub extern service Kit {
     @objc("setAxis:") fn set_axis(s: Obj, way: i64)
     @objc("setAlignment:") fn set_alignment(s: Obj, a: i64)
     @objc("setSpacing:") fn set_spacing(s: Obj, points: f64)
+    @objc("setCustomSpacing:afterView:") fn set_space_after(s: Obj, points: f64, v: Obj)
     @objc("addArrangedSubview:") fn add_arranged(s: Obj, v: Obj)
     @objc("setLayoutMarginsRelativeArrangement:") fn use_margins(s: Obj, yes: bool)
     @objc("setDirectionalLayoutMargins:") fn set_margins(s: Obj, move i: Insets)
@@ -182,6 +183,7 @@ pub extern service Kit {
     @objc("plainButtonConfiguration") fn plain(c: Obj) -> Obj
     @objc("setImagePlacement:") fn set_image_side(c: Obj, edge: u64)
     @objc("setImagePadding:") fn set_image_gap(c: Obj, points: f64)
+    @objc("setTitlePadding:") fn set_title_gap(c: Obj, points: f64)
     @objc("setBaseForegroundColor:") fn set_text_color_base(c: Obj, color: Obj)
     @objc("setContentInsets:") fn set_insets(c: Obj, move i: Insets)
     @objc("setContentHorizontalAlignment:") fn set_across(b: Obj, how: i64)

@@ -124,7 +124,8 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_title(look, str_of(l.title))
     if note != "" { Kit.set_subtitle(look, str_of(note)) }
     Kit.set_text_color_base(look, color(.Label))
-    Kit.set_insets(look, Insets { top: 10.0, leading: 0.0, bottom: 10.0, trailing: 32.0 + 20.0 * dots.len().to_f64() })
+    Kit.set_title_gap(look, 4.0)
+    Kit.set_insets(look, Insets { top: 8.0, leading: 0.0, bottom: 8.0, trailing: 32.0 + 20.0 * dots.len().to_f64() })
     let v = Kit.button(class(c"UIButton"), look, .None)
     // The dots and the arrow, at the end.
     let end = line(false, 8.0)
@@ -370,6 +371,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             if note != "" { Kit.set_subtitle(look, str_of(note)) }
             Kit.set_text_color_base(look, color(.Label))
             Kit.set_image(look, symbol(if open { plasma.Symbol.Down } else { plasma.Symbol.Forward }))
+            Kit.set_image_gap(look, 12.0)
             Kit.set_insets(look, Insets { top: 10.0, leading: 0.0, bottom: 10.0, trailing: 0.0 })
             let v = Kit.button(class(c"UIButton"), look, .None)
             Kit.set_across(v, 4)
@@ -378,7 +380,10 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             note_press(v, message, p)
             Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
             Kit.add_arranged(outer, v)
-            if open && items.len() > 0 {
+            // A table is a card already: in another it would be padded twice.
+            if open && items.len() == 1 && items[0] is .Table { lines, .. } && !lines.is_empty() {
+                Kit.add_arranged(outer, draw(items[0], p))
+            } else if open && items.len() > 0 {
                 let card = card(14.0, 16.0)
                 for i in items { Kit.add_arranged(card, draw(i, p)) }
                 Kit.add_arranged(outer, card)

@@ -29,7 +29,7 @@ Package {
             "setDirectionalLayoutMargins:", "setEnabled:", "setFont:", "setImage:",
             "setIsAccessibilityElement:", "setLargeTitleDisplayMode:", "setLayoutMarginsRelativeArrangement:", "setNumberOfLines:",
             "setPreferredSymbolConfiguration:", "setPrefersLargeTitles:", "setProgress:", "setProgressTintColor:",
-            "setRightBarButtonItems:", "setRootViewController:", "setSpacing:", "setSubtitle:",
+            "setRightBarButtonItems:", "setRootViewController:", "setSpacing:", "setCustomSpacing:afterView:", "setTitlePadding:", "setSubtitle:",
             "setTag:", "setText:", "setTextColor:", "setTintColor:",
             "setTitle:", "setTranslatesAutoresizingMaskIntoConstraints:", "standardUserDefaults", "stringWithUTF8String:",
             "systemGreenColor", "systemGroupedBackgroundColor", "systemImageNamed:", "systemOrangeColor", "systemYellowColor",
