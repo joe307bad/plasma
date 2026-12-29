@@ -67,6 +67,9 @@ pub fn here(this: Obj) -> Option<plasma.Msg> needs { Kit } {
 fn packed(m: plasma.Msg) -> Obj needs { Kit } { Kit.number(class(c"NSNumber"), m.kind.to_u64() << 32 | m.arg & 0xffffffff) }
 fn unpacked(n: Obj) -> plasma.Msg needs { Kit } { let v = Kit.value(n); plasma.Msg { kind: (v >> 32).to_u32(), arg: v & 0xffffffff } }
 
+/// Puts words on the clipboard, in the place of what was there.
+pub fn copy(words: str) needs { Kit } { Kit.put_text(Kit.clipboard(class(c"UIPasteboard")), str_of(words)) }
+
 /// Opens a web page in the browser.
 pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(page)) is .Some(u) { Kit.open_url(Kit.running(class(c"UIApplication")), u, Kit.nothing(class(c"NSDictionary")), .None) } }
 
@@ -134,8 +137,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.set_active(Kit.pin(Kit.middle_x(middle), Kit.middle_x(b), 0.0), true)
         Kit.set_active(Kit.pin(Kit.middle(middle), Kit.middle(b), 0.0), true)
         ripple(Kit.layer(middle), SMALLEST_TAP, l.on, Kit.still())
-        note_press(b, l.message, p)
-        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        if l.message is .Some(m) { note_press(b, m, p); Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64) } else { Kit.set_enabled(b, false) }
         Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
     }
     Kit.set_buttons(item, buttons)

@@ -158,11 +158,11 @@ pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words {
 @derive(Eq, Show)
 pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
 
-/// One word of `Links`. `on` ones stand out. `caret` is for the sort in use: `.Some(true)` runs up,
+/// One word of `Links`. `on` ones stand out on a tinted pill. `caret` is for the sort in use: `.Some(true)` runs up,
 /// smallest or oldest first, and `.Some(false)` down. `apart` leaves room before it, where another
-/// kind of choice begins.
+/// kind of choice begins, and `lead` says there what it is, such as "Sort by".
 @derive(Eq, Show)
-pub struct Toggle { pub title: str, pub on: bool, pub message: Msg, pub caret: Option<bool> = .None, pub apart: bool = false }
+pub struct Toggle { pub title: str, pub on: bool, pub message: Msg, pub caret: Option<bool> = .None, pub apart: bool = false, pub lead: str = "" }
 /// What VoiceOver says for one: colour and a caret alone would say nothing.
 pub fn Toggle.said(t: Toggle, label: str) -> str { "$label: ${t.title}, ${match t.caret { .Some(up) => if up { "ascending" } else { "descending" }, .None => if t.on { "on" } else { "off" } }}" }
 
@@ -222,9 +222,10 @@ pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 /// beside the app's main views on a Mac, and in the top bar on an iPhone; pressing it sends
 /// `message`, which leads to what is happening. While it is `on` the dot is green and rings ripple
 /// from its edge, except for people who reduce motion; otherwise it is grey.
-/// `title` is its tooltip, and what VoiceOver says.
+/// `title` is its tooltip, and what VoiceOver says. Leave `message` out where the person is there
+/// already: then the dot only shows, and can't be pressed.
 @derive(Eq, Show)
-pub struct Live { pub title: str, pub message: Msg, pub on: bool = true }
+pub struct Live { pub title: str, pub message: Option<Msg> = .None, pub on: bool = true }
 
 @derive(Eq, Show)
 pub struct Screen {
