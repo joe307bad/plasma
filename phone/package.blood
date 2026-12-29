@@ -25,7 +25,7 @@ Package {
             "separatorColor", "setAccessibilityLabel:", "setAccessibilityTraits:", "setAccessoryType:",
             "setActive:", "setAdjustsFontForContentSizeCategory:", "setAlignment:", "setAlwaysBounceVertical:",
             "setAxis:", "setBackgroundColor:", "setContentCompressionResistancePriority:forAxis:", "setContentConfiguration:",
-            "setContentHuggingPriority:forAxis:", "setCornerRadius:", "setDataSource:", "setDelegate:",
+            "setContentHuggingPriority:forAxis:", "setCornerRadius:", "tintedButtonConfiguration", "setCornerStyle:", "background", "setBackgroundInsets:", "setDataSource:", "setDelegate:",
             "setDirectionalLayoutMargins:", "setEnabled:", "setFont:", "setImage:",
             "setIsAccessibilityElement:", "setLargeTitleDisplayMode:", "setLayoutMarginsRelativeArrangement:", "setNumberOfLines:",
             "setPreferredSymbolConfiguration:", "setPreferredSymbolConfigurationForImage:", "setPrefersLargeTitles:", "setProgress:", "setProgressTintColor:",

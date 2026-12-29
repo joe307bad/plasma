@@ -220,7 +220,7 @@ fn table(m: Model, mut s: plasma.Screen) {
     s.body.push(.Segments { label: "Show", options: [FILTERS[0].clone(), FILTERS[1].clone(), FILTERS[2].clone()], chosen: m.filter, message: plasma.Msg { kind: FILTER } })
     // The sort, on one line like links: pressing the one in use turns it round.
     s.body.push(.Links { label: "Tasks", items: [
-        plasma.Toggle { title: "Number", on: true, caret: .Some(!m.turned), message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
+        plasma.Toggle { title: "Number", on: true, caret: .Some(!m.turned), lead: "Sort by", message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
         plasma.Toggle { title: "Hide Tasks", on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
     ] })
     let lines: Vec<plasma.Line> = []
