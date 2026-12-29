@@ -41,7 +41,7 @@ Package {
             "centerYAnchor", "imageWithTintColor:renderingMode:",
             "sharedApplication", "dictionary", "URLWithString:", "openURL:options:completionHandler:",
             "setPlaceholder:", "setBorderStyle:", "setKeyboardType:", "setAutocapitalizationType:", "setAutocorrectionType:",
-            "setViewControllers:", "viewControllers", "setSelectedIndex:", "initWithTitle:image:tag:", "setTabBarItem:",
+            "setViewControllers:", "viewControllers", "setSelectedIndex:", "initWithTitle:image:tag:", "setTabBarItem:", "tabBar",
             "setOn:animated:", "isOn", "initWithItems:", "setSelectedSegmentIndex:", "selectedSegmentIndex", "setMinimumValue:", "setMaximumValue:",
             "setValue:animated:", "value", "setContinuous:", "setValue:", "setStepValue:",
             "initWithEffect:", "initWithActivityIndicatorStyle:", "startAnimating", "setClipsToBounds:", "safeAreaLayoutGuide", "centerXAnchor", "constraintLessThanOrEqualToAnchor:constant:", "constraintGreaterThanOrEqualToAnchor:constant:",

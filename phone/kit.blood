@@ -83,6 +83,7 @@ pub extern service Kit {
     @objc("viewControllers") fn roots(t: Obj) -> Obj
     @objc("setSelectedIndex:") fn set_tab(t: Obj, i: u64)
     @objc("initWithTitle:image:tag:") fn init_tab(i: Obj, title: Obj, image: Option<Obj>, tag: i64) -> Obj
+    @objc("tabBar") fn tab_bar(t: Obj) -> Obj
     @objc("setTabBarItem:") fn set_tab_item(c: Obj, i: Obj)
     @objc("navigationBar") fn bar(n: Obj) -> Obj
     @objc("setPrefersLargeTitles:") fn set_large(b: Obj, yes: bool)
