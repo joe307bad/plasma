@@ -146,6 +146,9 @@ pub extern service Kit {
     @objc("stringValue") fn value_of(o: Obj) -> Obj
     @objc("sharedWorkspace") fn workspace(c: Obj) -> Obj
     @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
+    @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
+    @objc("clearContents") fn empty(b: Obj) -> i64
+    @objc("setString:forType:") fn put_text(b: Obj, text: Obj, kind: Obj) -> bool
     @objc("openURL:") fn open_url(w: Obj, url: Obj) -> bool
     @objc("absoluteString") fn address(u: Obj) -> Obj
     @objc("mainBundle") fn bundle(c: Obj) -> Obj

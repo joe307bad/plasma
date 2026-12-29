@@ -431,6 +431,13 @@ pub fn typed() -> str needs { Kit } {
     (Kit.utf8(text).to_str() ?? "").clone()
 }
 
+/// Puts words on the clipboard, in the place of what was there.
+pub fn copy(words: str) needs { Kit } {
+    let b = Kit.clipboard(class(c"NSPasteboard"))
+    let _ = Kit.empty(b)
+    let _ = Kit.put_text(b, str_of(words), str_of("public.utf8-plain-text"))
+}
+
 /// Opens a web page in the browser.
 pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(page)) is .Some(u) { let _ = Kit.open_url(Kit.workspace(class(c"NSWorkspace")), u) } }
 

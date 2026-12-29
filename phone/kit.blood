@@ -109,6 +109,8 @@ pub extern service Kit {
     @objc("sharedApplication") fn running(c: Obj) -> Obj
     @objc("dictionary") fn nothing(c: Obj) -> Obj
     @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
+    @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
+    @objc("setString:") fn put_text(b: Obj, text: Obj)
     @objc("openURL:options:completionHandler:") fn open_url(a: Obj, url: Obj, options: Obj, then: Option<Obj>)
     @objc("setPlaceholder:") fn set_hint(o: Obj, t: Obj)
     @objc("setBorderStyle:") fn set_border(o: Obj, style: i64)
