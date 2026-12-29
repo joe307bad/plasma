@@ -3,12 +3,12 @@
 namespace plasma.phone
 
 @c_fn("plasma_phone_ready") pub fn ready(_this: Obj, _cmd: Sel, _app: Obj, _options: Option<Obj>) -> bool { true }
-@c_fn("plasma_phone_rows") pub fn rows(this: Obj, _cmd: Sel, _table: Obj, _section: i64) -> i64 needs { Calls } {
-    match Calls.attached(this, Calls.sel(c"plasmaCells")) { .Some(c) => Calls.count(c).to_i64(), .None => 0 }
+@c_fn("plasma_phone_rows") pub fn rows(_this: Obj, _cmd: Sel, table: Obj, _section: i64) -> i64 needs { Calls } {
+    match Calls.attached(table, Calls.sel(c"plasmaCells")) { .Some(c) => Calls.count(c).to_i64(), .None => 0 }
 }
-@c_fn("plasma_phone_row") pub fn row(this: Obj, _cmd: Sel, _table: Obj, path: Obj) -> Obj needs { Calls } {
+@c_fn("plasma_phone_row") pub fn row(_this: Obj, _cmd: Sel, table: Obj, path: Obj) -> Obj needs { Calls } {
     let i = Calls.row(path)
-    let cells = Calls.attached(this, Calls.sel(c"plasmaCells")) ?? return blank_cell()
+    let cells = Calls.attached(table, Calls.sel(c"plasmaCells")) ?? return blank_cell()
     if i < 0 || i.to_u64() >= Calls.count(cells) { blank_cell() } else { Calls.at(cells, i.to_u64()) }
 }
 fn blank_cell() -> Obj needs { Calls } { Calls.init(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? Obj { raw: 0 })) }
@@ -236,9 +236,11 @@ fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } 
             Kit.set_accessory(cell, 1)
             Kit.push(cells, cell)
         }
-        Kit.attach(this, Kit.sel(c"plasmaCells"), .Some(cells), 1)
         // Inset grouped.
         let table = Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2)
+        // Each list has its own cells, as more than one main view may have places. It needs them before it asks.
+        Kit.attach(table, Kit.sel(c"plasmaCells"), .Some(cells), 1)
+        if s.tabs.len() > 0 { remember(table, s.tabs[s.tab].message) }
         Kit.set_source(table, this)
         Kit.set_delegate(table, this)
         Kit.set_auto(table, false)
@@ -289,7 +291,7 @@ pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
 pub fn is_deep(this: Obj) -> bool needs { Kit } { Kit.count(Kit.roots(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return false)) > 1 }
 
 /// Opens the app's window with the first screen of each main view, in the order of their tabs. An
-/// app with one view gives one screen, and gets no tab bar. Only one of them may have places.
+/// app with one view gives one screen, and gets no tab bar.
 pub fn open(this: Obj, scene: Obj, name: str, screens: Vec<plasma.Screen>) needs { Kit } requires screens.len() > 0 {
     let roots = make(c"NSMutableArray")
     for s in screens { Kit.push(roots, first_screen(this, title_of(name, s), s)) }
@@ -337,6 +339,12 @@ pub fn update(this: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
 
 /// The row a table reports, once it has stopped being highlighted.
 pub fn chosen_row(table: Obj, path: Obj) -> u64 needs { Kit } { Kit.deselect(table, path, true); std.num.max(Kit.row(path), 0).to_u64() }
+
+/// The message of the main view whose list this is, in an app with several.
+pub fn list_view(table: Obj) -> Option<plasma.Msg> needs { Kit } {
+    let n = Kit.value(Kit.attached(table, Kit.sel(c"plasmaHere")) ?? return .None)
+    .Some(plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff })
+}
 
 /// The folder of files that came with the app.
 pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.bundle_path(Kit.bundle(class(c"NSBundle")))).to_str() ?? "." }

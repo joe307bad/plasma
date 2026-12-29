@@ -165,6 +165,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `here(this)` | The message the top screen was opened with |
 | `message_of(this, control)` | The message a pressed control carries |
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
+| `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
 | `typed(this)` | What the screen's field holds |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |

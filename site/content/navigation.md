@@ -75,6 +75,8 @@ They are a switch in the toolbar on a Mac and a tab bar on an iPhone. A tab's ti
 
 A `compact: true` tab shows only its symbol in the Mac's switch, such as a gear for Settings or people for a team. Its title is still its tooltip and what VoiceOver says, and an iPhone's tab bar shows both.
 
+Any of them may have places. A Mac shows them in the sidebar while that view is showing. An iPhone lists them on the view's first screen; `plasma.phone.list_view(table)` says which view a chosen row belongs to.
+
 ## Links
 
 `.Link` views lead to more about what they name. They are the only way deeper on an iPhone, so a screen that lists things should link to each:
