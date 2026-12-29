@@ -30,6 +30,8 @@ pub extern service Kit {
     @c_symbol("plasma_tool_item") fn tool_item_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj, bool) -> Option<Obj>>
     fn add_links(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
     @c_symbol("plasma_links") fn links_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_point") fn point_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     @c_symbol("plasma_yes") fn yes_cb() -> std.ffi.CFn<fn(Obj, Sel) -> bool>
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
@@ -106,6 +108,10 @@ pub extern service Kit {
 
     @objc("initWithFrame:") fn init_view(v: Obj, move r: Rect) -> Obj
     @objc("addSubview:") fn add_view(v: Obj, child: Obj)
+    @objc("addSubview:positioned:relativeTo:") fn add_behind(v: Obj, child: Obj, order: i64, of: Option<Obj>)
+    @objc("setImageHugsTitle:") fn set_image_near(b: Obj, yes: bool)
+    @objc("setTransparent:") fn set_unseen(b: Obj, yes: bool)
+    @objc("setRefusesFirstResponder:") fn set_skipped(b: Obj, yes: bool)
     @objc("removeFromSuperview") fn remove_view(v: Obj)
     @objc("setTranslatesAutoresizingMaskIntoConstraints:") fn set_auto(v: Obj, yes: bool)
     @objc("topAnchor") fn top(v: Obj) -> Obj
@@ -234,6 +240,8 @@ pub extern service Kit {
     @objc("subitems") fn subitems(group: Obj) -> Obj
     @objc("constraintLessThanOrEqualToConstant:") fn at_most(a: Obj, points: f64) -> Obj
     @objc("startAnimation:") fn spin(o: Obj, sender: Option<Obj>)
+    @objc("intrinsicContentSize") fn natural(v: Obj) -> Size
+    @objc("colorWithAlphaComponent:") fn faint(c: Obj, a: f64) -> Obj
     @objc("setCornerRadius:") fn set_corner(o: Obj, radius: f64)
     @objc("displayIfNeeded") fn display_now(w: Obj)
     @objc("setBezelStyle:") fn set_bezel(b: Obj, style: u64)
@@ -296,6 +304,9 @@ pub extern service Calls {
     @objc("absoluteString") fn address(u: Obj) -> Obj
     @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
     @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
+    @objc("bounds") fn bounds(v: Obj) -> Rect
+    @objc("pointingHandCursor") fn hand(c: Obj) -> Obj
+    @objc("addCursorRect:cursor:") fn point_at(v: Obj, move r: Rect, cursor: Obj)
 }
 @c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {
     match Calls.attached(this, Calls.sel(c"plasmaRows")) { .Some(rows) => Calls.count(rows).to_i64(), .None => 0 }
@@ -320,7 +331,9 @@ pub extern service Calls {
 }
 @c_fn("plasma_yes") pub fn yes(_this: Obj, _cmd: Sel) -> bool { true }
 
-/// Defines the delegate class and a top-down view, once.
+@c_fn("plasma_point") pub fn point(this: Obj, _cmd: Sel) needs { Calls } { Calls.point_at(this, Calls.bounds(this), Calls.hand(Calls.class_named(c"NSCursor") ?? return)) }
+
+/// Defines the delegate class, a top-down view and what shows a pointing hand, once.
 fn define_classes() needs { Kit } {
     if Kit.new_class(class(c"NSObject"), c"PlasmaDelegate", 0) is .Some(d) {
         let _ = Kit.add_count(d, Kit.sel(c"numberOfRowsInTableView:"), Kit.row_count_cb(), c"q@:@")
@@ -334,5 +347,12 @@ fn define_classes() needs { Kit } {
     if Kit.new_class(class(c"NSView"), c"PlasmaPage", 0) is .Some(v) {
         let _ = Kit.add_flag(v, Kit.sel(c"isFlipped"), Kit.yes_cb(), c"B@:")
         Kit.register(v)
+    }
+    // What leads somewhere shows the pointing hand, as links do.
+    for (parent, name) in [(c"NSButton", c"PlasmaLink"), (c"NSTableCellView", c"PlasmaPlace")] {
+        if Kit.new_class(class(parent), name, 0) is .Some(l) {
+            let _ = Kit.add_act(l, Kit.sel(c"resetCursorRects"), Kit.point_cb(), c"v@:")
+            Kit.register(l)
+        }
     }
 }

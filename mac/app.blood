@@ -61,7 +61,7 @@ fn controller(view: Obj) -> Obj needs { Kit } { let c = make(c"NSViewController"
 fn fill_sidebar(delegate: Obj, s: plasma.Screen) needs { Kit } {
     let rows = make(c"NSMutableArray")
     for place in s.places {
-        let cell = make(c"NSTableCellView")
+        let cell = make(c"PlasmaPlace")
         let line = make(c"NSStackView")
         Kit.set_auto(line, false)
         Kit.set_spacing(line, 7.0)
@@ -212,7 +212,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let menu = pull_down(c, CHOICE + i.to_i64(), if i == 0 { plasma.TextStyle.Headline } else { plasma.TextStyle.Body }, w.queue)
             // A small dot before the menu, which opens the chosen pick's own screen; filled while it shows.
             let said = if c.opened { "Showing this ${c.label.lower()}" } else { "Show this ${c.label.lower()}" }
-            let dot = Kit.button(class(c"NSButton"), str_of(""), .Some(w.queue), .Some(Kit.sel(c"addObject:")))
+            let dot = Kit.button(class(if c.open is .Some(_) { c"PlasmaLink" } else { c"NSButton" }), str_of(""), .Some(w.queue), .Some(Kit.sel(c"addObject:")))
             Kit.set_image(dot, symbol(if c.opened { plasma.Symbol.Dot } else { plasma.Symbol.Circle }, said))
             Kit.set_image_position(dot, 1)
             Kit.set_bordered(dot, false)
@@ -302,7 +302,7 @@ fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { K
     let name = str_of("live")
     let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
     Kit.set_label(i, str_of(l.title))
-    let b = Kit.button(class(c"NSButton"), str_of(""), .None, .None)
+    let b = Kit.button(class(if l.message is .Some(_) { c"PlasmaLink" } else { c"NSButton" }), str_of(""), .None, .None)
     Kit.set_bordered(b, false)
     Kit.set_tip(b, str_of(l.title))
     Kit.set_spoken(b, .Some(str_of(l.title)))

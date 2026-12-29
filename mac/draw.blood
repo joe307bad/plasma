@@ -114,6 +114,25 @@ fn centered(v: Obj) -> Obj needs { Kit } {
     cell
 }
 
+/// Makes all of `over`, which is in `row`, lead where its title does. The title itself is what the
+/// keyboard and VoiceOver use, so they pass this by. `behind` leaves what is in it to be pressed.
+fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: Pressables) needs { Kit } {
+    let c = Kit.button(class(c"PlasmaLink"), str_of(""), .None, .None)
+    Kit.set_unseen(c, true)
+    // It takes the size of what it covers, and never gives it its own.
+    Kit.set_hug(c, 1.0, 0)
+    Kit.set_hug(c, 1.0, 1)
+    Kit.set_resist(c, 1.0, 0)
+    Kit.set_resist(c, 1.0, 1)
+    Kit.set_skipped(c, true)
+    Kit.set_is_spoken(c, false)
+    if tip != "" { Kit.set_tip(c, str_of(tip)) }
+    wire(c, b, mut p)
+    Kit.set_auto(c, false)
+    if behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
+    for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
+}
+
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
 fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
 
@@ -126,6 +145,9 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     if vertical { add_parts(s, items, inset, mut p) } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
     s
 }
+
+/// How high a chosen link's pill is.
+const PILL: f64 = 24.0
 
 /// Puts `items` at the end of a vertical stack.
 fn add_parts(s: Obj, items: Vec<plasma.View>, inset: f64, mut p: Pressables) needs { Kit } {
@@ -211,7 +233,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spacing(side, 2.0)
             for i in 0..items.len() {
                 let t = items[i]
-                let b = Kit.button(class(c"NSButton"), str_of(t.title), .None, .None)
+                let b = Kit.button(class(c"PlasmaLink"), str_of(t.title), .None, .None)
                 Kit.set_bordered(b, false)
                 Kit.set_font(b, font(if i == chosen { .Headline } else { .Body }))
                 Kit.set_tint(b, color(if i == chosen { .Accent } else { .Secondary }))
@@ -262,7 +284,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spacing(row, 8.0)
             Kit.add_arranged(row, draw(plasma.View.Image { symbol: s, color: tone, spoken: spoken.clone() }, mut p))
             let b = plasma.Button.new(if title == "" { "More" } else { title }, message)
-            let name = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
+            let name = Kit.button(class(c"PlasmaLink"), str_of(b.title()), .None, .None)
             Kit.set_bordered(name, false)
             // Without a colour of its own, a title without a border looks disabled.
             Kit.set_tint(name, color(.Label))
@@ -277,6 +299,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.add_arranged(row, gap)
             if note != "" { Kit.add_arranged(row, words(note, .Callout, .Secondary, false)) }
             Kit.add_arranged(row, draw(plasma.View.Image { symbol: .Forward, color: .Secondary, spoken: .Decorative }, mut p))
+            cover(row, row, plasma.Button.new(if title == "" { "More" } else { title }, message), title, false, mut p)
             row
         }
         .Steps { items } => {
@@ -325,7 +348,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 Kit.set_alignment(title, 5)
                 Kit.set_spacing(title, 4.0)
                 let b = plasma.Button.new(l.title, l.message)
-                let name = Kit.button(class(c"NSButton"), str_of(b.title()), .None, .None)
+                let name = Kit.button(class(c"PlasmaLink"), str_of(b.title()), .None, .None)
                 Kit.set_bordered(name, false)
                 Kit.set_tint(name, color(.Label))
                 Kit.set_font(name, font(.Headline))
@@ -335,6 +358,9 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 Kit.add_arranged(title, name)
                 if l.note != "" { let n = words(l.note, .Footnote, .Secondary, false); Kit.set_break(n, 4); Kit.add_arranged(title, n) }
                 let row = table_row(title)
+                let whole = plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message)
+                cover(row, row, whole, "", true, mut p)
+                cover(row, title, whole, l.title, false, mut p)
                 for i in 0..l.cells.len() {
                     let said = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
                     match l.cells[i] {
@@ -342,11 +368,13 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                             // A dot that leads somewhere is a plain button with the dot as its picture.
                             let dot = match message {
                                 .Some(m) => {
-                                    let b = Kit.button(class(c"NSButton"), str_of(""), .None, .None)
+                                    let b = Kit.button(class(c"PlasmaLink"), str_of(""), .None, .None)
                                     Kit.set_image(b, symbol(.Dot, "$said: $spoken"))
                                     Kit.set_image_position(b, 1)
                                     Kit.set_bordered(b, false)
                                     Kit.set_tint(b, color(tone))
+                                    Kit.set_active(Kit.exactly(Kit.width(b), CELL_WIDTH), true)
+                                    Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
                                     wire(b, plasma.Button.icon(.Dot, "$said: $spoken", m), mut p)
                                     b
                                 }
@@ -355,7 +383,11 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                             Kit.set_tip(dot, str_of("$said: $spoken"))
                             Kit.add_arranged(row, centered(dot))
                         }
-                        .Words { text } => Kit.add_arranged(row, centered(words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false)))
+                        .Words { text } => {
+                            let cell = centered(words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false))
+                            Kit.add_arranged(row, cell)
+                            cover(row, cell, whole, "", false, mut p)
+                        }
                     }
                 }
                 rows.push(draw(.Divider, mut p))
@@ -400,7 +432,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let row = make(c"NSStackView")
             Kit.set_way(row, 0)
             Kit.set_alignment(row, 10)
-            Kit.set_spacing(row, 14.0)
+            Kit.set_spacing(row, 6.0)
             for i in 0..items.len() {
                 let t = items[i]
                 if t.apart && i > 0 {
@@ -410,13 +442,25 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                     Kit.set_active(Kit.exactly(Kit.height(rule), 12.0), true)
                     Kit.add_arranged(row, rule)
                 }
-                let b = Kit.button(class(c"NSButton"), str_of(t.title), .None, .None)
+                if t.lead != "" { Kit.add_arranged(row, words(t.lead, .Callout, .Secondary, false)) }
+                let b = Kit.button(class(c"PlasmaLink"), str_of(t.title), .None, .None)
                 Kit.set_bordered(b, false)
                 Kit.set_font(b, font(.Callout))
                 Kit.set_tint(b, color(if t.on { .Accent } else { .Secondary }))
                 if t.caret is .Some(up) { Kit.set_image(b, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down }, "")); Kit.set_image_position(b, 3) }
+                else if t.on { Kit.set_image(b, symbol(.Check, "")); Kit.set_image_position(b, 2) }
+                Kit.set_image_near(b, true)
                 Kit.set_resist(b, 250.0, 0)
                 Kit.set_break(b, 4)
+                // A pill behind the ones that are on. The others take as much room, so nothing moves far.
+                let size = Kit.natural(b)
+                Kit.set_active(Kit.exactly(Kit.width(b), size.width + 18.0), true)
+                Kit.set_active(Kit.exactly(Kit.height(b), PILL), true)
+                Kit.set_layered(b, true)
+                if t.on {
+                    Kit.set_corner(Kit.layer(b), PILL / 2.0)
+                    Kit.set_fill_color(Kit.layer(b), Kit.cg_color(Kit.faint(color(.Accent), 0.2)))
+                }
                 wire(b, plasma.Button.new(if t.title == "" { "More" } else { t.title }, t.message), mut p)
                 Kit.set_spoken(b, .Some(str_of(t.said(label))))
                 Kit.set_tip(b, str_of(t.said(label)))
@@ -435,7 +479,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let head = make(c"NSStackView")
             Kit.set_way(head, 0)
             Kit.set_spacing(head, 8.0)
-            let b = Kit.button(class(c"NSButton"), str_of(title), .None, .None)
+            let b = Kit.button(class(c"PlasmaLink"), str_of(title), .None, .None)
             Kit.set_bordered(b, false)
             Kit.set_font(b, font(.Title3))
             Kit.set_tint(b, color(.Label))
@@ -450,6 +494,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let gap = make(c"NSView")
             Kit.set_hug(gap, 1.0, 0)
             Kit.add_arranged(head, gap)
+            cover(head, head, plasma.Button.new(if title == "" { "More" } else { title }, message), "", false, mut p)
             Kit.add_arranged(column, head)
             Kit.set_active(Kit.pin(Kit.width(head), Kit.width(column), 0.0), true)
             if open && items.len() > 0 {

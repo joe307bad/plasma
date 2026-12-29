@@ -180,6 +180,10 @@ pub extern service Kit {
 
     @objc("glassButtonConfiguration") fn glass(c: Obj) -> Obj
     @objc("plainButtonConfiguration") fn plain(c: Obj) -> Obj
+    @objc("tintedButtonConfiguration") fn pill(c: Obj) -> Obj
+    @objc("setCornerStyle:") fn set_corners(c: Obj, style: i64)
+    @objc("background") fn backing(c: Obj) -> Obj
+    @objc("setBackgroundInsets:") fn set_inside(c: Obj, move i: Insets)
     @objc("setImagePlacement:") fn set_image_side(c: Obj, edge: u64)
     @objc("setImagePadding:") fn set_image_gap(c: Obj, points: f64)
     @objc("setBaseForegroundColor:") fn set_text_color_base(c: Obj, color: Obj)
