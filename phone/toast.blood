@@ -62,9 +62,10 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.set_auto(glass, false)
     Kit.add_view(w, glass)
     let safe = Kit.safe_area(w)
-    // Above the tab bar, if there is one.
-    let lift = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(_) { -64.0 } else { -12.0 }
-    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(safe), lift), true)
+    // Above the tab bar, if there is one, wherever this iPhone has it: its height and its distance
+    // from the edge differ between models.
+    let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { Kit.top(Kit.tab_bar(tabs)) } else { Kit.bottom(safe) }
+    Kit.set_active(Kit.pin(Kit.bottom(glass), under, -12.0), true)
     Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(safe), 0.0), true)
     Kit.set_active(Kit.beyond(Kit.leading(glass), Kit.leading(safe), 16.0), true)
     Kit.set_active(Kit.within(Kit.trailing(glass), Kit.trailing(safe), -16.0), true)
