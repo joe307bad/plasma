@@ -231,6 +231,9 @@ pub struct Live { pub title: str, pub message: Option<Msg> = .None, pub on: bool
 pub struct Screen {
     pub title: str
     pub subtitle: str = ""
+    /// On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not on
+    /// lines of their own below them. For short ones: there is less room. A Mac always has them so.
+    pub title_in_bar: bool = false
     /// The app's main views, the same on every screen, and which one this belongs to.
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0

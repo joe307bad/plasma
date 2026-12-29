@@ -83,6 +83,7 @@ pub extern service Kit {
     @objc("viewControllers") fn roots(t: Obj) -> Obj
     @objc("setSelectedIndex:") fn set_tab(t: Obj, i: u64)
     @objc("initWithTitle:image:tag:") fn init_tab(i: Obj, title: Obj, image: Option<Obj>, tag: i64) -> Obj
+    @objc("tabBar") fn tab_bar(t: Obj) -> Obj
     @objc("setTabBarItem:") fn set_tab_item(c: Obj, i: Obj)
     @objc("navigationBar") fn bar(n: Obj) -> Obj
     @objc("setPrefersLargeTitles:") fn set_large(b: Obj, yes: bool)
@@ -147,6 +148,7 @@ pub extern service Kit {
     @objc("setAxis:") fn set_axis(s: Obj, way: i64)
     @objc("setAlignment:") fn set_alignment(s: Obj, a: i64)
     @objc("setSpacing:") fn set_spacing(s: Obj, points: f64)
+    @objc("setCustomSpacing:afterView:") fn set_space_after(s: Obj, points: f64, v: Obj)
     @objc("addArrangedSubview:") fn add_arranged(s: Obj, v: Obj)
     @objc("setLayoutMarginsRelativeArrangement:") fn use_margins(s: Obj, yes: bool)
     @objc("setDirectionalLayoutMargins:") fn set_margins(s: Obj, move i: Insets)
@@ -160,6 +162,7 @@ pub extern service Kit {
     @objc("setTintColor:") fn set_tint(o: Obj, c: Obj)
     @objc("preferredFontForTextStyle:") fn font(c: Obj, style: Obj) -> Obj
     @objc("configurationWithTextStyle:") fn symbol_size(c: Obj, style: Obj) -> Obj
+    @objc("setPreferredSymbolConfigurationForImage:") fn set_look_symbol_size(look: Obj, c: Obj)
     @objc("setPreferredSymbolConfiguration:") fn set_symbol_size(v: Obj, c: Obj)
     @objc("labelColor") fn color_label(c: Obj) -> Obj
     @objc("secondaryLabelColor") fn color_secondary(c: Obj) -> Obj
@@ -188,6 +191,7 @@ pub extern service Kit {
     @objc("setBackgroundInsets:") fn set_inside(c: Obj, move i: Insets)
     @objc("setImagePlacement:") fn set_image_side(c: Obj, edge: u64)
     @objc("setImagePadding:") fn set_image_gap(c: Obj, points: f64)
+    @objc("setTitlePadding:") fn set_title_gap(c: Obj, points: f64)
     @objc("setBaseForegroundColor:") fn set_text_color_base(c: Obj, color: Obj)
     @objc("setContentInsets:") fn set_insets(c: Obj, move i: Insets)
     @objc("setContentHorizontalAlignment:") fn set_across(b: Obj, how: i64)
