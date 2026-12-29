@@ -112,6 +112,8 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
     if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
+    // UINavigationItemLargeTitleDisplayModeInline.
+    if s.title_in_bar { Kit.set_title_mode(item, 3) }
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }

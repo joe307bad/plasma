@@ -13,6 +13,7 @@ The description of a screen. `caps: []`, no FFI.
 pub struct Screen {
     pub title: str
     pub subtitle: str = ""
+    pub title_in_bar: bool = false
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0
     pub back: Option<Msg> = .None
