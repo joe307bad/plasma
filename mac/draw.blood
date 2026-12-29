@@ -447,7 +447,6 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 Kit.set_font(b, font(.Callout))
                 Kit.set_tint(b, color(if t.on { .Label } else { .Secondary }))
                 if t.caret is .Some(up) { Kit.set_image(b, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down }, "")); Kit.set_image_position(b, 3) }
-                else if t.on { Kit.set_image(b, symbol(.Check, "")); Kit.set_image_position(b, 2) }
                 Kit.set_image_near(b, true)
                 Kit.set_resist(b, 250.0, 0)
                 Kit.set_break(b, 4)

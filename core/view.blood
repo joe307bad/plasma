@@ -158,8 +158,7 @@ pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words {
 @derive(Eq, Show)
 pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
 
-/// One word of `Links`. `on` ones stand out on a tinted pill, with a check mark or, for the sort in
-/// use, a caret, so that colour isn't all that says it. `caret` is for the sort in use: `.Some(true)` runs up,
+/// One word of `Links`. `on` ones stand out on a tinted pill. `caret` is for the sort in use: `.Some(true)` runs up,
 /// smallest or oldest first, and `.Some(false)` down. `apart` leaves room before it, where another
 /// kind of choice begins, and `lead` says there what it is, such as "Sort by".
 @derive(Eq, Show)
