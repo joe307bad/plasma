@@ -127,6 +127,27 @@ A table's line slides to the left on an iPhone
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
 
+A page on an iPhone is drawn whole when it is drawn again while it opens
+    [Documentation]    Its data may change at that very moment. A debugger reads the room around the screens that UIKit is
+    ...                given at each drawing, as a wrong number there broke a page only now and then. A line with nowhere
+    ...                to go, left from an earlier drawing, doesn't hold the app up either.
+    [Tags]    case:plasma/production/phone
+    ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
+    Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
+    Build The iPhone Tour
+    ${r}=    Run Process    xcrun    python3    .garden/tests/opening.py    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}    cwd=${ROOT}    stderr=STDOUT    timeout=600s
+    Log    ${r.stdout}
+    Should Contain    ${r.stdout}    opening: ok
+    Log    <img src="${SHOTS}/tour-iphone-again.png" width="300">    html=yes
+
+The system is given what it asks for, not where it is
+    [Documentation]    Every UIKit and AppKit function that is given a rectangle, a size or the like is given its numbers.
+    ...                Without `move` it gets a pointer, reads other numbers, and mostly seems to work.
+    [Tags]    case:plasma/production/phone    case:plasma/production/mac
+    ${r}=    Run Process    python3    .garden/tests/bindings.py    phone    mac    cwd=${ROOT}    stderr=STDOUT
+    Log    ${r.stdout}
+    Should Contain    ${r.stdout}    bindings: ok
+
 The iPhone's layout is checked whichever folder the results go to
     [Documentation]    A simulator can't write to /private/tmp or $TMPDIR, where agents keep their files. The audit
     ...                finishes there all the same, and its logs are there afterwards. The test above does it in the project.
