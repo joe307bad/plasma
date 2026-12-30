@@ -280,8 +280,10 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let each = Kit.subitems(g)
             for i in 0..std.num.min(s.tabs.len(), Kit.count(each)) {
                 let t = s.tabs[i]
-                if !t.compact { continue }
                 let item = Kit.at(each, i)
+                // A press sends the segment instead of the group.
+                Kit.set_tag(item, TAB)
+                if !t.compact { continue }
                 Kit.set_image(item, symbol(t.symbol, t.title))
                 Kit.set_title(item, str_of(""))
                 Kit.set_tip(item, str_of(t.title))
@@ -599,8 +601,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             on(mut state, s.places[at].message)
             changed = true
         }
-        // Which view the switch shows, read from the switch itself: before macOS 26 a press sends
-        // the segment, which has no tag, instead of the group.
+        // Which view the switch shows, read from the switch itself.
         if w.tabs is .Some(g) {
             let t = Kit.tab(g)
             if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
@@ -638,8 +639,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 continue
             }
             if tag == TAB {
-                let t = Kit.tab(Kit.at(w.queue, i))
-                if t >= 0 && t.to_u64() < s.tabs.len() { on(mut state, s.tabs[t.to_u64()].message); changed = true }
+                // Another view was heard above. The one that shows, pressed again, leads to its first page.
+                let t = if w.tabs is .Some(g) { Kit.tab(g) } else { -1 }
+                if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() == s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
                 continue
             }
             let control = Kit.at(w.queue, i)
