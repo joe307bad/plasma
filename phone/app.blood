@@ -63,7 +63,28 @@ pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.forget(
 /// to the app was opened while it ran. `work` does slow work, on a thread of its own, when a screen's
 /// `work` asks for it: `@c_fn("NAME") pub fn work(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, job: plasma.phone.Obj)`.
 /// `job_of` says what to do, `tell` tells the app how it goes, and `wanted` whether to go on.
-pub struct Callbacks { pub linked: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub opened: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Obj)>, pub pressed: std.ffi.CFn<fn(Obj, Sel, Obj)>, pub chosen: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub work: Option<std.ffi.CFn<fn(Obj, Sel, Obj)>> = .None }
+pub struct Callbacks { pub linked: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub opened: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Obj)>, pub pressed: std.ffi.CFn<fn(Obj, Sel, Obj)>, pub chosen: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub work: Option<std.ffi.CFn<fn(Obj, Sel, Obj)>> = .None, pub worked: Option<std.ffi.CFn<fn(Obj, Sel, Obj)>> = .None }
+
+/// Has the app's `worked` callback called with `m` and `words` on a thread of its own, for what takes long
+/// and belongs to no screen, such as asking a server now and then. There it reads them with `job`, and must leave the screen alone: it says how it
+/// went with `answer`.
+pub fn beside(this: Obj, m: plasma.Msg, words: str) needs { Kit } { Kit.beside(this, Kit.sel(c"plasmaBeside:"), noted(m, words)) }
+pub fn job(o: Obj) -> (plasma.Msg, str) needs { Kit } { (unpacked(Kit.at(o, 0)), told(.Some(Kit.at(o, 1)))) }
+
+/// Has the app told `m`, as if it had been pressed, from any thread; `words_with` reads what came with it.
+pub fn answer(this: Obj, m: plasma.Msg, words: str) needs { Kit } {
+    let pool = Kit.pool_push()
+    Kit.on_main(this, Kit.sel(c"plasmaPress:"), noted(m, words), false)
+    Kit.pool_pop(pool)
+}
+pub fn words_with(control: Obj) -> str needs { Kit } { if Kit.is_kind(control, class(c"NSArray")) { told(.Some(Kit.at(control, 1))) } else { "" } }
+
+fn noted(m: plasma.Msg, words: str) -> Obj needs { Kit } {
+    let all = make(c"NSMutableArray")
+    Kit.push(all, packed(m))
+    Kit.push(all, str_of(words))
+    all
+}
 
 /// Starts the app; UIKit never returns from this. Info.plist names `PlasmaScene`.
 pub fn start(c: Callbacks) -> i32 needs { Kit } {
@@ -78,6 +99,9 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_choose(s, Kit.sel(c"scene:openURLContexts:"), c.linked, c"v@:@@")
         let _ = Kit.add_press(s, Kit.sel(c"sceneWillEnterForeground:"), Kit.awake_cb(), c"v@:@")
         let _ = Kit.add_press(s, Kit.sel(c"plasmaPress:"), c.pressed, c"v@:@")
+        // A page that scrolls may need more of its lines: `message_of` adds them.
+        let _ = Kit.add_press(s, Kit.sel(c"scrollViewDidScroll:"), c.pressed, c"v@:@")
+        if c.worked is .Some(f) { let _ = Kit.add_press(s, Kit.sel(c"plasmaBeside:"), f, c"v@:@") }
         if c.work is .Some(f) { let _ = Kit.add_press(s, Kit.sel(c"plasmaWork:"), f, c"v@:@") }
         let _ = Kit.add_count(s, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.rows_cb(), c"q@:@q")
         let _ = Kit.add_cell(s, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.row_cb(), c"@@:@@")
@@ -109,6 +133,11 @@ pub fn here(this: Obj) -> Option<plasma.Msg> needs { Kit } {
     let n = Kit.value(Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaHere")) ?? return .None)
     .Some(plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff })
 }
+
+/// Words that belong to the screen on top, such as what it shows by name: its message may mean something else
+/// once there is new data. They go when it does.
+pub fn keep(this: Obj, words: str) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { Kit.attach(Kit.top_controller(nav), Kit.sel(c"plasmaKept"), .Some(str_of(words)), 1) } }
+pub fn kept(this: Obj) -> str needs { Kit } { told(Kit.attached(Kit.top_controller(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return ""), Kit.sel(c"plasmaKept"))) }
 
 fn packed(m: plasma.Msg) -> Obj needs { Kit } { Kit.number(class(c"NSNumber"), m.kind.to_u64() << 32 | m.arg & 0xffffffff) }
 fn unpacked(n: Obj) -> plasma.Msg needs { Kit } { let v = Kit.value(n); plasma.Msg { kind: (v >> 32).to_u32(), arg: v & 0xffffffff } }
@@ -143,7 +172,16 @@ pub fn first_link(options: Obj) -> Option<str> needs { Kit } { link_of(Kit.conte
 /// What the pressed control means, or nothing if the screen has changed since.
 pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // Not a control but the message itself: see `keep_fresh`.
-    if Kit.is_kind(control, class(c"NSNumber")) { return .Some(unpacked(control)) }
+    if Kit.is_kind(control, class(c"NSNumber")) { return clicked(this, unpacked(control)) }
+    // What was done beside the app: see `answer`.
+    if Kit.is_kind(control, class(c"NSArray")) { return .Some(unpacked(Kit.at(control, 0))) }
+    // A screen that opened a moment ago, or is scrolled, with lines left to make.
+    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
+    if Kit.is_kind(control, class(c"UIScrollView")) {
+        let c = on_top(this) ?? return .None
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {} }
+        return .None
+    }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
     // While a line is slid aside, a tap anywhere else only puts it back.
     if Kit.attached(this, Kit.sel(c"plasmaOpen")) is .Some(open) {
@@ -186,12 +224,15 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaMessages"), .Some(messages), 1)
     Kit.attach(c, Kit.sel(c"plasmaStill"), .Some(str_of(still)), 1)
     Kit.attach(c, Kit.sel(c"plasmaMoving"), .Some(moving), 1)
+    let (later, parts) = (make(c"NSMutableArray"), make(c"NSMutableArray"))
+    Kit.attach(c, Kit.sel(c"plasmaLater"), .Some(later), 1)
+    Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
     let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
     let fields = make(c"NSMutableDictionary")
-    let p = Pressables { target: this, messages, moving, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary") }
+    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary") }
     Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
@@ -245,11 +286,12 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
     Kit.set_margins(body, Insets { top: 16.0, leading: 20.0, bottom: 32.0, trailing: 20.0 })
+    Kit.attach(c, Kit.sel(c"plasmaStack"), .Some(body), 1)
     for v in s.body {
-        let drawn = draw(v, p)
-        Kit.add_arranged(body, drawn)
-        // Links have room of their own above and below, and belong to what follows them.
-        if v is .Links { .. } { Kit.set_space_after(body, 4.0, drawn) }
+        let part = make(c"NSMutableArray")
+        Kit.push(part, draw(v, p))
+        if v is .Links { .. } { Kit.push(part, str_of("close")) }
+        Kit.push(parts, part)
     }
     let tap = ours(Kit.init_gesture(Kit.alloc(class(c"UITapGestureRecognizer")), this, Kit.sel(c"plasmaClose:")))
     Kit.set_takes(tap, false)
@@ -266,8 +308,40 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
     }
     Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
-    if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
-    if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) { let _ = Kit.take_focus(box) } }
+    // As much as fills the screen, before it shows.
+    let more = Kit.count(parts) > 0
+    for _ in 0..FIRST_PARTS { add_part(c) }
+    while more && nears_end(c, 1.0) { more = grow(this, c, MORE_LINES) }
+    if at is .Some(was) {
+        Kit.lay_out(page)
+        while more && Kit.bounds(body).height < was.height + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
+        Kit.scroll_to(scroll, was)
+    }
+    if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
+        // It takes the keyboard only once it is on the page.
+        while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) }
+        let _ = Kit.take_focus(box)
+    } }
+    if more { grow_soon(this, c) }
+}
+
+/// Whether what is still to be added belongs less than so many screens below the top of what shows. The rest
+/// waits until somebody scrolls there: every line would make every page that slides over this one slower.
+fn nears_end(c: Obj, screens: f64) -> bool needs { Kit } {
+    let later = Kit.attached(c, Kit.sel(c"plasmaLater")) ?? return false
+    if Kit.count(later) + Kit.count(Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return false) == 0 { return false }
+    let scroll = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return false
+    Kit.lay_out(scroll)
+    let (card, seen) = (if lines_next(c) { Kit.at(Kit.at(later, 0), 0) } else { Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return false }, Kit.bounds(scroll))
+    let at = Kit.in_view(card, Kit.bounds(card), .Some(scroll))
+    at.y + at.height < seen.y + screens * seen.height
+}
+
+/// The next lines come once the screen shows, a few at a time, also while a finger scrolls.
+fn grow_soon(this: Obj, c: Obj) needs { Kit } {
+    let modes = make(c"NSMutableArray")
+    Kit.push(modes, str_of("kCFRunLoopCommonModes"))
+    Kit.later_always(this, Kit.sel(c"plasmaPress:"), c, 0.0, modes)
 }
 
 fn edges(a: Obj, b: Obj) needs { Kit } {
@@ -497,6 +571,10 @@ fn type_as_asked(this: Obj, text: Obj) needs { Kit } {
     let fields = Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaFields")) ?? return
     if Kit.get(fields, str_of("")) is .Some(box) { Kit.set_text(box, text) }
 }
+/// The same with `-PlasmaType`'s text, while clicks are timed.
+fn fill_field(this: Obj) needs { Kit } {
+    type_as_asked(this, Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaType")) ?? return)
+}
 
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the
 /// screen's field, or searches its list, and does what a button with a message of that kind would. `-PlasmaChoose
@@ -513,6 +591,7 @@ pub fn act_as_asked(this: Obj) needs { Kit } {
             if words.len() == 1 { Kit.later(this, Kit.sel(c"plasmaPress:"), a, 0.0) } else if i < Kit.count(a) { Kit.choose(Kit.at(a, i), .None, .None) }
         }
     }
+    click_soon(this, 0)
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }
 }

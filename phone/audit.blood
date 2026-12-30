@@ -69,8 +69,9 @@ fn parts(v: Obj, depth: u64) -> str needs { Kit } {
 pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return ["there is no screen"]
     let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return ["there is no window"]
-    Kit.lay_out(w)
     let top = on_top(this) ?? return ["there is no screen"]
+    while grow(this, top, MORE_LINES) {}
+    Kit.lay_out(w)
     let page = Kit.view(top)
     Kit.lay_out(page)
     let a = Audit {}

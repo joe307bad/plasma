@@ -248,6 +248,12 @@ pub extern service Kit {
     @objc("separatorColor") fn color_line(c: Obj) -> Obj
     @objc("systemGroupedBackgroundColor") fn color_page(c: Obj) -> Obj
     @objc("secondarySystemGroupedBackgroundColor") fn color_card(c: Obj) -> Obj
+    @objc("size") fn image_size(i: Obj) -> Size
+    @objc("drawInRect:") fn draw_image(i: Obj, move at: Rect)
+    @objc("imageWithRenderingMode:") fn as_template(i: Obj, mode: i64) -> Obj
+    fn begin_picture(move size: Size, solid: bool, scale: f64) = "UIGraphicsBeginImageContextWithOptions"
+    fn picture() -> Option<Obj> = "UIGraphicsGetImageFromCurrentImageContext"
+    fn end_picture() = "UIGraphicsEndImageContext"
     @objc("systemImageNamed:") fn symbol(c: Obj, name: Obj) -> Option<Obj>
     @objc("initWithImage:") fn init_image(v: Obj, i: Option<Obj>) -> Obj
     @objc("setProgress:") fn set_progress(p: Obj, v: f32)
@@ -275,7 +281,21 @@ pub extern service Kit {
 
     fn class_name(o: Obj) -> std.ffi.CStr = "object_getClassName"
     @objc("contentView") fn cell_view(c: Obj) -> Obj
+    /// In all the main loop's modes: with the plain one nothing happens while a finger scrolls.
+    @objc("performSelector:withObject:afterDelay:inModes:") fn later_always(o: Obj, s: Sel, with: Obj, seconds: f64, modes: Obj)
+    @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
+    @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
+    @objc("popViewControllerAnimated:") fn go_back(n: Obj, animated: bool) -> Option<Obj>
+    @objc("removeObjectAtIndex:") fn drop_at(a: Obj, i: u64)
+    @objc("flush") fn flush(c: Obj)
+    fn write(to: i32, bytes: [u8]) -> i64 = "write"
+    /// Nanoseconds of work the calling thread has done, with clock 16.
+    fn thread_time(clock: i32) -> u64 = "clock_gettime_nsec_np"
+    fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     @objc("layoutIfNeeded") fn lay_out(v: Obj)
+    @objc("isDescendantOfView:") fn is_within(v: Obj, all: Obj) -> bool
+    @objc("convertRect:toView:") fn in_view(v: Obj, move r: Rect, to: Option<Obj>) -> Rect
     @objc("subviews") fn subviews(v: Obj) -> Obj
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("sizeThatFits:") fn fits(v: Obj, move s: Size) -> Size
@@ -329,6 +349,8 @@ pub extern service Kit {
     @objc("setAccessibilityCustomActions:") fn set_spoken_actions(v: Obj, all: Obj)
     @objc("filledButtonConfiguration") fn filled(c: Obj) -> Obj
     @objc("setContentOffset:") fn scroll_to(s: Obj, move to: Size)
+    @objc("contentSize") fn content_size(s: Obj) -> Size
+    @objc("adjustedContentInset") fn room(s: Obj) -> Insets
     fn still() -> bool = "UIAccessibilityIsReduceMotionEnabled"
     @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)
     @objc("setMaximumValue:") fn set_most_f(s: Obj, v: f32)
@@ -341,8 +363,6 @@ pub extern service Kit {
     @objc("value") fn step_value(s: Obj) -> f64
     @objc("setStepValue:") fn set_step_by(s: Obj, v: f64)
 
-    fn pool_push() -> Pool = "objc_autoreleasePoolPush"
-    fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     @c_symbol("plasma_phone_list_parts") fn list_parts_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
     @c_symbol("plasma_phone_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
     @c_symbol("plasma_phone_list_title") fn list_title_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>
@@ -371,8 +391,6 @@ pub extern service Kit {
     @objc("traitCollectionWithPreferredContentSizeCategory:") fn traits_at(c: Obj, size: Obj) -> Obj
     @objc("preferredFontForTextStyle:compatibleWithTraitCollection:") fn font_at(c: Obj, style: Obj, traits: Obj) -> Obj
     @objc("respondsToSelector:") fn responds(o: Obj, s: Sel) -> bool
-    @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
-    @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
     @objc("allKeys") fn keys(d: Obj) -> Obj
     @objc("isFirstResponder") fn has_focus(v: Obj) -> bool
     @objc("becomeFirstResponder") fn take_focus(v: Obj) -> bool
