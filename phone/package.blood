@@ -7,7 +7,7 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
-            "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "displayMode", "isCollapsed", "showColumn:",
+            "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "setMinimumPrimaryColumnWidth:", "setMaximumPrimaryColumnWidth:", "setPreferredPrimaryColumnWidth:", "displayMode", "isCollapsed", "showColumn:",
             "sidebarCellConfiguration", "listSidebarCellConfiguration", "setBackgroundConfiguration:", "setSeparatorStyle:", "clearColor", "readableContentGuide",
             "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
             "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setFillColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:",
