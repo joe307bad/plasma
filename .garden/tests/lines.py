@@ -124,11 +124,10 @@ STANDS = words(number('(long)[found count]'), '@"lines, aside"', number('(long)(
 
 
 # What a finger finds in the second line: at its start, and on the dot that is pressed by itself.
-DOT = LINE + ('id theDot = (id)[(id)[all subviews] objectAtIndex:1]; struct Four d = (struct Four)[theDot bounds]; id w = (id)[all window]; '
-              'id onDot = (id)[w hitTest:(struct Two)[theDot convertPoint:(struct Two){d.width / 2, d.height / 2} toView:(id)w] withEvent:(id)nil]; '
-              'id onLine = (id)[w hitTest:(struct Two)[theLine convertPoint:(struct Two){20, 20} toView:(id)w] withEvent:(id)nil]; ')
-FOUND = words('(onDot == theDot ? @"dot" : @"something else")', '(onLine == theLine ? @"line" : @"something else")', number('(long)d.width'), '@"by"', number('(long)d.height'), '[theDot accessibilityLabel]')
-FOUND = (FOUND[0].replace('id w =', 'id said =').replace('[w addObject', '[said addObject'), FOUND[1].replace('[w ', '[said '))
+DOT = LINE + ('id theDot = (id)[(id)[all subviews] objectAtIndex:1]; struct Four dotBox = (struct Four)[theDot bounds]; id theWindow = (id)[all window]; '
+              'id onDot = (id)[theWindow hitTest:(struct Two)[theDot convertPoint:(struct Two){dotBox.width / 2, dotBox.height / 2} toView:theWindow] withEvent:(id)nil]; '
+              'id onLine = (id)[theWindow hitTest:(struct Two)[theLine convertPoint:(struct Two){20, 20} toView:theWindow] withEvent:(id)nil]; ')
+FOUND = words('(onDot == theDot ? @"dot" : @"something else")', '(onLine == theLine ? @"line" : @"something else")', number('(long)dotBox.width'), '@"by"', number('(long)dotBox.height'), '[theDot accessibilityLabel]')
 
 
 def drag(it, to):
