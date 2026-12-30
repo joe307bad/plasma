@@ -21,7 +21,9 @@ fn inspect(v: Obj, inside_of: str, width: f64, row: f64, mut a: Audit) needs { K
         a.texts += 1
         let text = told(Kit.text(v))
         let needs_size = Kit.fits(v, Size { width: box.width, height: 100000.0 })
-        if text != "" && (needs_size.height > box.height + 1.0 || needs_size.width > box.width + 1.0) { a.problems.push("\"$text\" is cut off") }
+        if text != "" && (needs_size.height > box.height + 1.0 || needs_size.width > box.width + 1.0) { a.problems.push("\"$text\" is cut off: it needs ${needs_size.width.to_i64()} by ${needs_size.height.to_i64()} points and has ${box.width.to_i64()} by ${box.height.to_i64()}, in $inside_of") }
+        // A place's name of one word stays whole. One that breaks only while it is open changes its row's height.
+        if inside_of.starts_with("sidebar") && !text.contains(" ") && Kit.fits(v, Size { width: 100000.0, height: 100000.0 }).width > box.width + 1.0 { a.problems.push("\"$text\" is broken in the middle, in $inside_of") }
         return
     }
     // A row is tapped as a whole, and its arrow is part of it.
