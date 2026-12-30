@@ -3,6 +3,7 @@
 [![ci](https://github.com/joe307bad/plasma/actions/workflows/ci.yml/badge.svg)](https://github.com/joe307bad/plasma/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Blood 0.0.23](https://img.shields.io/badge/Blood-0.0.23-8a2be2.svg)](https://github.com/anomalyco/blood)
+[![BloodPkg](https://bloodpkg.org/badge/joe307bad/plasma.svg)](https://bloodpkg.org/pkg/joe307bad/plasma/)
 
 **Native Mac and iPhone apps from one description of a screen, with Apple's Human Interface Guidelines enforced by the compiler.**
 
