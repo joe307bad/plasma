@@ -1,9 +1,12 @@
 /// `plasma.View`s as AppKit controls.
 namespace plasma.mac
 
-/// What a drawing pass collects: `tag - 1` indexes the button that was pressed.
+/// What a drawing pass collects: `tag - base - 1` indexes the button that was pressed. `fields` holds what
+/// can be typed in by its name, and `old` what was there before the page was drawn again. `named` is
+/// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, buttons: Vec<Press>, list: Option<Listed> = .None, moving: Vec<Moving> = [] }
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [] }
+struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
 
@@ -54,27 +57,59 @@ fn words(text: str, style: plasma.TextStyle, tone: plasma.Color, wraps: bool) ->
 /// pressed control to that array itself.
 fn wire(control: Obj, b: plasma.Button, mut p: Pressables) needs { Kit } {
     p.buttons.push(Press { message: b.message(), confirm: b.confirmation() })
-    Kit.set_tag(control, p.buttons.len().to_i64())
+    p.named.push(Named { name: b.title(), control })
+    Kit.set_tag(control, p.base + p.buttons.len().to_i64())
     Kit.set_target(control, .Some(p.queue))
     Kit.set_action(control, Kit.sel(c"addObject:"))
     Kit.set_enabled(control, b.is_enabled())
 }
 
 /// Points a control that sends a value at the queue; `meaning` reads the value once it is pressed.
-fn wire_message(control: Obj, m: plasma.Msg, mut p: Pressables) needs { Kit } {
+fn wire_message(control: Obj, name: str, m: plasma.Msg, mut p: Pressables) needs { Kit } {
+    p.named.push(Named { name: name.clone(), control })
     p.buttons.push(Press { message: m, confirm: .None })
-    Kit.set_tag(control, p.buttons.len().to_i64())
+    Kit.set_tag(control, p.base + p.buttons.len().to_i64())
     Kit.set_target(control, .Some(p.queue))
     Kit.set_action(control, Kit.sel(c"addObject:"))
 }
 
+/// The text in a field or an editor.
+fn text_in(box: Obj) -> str needs { Kit } { (Kit.utf8(if Kit.responds(box, Kit.sel(c"string")) { Kit.string_of(box) } else { Kit.value_of(box) }).to_str() ?? "").clone() }
+fn put_text_in(box: Obj, text: str) needs { Kit } { if Kit.responds(box, Kit.sel(c"string")) { Kit.set_string(box, str_of(text)) } else { Kit.set_typed(box, str_of(text)) } }
+
+/// Fills in what can be typed in and keeps it by its name. What somebody has typed stays when the page
+/// is drawn again, until the app reads it or gives the field something else: from then on it is
+/// the app's to keep.
+fn typable(box: Obj, label: str, value: str, mut p: Pressables) needs { Kit } {
+    let shown = value.clone()
+    if p.old is .Some(old) {
+        if Kit.get(old, str_of(label)) is .Some(was) {
+            let given = (Kit.utf8(Kit.attached(was, Kit.sel(c"plasmaGiven")) ?? str_of("")).to_str() ?? "").clone()
+            if given == value && Kit.attached(was, Kit.sel(c"plasmaRead")) is .None { shown = text_in(was) }
+        }
+    }
+    put_text_in(box, shown)
+    Kit.set_spoken(box, .Some(str_of(label)))
+    Kit.attach(box, Kit.sel(c"plasmaGiven"), .Some(str_of(value)), 1)
+    Kit.put(p.fields, box, str_of(label))
+    // Under no name, the last one: what `typed` reads.
+    Kit.put(p.fields, box, str_of(""))
+    p.named.push(Named { name: label.clone(), control: box })
+}
+
+/// A day as AppKit has it: the start of it in universal time, which the date picker is set to.
+fn date_for(d: plasma.Day) -> Obj needs { Kit } { Kit.date_of(class(c"NSDate"), d.seconds()) }
+
 /// What pressing `control`, tagged `tag`, means. A segment counts on from its control's tag, and a
 /// switch, slider or stepper sends what it is set to as the message's `arg`.
 fn meaning(control: Obj, tag: i64, p: Pressables) -> Option<Press> needs { Kit } {
-    let at = if Kit.is_kind(control, class(c"NSSegmentedControl")) { tag - 1 + Kit.segment(control) } else { tag - 1 }
+    let first = tag - p.base - 1
+    let at = if Kit.is_kind(control, class(c"NSSegmentedControl")) { first + Kit.segment(control) } else { first }
     if at < 0 || at.to_u64() >= p.buttons.len() { return .None }
     let hit = p.buttons[at.to_u64()].clone()
     if Kit.is_kind(control, class(c"NSSwitch")) { hit.message.arg = if Kit.state(control) > 0 { 1 } else { 0 } }
+    if Kit.is_kind(control, class(c"NSPopUpButton")) { hit.message.arg = std.num.max(Kit.chosen(control), 0).to_u64() }
+    if Kit.is_kind(control, class(c"NSDatePicker")) { hit.message.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
     if Kit.is_kind(control, class(c"NSSlider")) || Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
     .Some(hit)
 }
@@ -179,6 +214,8 @@ fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: P
     Kit.set_is_spoken(c, false)
     if tip != "" { Kit.set_tip(c, str_of(tip)) }
     wire(c, b, mut p)
+    // The keyboard goes to the title.
+    p.named.truncate(p.named.len() - 1)
     Kit.set_auto(c, false)
     if behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
     for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
@@ -203,7 +240,7 @@ fn behind_dot(cell: Obj, dot: Obj) needs { Kit } {
 }
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
-fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } | .List { .. } | .Drawing { .. } | .Progress { .. } => true, _ => false } }
+fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Menu { .. } | .Date { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } | .List { .. } | .Drawing { .. } | .Progress { .. } => true, _ => false } }
 
 fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p: Pressables) -> Obj needs { Kit } {
     let s = make(c"NSStackView")
@@ -278,18 +315,19 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             row
         }
         .Press { button } => press(button, mut p)
-        .Field { label, value, hint } => {
+        .Field { label, value, hint, kind } => {
             let all = make(c"NSStackView")
             Kit.set_way(all, 1)
             Kit.set_alignment(all, 5)
             Kit.set_spacing(all, 4.0)
             Kit.add_arranged(all, words(label, .Callout, .Secondary, true))
-            let box = make(c"NSTextField")
+            let box = make(if kind == .Secret { c"NSSecureTextField" } else { c"NSTextField" })
             Kit.set_font(box, font(.Body))
-            Kit.set_typed(box, str_of(value))
             Kit.set_hint(box, str_of(hint))
-            Kit.set_spoken(box, .Some(str_of(label)))
-            Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(box), 1)
+            // What the system offers to fill in, by the names NSTextContentType has.
+            let offers = match kind { .Name => "name", .Email => "email", .Secret => "password", .Words | .Web => "" }
+            if offers != "" { Kit.set_offers(box, str_of(offers)) }
+            typable(box, label, value, mut p)
             Kit.add_arranged(all, box)
             Kit.set_active(Kit.pin(Kit.width(box), Kit.width(all), 0.0), true)
             all
@@ -339,9 +377,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_rich_text(box, false)
             Kit.set_undo(box, true)
             Kit.set_font(box, font(.Body))
-            Kit.set_string(box, str_of(value))
-            Kit.set_spoken(box, .Some(str_of(label)))
-            Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(box), 1)
+            typable(box, label, value, mut p)
             Kit.add_arranged(all, scroll)
             Kit.set_active(Kit.pin(Kit.width(scroll), Kit.width(all), 0.0), true)
             Kit.set_active(Kit.exactly(Kit.height(scroll), 240.0), true)
@@ -495,8 +531,34 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let s = make(c"NSSwitch")
             Kit.set_state(s, if on { 1 } else { 0 })
             Kit.set_spoken(s, .Some(str_of(label)))
-            wire_message(s, message, mut p)
+            wire_message(s, label, message, mut p)
             setting(label, s, .None)
+        }
+        .Menu { label, options, chosen, message } => {
+            let menu = ours(Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, false))
+            // Through its menu: the button's own way of adding drops an item with the same title.
+            for o in options { let _ = Kit.add_command(Kit.menu_of(menu), str_of(o), .None, str_of("")) }
+            Kit.choose(menu, chosen.to_i64())
+            Kit.set_spoken(menu, .Some(str_of(label)))
+            wire_message(menu, label, message, mut p)
+            setting(label, menu, .None)
+        }
+        .Date { label, value, message, least, most } => {
+            let d = make(c"NSDatePicker")
+            // A field with a stepper, which opens a calendar; year, month and day.
+            Kit.set_picker_style(d, 0)
+            Kit.set_picker_parts(d, 0xe0)
+            Kit.set_picker_calendar(d, true)
+            Kit.set_calendar(d, Kit.calendar(class(c"NSCalendar"), str_of("gregorian")))
+            Kit.set_zone(d, Kit.zone(class(c"NSTimeZone"), 0))
+            if least is .Some(l) { Kit.set_first_date(d, date_for(l)) }
+            if most is .Some(m) { Kit.set_last_date(d, date_for(m)) }
+            Kit.set_date(d, date_for(value))
+            Kit.set_spoken(d, .Some(str_of(label)))
+            wire_message(d, label, message, mut p)
+            // Where `Change ...` in the menu bar finds it.
+            Kit.put(p.fields, d, str_of(label))
+            setting(label, d, .None)
         }
         .Links { label, items } => {
             let row = make(c"NSStackView")
@@ -585,7 +647,8 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             // A message for each segment: the control's tag is the first one's.
             let first = p.buttons.len() + 1
             for i in 0..options.len() { p.buttons.push(Press { message: plasma.Msg { kind: message.kind, arg: i }, confirm: .None }) }
-            Kit.set_tag(c, first.to_i64())
+            Kit.set_tag(c, p.base + first.to_i64())
+            p.named.push(Named { name: label.clone(), control: c })
             c
         }
         .Slider { label, value, least, most, reads, message } => {
@@ -594,7 +657,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_continuous(s, false)
             if most - least <= 20 { Kit.set_ticks(s, (most - least + 1).to_i64()); Kit.set_ticks_only(s, true) }
             Kit.set_spoken(s, .Some(str_of("$label: $reads")))
-            wire_message(s, message, mut p)
+            wire_message(s, label, message, mut p)
             let row = make(c"NSStackView")
             Kit.set_way(row, 0)
             Kit.set_spacing(row, 12.0)
@@ -616,7 +679,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_wraps(s, false)
             Kit.set_value(s, value.to_f64())
             Kit.set_spoken(s, .Some(str_of("$label: $reads")))
-            wire_message(s, message, mut p)
+            wire_message(s, label, message, mut p)
             setting(label, s, .Some(words(reads, .Body, .Secondary, false)))
         }
         .List { label, hint, items, chosen } => draw_list(label, hint, items, chosen, mut p)

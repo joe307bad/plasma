@@ -1,0 +1,121 @@
+*** Settings ***
+Documentation     Forms, choices, sheets and the keyboard, proved on the tour's Form. The tests use the app's own
+...               controls and menus through PLASMA_DO, behind all other windows and without the keyboard, and
+...               read back what the screen became. Each photographs the window with what stands over it.
+Library           Process
+Library           OperatingSystem
+Library           String
+Suite Setup       Prepare
+Test Teardown     Terminate All Processes
+
+*** Variables ***
+${ROOT}           ${CURDIR}/../..
+${TOUR}           ${ROOT}/target/tour-mac
+${SHOTS}          ${ROOT}/target/shots
+
+*** Test Cases ***
+A form has several fields, and room for long text
+    [Documentation]    Three fields are typed in, one of them over several lines. What was typed stays while
+    ...                a switch and a menu change the page, and each field is read by its name when it is saved.
+    [Tags]    case:plasma/production/fields
+    ${was}=    Use The Tour    form    fields
+    ...    type Title=Launch party; type Place=The roof; type Notes=Bring cake\\nand juice\\nand chairs; choose Actions/All day; choose Actions/Repeat/Every Week
+    Should Contain    ${was}    typed Title: Launch party
+    Should Contain    ${was}    typed Place: The roof
+    Should Contain    ${was}    typed Notes: Bring cake\nand juice\nand chairs
+    ${saved}=    Use The Tour    form    fields-saved
+    ...    type Title=Launch party; type Notes=Bring cake\\nand juice; choose Actions/Save; answer
+    Should Contain    ${saved}    subtitle: Saved
+    Should Contain    ${saved}    label: Title, value: Launch party
+    Should Contain    ${saved}    label: Notes, value: Bring cake\nand juice
+
+Switches, menus and dates can be chosen
+    [Documentation]    A switch is turned, a menu chosen from and two dates set, and an event can't end before it starts.
+    [Tags]    case:plasma/production/choices
+    ${was}=    Use The Tour    form    choices
+    ...    choose Actions/All day; choose Actions/Repeat/Every Month; date Starts=2027-03-01; date Ends=2027-03-04; choose Actions/Change Ends
+    Should Contain    ${was}    label: All day, on: true
+    Should Contain    ${was}    menu Actions/Repeat/Every Month (on)
+    Should Contain    ${was}    chosen: 3
+    Should Contain    ${was}    keyboard: Ends
+    Should Match Regexp    ${was}    label: Starts, value: Day \\{ number: 740346 \\}
+    Should Match Regexp    ${was}    label: Ends, value: Day \\{ number: 740349 \\}
+    ${early}=    Use The Tour    form    choices-early    date Ends=2027-03-04; date Starts=2027-05-01
+    Should Match Regexp    ${early}    label: Ends, value: Day \\{ number: 740407 \\}
+
+Sheets and alerts ask for what's needed
+    [Documentation]    A sheet asks for a guest and says when the name is missing, an alert asks before saving
+    ...                without guests, and clearing the form asks first and then empties what was typed too.
+    [Tags]    case:plasma/production/sheets
+    ${sheet}=    Use The Tour    form    sheet    type Title=Launch party; choose Actions/Add Guest; type Name=Ada; choose Actions/Comes as/Speaker
+    Should Contain    ${sheet}    Sheet { title: Add Guest
+    Should Contain    ${sheet}    keyboard: Name
+    Should Contain    ${sheet}    typed Title: Launch party
+    Should Contain    ${sheet}    menu Go/Welcome (dimmed)
+    ${missing}=    Use The Tour    guest    sheet-alert    choose Actions/Add
+    Should Contain    ${missing}    question: The guest needs a name
+    ${added}=    Use The Tour    form    sheet-added
+    ...    type Title=Launch party; choose Actions/Add Guest; choose Actions/Add; answer; type Name=Ada; choose Actions/Comes as/Speaker; choose Actions/Add
+    Should Contain    ${added}    text: Ada, speaker
+    Should Contain    ${added}    sheet: Option.None
+    Should Contain    ${added}    typed Title: Launch party
+    ${asks}=    Use The Tour    form    alert    type Title=Launch party; choose Actions/Save
+    Should Contain    ${asks}    question: Save without guests?
+    ${no}=    Use The Tour    form    alert-cancelled    type Title=Launch party; choose Actions/Save; cancel
+    Should Contain    ${no}    subtitle: Not saved yet
+    ${clear}=    Use The Tour    form    clear-asks    type Title=Launch party; choose Actions/Clear
+    Should Contain    ${clear}    typed Title: Launch party
+    ${kept}=    Use The Tour    form    clear-cancelled    type Title=Launch party; choose Actions/Clear; cancel
+    Should Contain    ${kept}    typed Title: Launch party
+    ${cleared}=    Use The Tour    form    clear-answered    type Title=Launch party; choose Actions/Clear; answer
+    Should Match Regexp    ${cleared}    (?m)^typed Title: $
+
+Everything on a Mac has a menu item or a key
+    [Documentation]    Plasma's tests check that every kind of control has a menu item. Here the menu bar of
+    ...                each screen has one for its controls, and choosing them does what the controls do.
+    [Tags]    case:plasma/production/keyboard
+    ${r}=    Run Process    blood    test    core    -k    menu item    cwd=${ROOT}    stderr=STDOUT
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    0
+    Should Contain    ${r.stdout}    picked=1
+    ${form}=    Use The Tour    form    keyboard-form    choose Actions/Edit Notes
+    Should Contain    ${form}    keyboard: Notes
+    FOR    ${item}    IN    View/Settings    Go/Back    Go/Welcome    Actions/Save    Actions/Clear    Actions/Edit Title    Actions/Edit Place    Actions/Edit Notes
+    ...    Actions/All day    Actions/Change Starts    Actions/Change Ends    Actions/Repeat/Never    Actions/Add Guest
+        Should Contain    ${form}    menu ${item}
+    END
+    ${controls}=    Use The Tour    controls    keyboard-controls    choose Actions/Add One; choose Actions/Count/Increase; choose Actions/Edit Your Name; type Your Name=Ada; choose Actions/Greet
+    Should Contain    ${controls}    2 of 10
+    Should Contain    ${controls}    Hello, Ada!
+    ${table}=    Use The Tour    table    keyboard-table    choose Actions/Tasks/Number; choose Actions/Task/Draw it on a Mac; choose Actions/Show/Left; choose Go/Sections; choose Actions/Sections/Notes; choose Go/Table
+    Should Contain    ${table}    title: Table, subtitle: 1 of 3 left
+    Should Contain    ${table}    menu Actions/Show/Left (on)
+    ${settings}=    Use The Tour    welcome    keyboard-settings    choose View/Settings; choose Actions/Remind me; choose Actions/Goal/Decrease
+    Should Contain    ${settings}    label: Remind me, on: false
+    Should Contain    ${settings}    label: Goal, value: 9
+
+*** Keywords ***
+Prepare
+    # Behind all others, and never with the keyboard: somebody may be working here.
+    Set Environment Variable    PLASMA_BEHIND    1
+    Create Directory    ${SHOTS}
+    ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
+    Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+
+Use The Tour
+    [Documentation]    Opens the tour at a place, takes the steps, photographs it and gives what it says it shows.
+    [Arguments]    ${place}    ${name}    ${steps}
+    ${said}=    Set Variable    ${SHOTS}/${name}.txt
+    Remove File    ${said}
+    Start Process    ${TOUR}    --show    ${place}    alias=${name}    env:PLASMA_DO=${steps}; say ${said}    stderr=${SHOTS}/${name}.err
+    Wait Until Created    ${said}    20s
+    Process Should Be Running    ${name}    a step couldn't be taken: see ${name}.err
+    # A sheet or an alert has come down by then.
+    Sleep    0.7s
+    ${pid}=    Get Process Id    ${name}
+    ${r}=    Run Process    python3    ${CURDIR}/photograph.py    ${pid}    ${SHOTS}/${name}.png    stderr=STDOUT
+    Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+    Log    <img src="${SHOTS}/${name}.png" width="700">    html=yes
+    Terminate Process    ${name}
+    ${text}=    Get File    ${said}
+    RETURN    ${text}

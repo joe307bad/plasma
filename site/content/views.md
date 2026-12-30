@@ -76,15 +76,63 @@ A row that leads to more about what it names, with a chevron. It is how an iPhon
 ## Fields and editors
 
 ```blood
-.Field { label: "Your Name", value: m.name.clone(), hint: "Ada" }
-.Editor { label: "Acceptance Criteria", value: m.criteria.clone() }
+.Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
+.Field { label: "Email", value: e.email.clone(), hint: "ada@example.com", kind: .Email }
+.Editor { label: "Notes", value: e.notes.clone() }
 ```
 
-A field is one line; an editor is several, such as Markdown. A screen has one of either at most. What it holds is read when something is pressed: on a Mac with `plasma.mac.typed()`, on an iPhone with `plasma.phone.typed(this)`. The tour reads it like this:
+A field is one line; an editor is several, such as notes or Markdown. A screen can have any number of them, each with its own name. `kind` says what is typed, which decides an iPhone's keyboard and what the system offers to fill in: `.Words`, `.Name`, `.Email`, `.Web` for addresses and code, which is the default, or `.Secret`, which hides it.
+
+What a field holds is read by its name when something is pressed: on a Mac with `plasma.mac.typed_in("Title")`, on an iPhone with `plasma.phone.typed_in(this, "Title")`. The tour says which fields a message needs, and reads them where it is drawn:
 
 ```blood
-if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
+for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
+tour.on(mut m, msg)
 ```
+
+What somebody typed stays while the rest of the screen changes, such as when a switch is turned. Two things end that:
+
+- **The app reads the field.** From then on the text is the app's to keep: drawn again, the field shows the `value` it is given. So keep what you read in the model, also when it isn't right yet.
+- **The app gives it something else**: another `value`, or for the whole screen another `draft` number, which starts every field afresh. The tour's Clear button does that.
+
+![The tour's form on a Mac](shot:tour-form)
+![The same form on an iPhone](shot:tour-iphone-form)
+
+## Menus and dates
+
+```blood
+.Menu { label: "Repeat", options: ["Never", "Every Day", "Every Week"], chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
+.Date { label: "Ends", value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
+```
+
+A menu is for one of any number of options; for up to five short ones, segments show them all at once. Choosing sends the option's number as `arg`. A date is a day without a time, from the system's calendar or typed. It sends the day's number, which `plasma.Day.from_number` turns back into a `Day`; `least` and `most` keep it in a range.
+
+`Day.new(2027, 1, 15)` is a day, and a day that doesn't exist is refused. `parts()` gives its year, month and day, and `iso()` and `Day.from_iso` write and read `2027-01-15`.
+
+## Sheets
+
+```blood
+if m.inviting {
+    s.sheet = .Some(plasma.Sheet.new("Add Guest", [
+        plasma.View.Field { label: "Name", value: "", hint: "Ada Lovelace", kind: .Name }
+        plasma.View.Menu { label: "Comes as", options: roles, chosen: m.role, message: plasma.Msg { kind: ROLE } }
+    ], plasma.Button.new("Add", plasma.Msg { kind: INVITED }), plasma.Msg { kind: NOT_NOW }))
+}
+```
+
+A screen's `sheet` asks for a few things before the app goes on. It takes a title, what it asks, the button that goes on, and what Cancel sends: a sheet without a way out doesn't compile. It is up for as long as the screen has it, so the app takes it away when one of the two messages arrives. Its fields are read like any others.
+
+![A sheet in the tour on a Mac](shot:tour-sheet)
+![The same sheet on an iPhone](shot:tour-iphone-sheet)
+
+## Alerts
+
+```blood
+s.alert = .Some(plasma.Alert.tells("The event needs a title", "Everyone who is invited sees it.", plasma.Msg { kind: UNDERSTOOD }))
+s.alert = .Some(plasma.Alert.asks("Save without guests?", "You can add guests later.", plasma.Button.new("Save", plasma.Msg { kind: SAVE_ANYWAY }), plasma.Msg { kind: UNDERSTOOD }))
+```
+
+`Alert.tells` has only OK. `Alert.asks` has a button that goes on, and Cancel. Either stands over the screen and its sheet until it is answered. For what can't be undone, use [`Button.destructive`](/buttons/), which asks by itself.
 
 ## Links and Fold
 

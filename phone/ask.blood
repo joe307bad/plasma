@@ -1,0 +1,118 @@
+/// What stands over a screen: its sheet, and the questions asked before going on. Menus are here too,
+/// as UIKit tells about a chosen item and an answered question in the same way.
+namespace plasma.phone
+
+/// Something was chosen from a menu, or a question was answered. It carries the scene and the message,
+/// which reaches the app like a press.
+@c_fn("plasma_phone_answer") pub fn answered(_block: Obj, chosen: Obj) needs { Calls } {
+    let this = Calls.attached(chosen, Calls.sel(c"plasmaScene")) ?? return
+    // A question has gone once it is answered: the same one may be asked again.
+    if Calls.attached(chosen, Calls.sel(c"plasmaAnswers")) is .Some(_) { Calls.attach(this, Calls.sel(c"plasmaAsking"), .None, 1); Calls.attach(this, Calls.sel(c"plasmaAlert"), .None, 1) }
+    if Calls.attached(chosen, Calls.sel(c"plasmaMeans")) is .Some(m) { Calls.later(this, Calls.sel(c"plasmaPress:"), m, 0.0) }
+}
+
+/// The block that calls `answered`.
+fn on_answer() -> Obj needs { Kit } {
+    // Its shape has to last as long as the block does, which is as long as the app: made once.
+    let holder = class(c"PlasmaScene")
+    if Kit.attached(holder, Kit.sel(c"plasmaBlock")) is .Some(b) { return b }
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    Kit.attach(holder, Kit.sel(c"plasmaShape"), .Some(shape), 1)
+    let b = Kit.block(Block { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.answer_cb(), shape: Kit.bytes(shape) })
+    Kit.attach(holder, Kit.sel(c"plasmaBlock"), .Some(b), 1)
+    b
+}
+fn means(item: Obj, m: plasma.Msg, this: Obj) needs { Kit } {
+    Kit.attach(item, Kit.sel(c"plasmaScene"), .Some(this), 0)
+    Kit.attach(item, Kit.sel(c"plasmaMeans"), .Some(packed(m)), 1)
+}
+
+/// The sheet, or without one the screen on top.
+fn on_top(this: Obj) -> Option<Obj> needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaSheet")) is .Some(c) { return .Some(c) }
+    .Some(Kit.top_controller(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None))
+}
+
+/// The name of the field that is being typed in, or nothing.
+fn label_in_use(fields: Obj) -> str needs { Kit } {
+    let names = Kit.keys(fields)
+    for i in 0..Kit.count(names) {
+        let name = Kit.at(names, i)
+        if Kit.get(fields, name) is .Some(box) { let label = told(.Some(name)); if label != "" && Kit.has_focus(box) { return label } }
+    }
+    ""
+}
+
+/// What a new question or sheet is shown over.
+fn under(this: Obj) -> Option<Obj> needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { return .Some(n) }
+    .Some(Kit.root(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return .None))
+}
+
+/// Shows a question as UIKit's own alert. Without `cancel`'s button there is only one answer.
+fn ask(this: Obj, question: str, detail: str, confirm: str, destroys: bool, yes: plasma.Msg, no: Option<plasma.Msg>, can_cancel: bool) needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(_) { return }
+    let a = Kit.alert(class(c"UIAlertController"), str_of(question), str_of(detail), 1)
+    if can_cancel {
+        let b = Kit.answer(class(c"UIAlertAction"), str_of("Cancel"), 1, on_answer())
+        if no is .Some(m) { means(b, m, this) } else { Kit.attach(b, Kit.sel(c"plasmaScene"), .Some(this), 0) }
+        Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
+        Kit.add_answer(a, b)
+    }
+    let b = Kit.answer(class(c"UIAlertAction"), str_of(confirm), if destroys { 2 } else { 0 }, on_answer())
+    means(b, yes, this)
+    Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
+    Kit.add_answer(a, b)
+    if !destroys { Kit.set_main_answer(a, b) }
+    Kit.attach(this, Kit.sel(c"plasmaAsking"), .Some(a), 1)
+    Kit.present(under(this) ?? return, a, true, .None)
+}
+
+/// Brings up the screen's sheet and alert, draws the sheet again, or takes away what the screen no
+/// longer has.
+fn show_asks(this: Obj, s: plasma.Screen) needs { Kit } {
+    let shown = told(Kit.attached(this, Kit.sel(c"plasmaAlert")))
+    let wanted = if s.alert is .Some(a) { "$a" } else { "" }
+    // An alert that the app took away by itself.
+    if shown != "" && shown != wanted {
+        if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(a) { Kit.dismiss(a, false, .None) }
+        Kit.attach(this, Kit.sel(c"plasmaAsking"), .None, 1)
+        Kit.attach(this, Kit.sel(c"plasmaAlert"), .None, 1)
+        shown = ""
+    }
+    show_sheet(this, s.sheet, s.alert is .None)
+    if s.alert is .Some(a) {
+        if shown == wanted { return }
+        ask(this, a.question(), a.detail(), a.confirm().title(), a.confirm().confirmation() is .Some(_), a.confirm().message(), a.cancel(), a.cancel() is .Some(_))
+        Kit.attach(this, Kit.sel(c"plasmaAlert"), .Some(str_of(wanted)), 1)
+    }
+}
+
+/// A sheet is a screen of its own over the others: Cancel and the button that goes on are in its bar,
+/// where Apple's own apps have them.
+fn show_sheet(this: Obj, sheet: Option<plasma.Sheet>, animated: bool) needs { Kit } {
+    let s = sheet ?? {
+        if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { Kit.dismiss(n, animated, .None) }
+        Kit.attach(this, Kit.sel(c"plasmaSheet"), .None, 1)
+        Kit.attach(this, Kit.sel(c"plasmaSheetBar"), .None, 1)
+        return
+    }
+    let body = plasma.Screen.new(if s.title() == "" { "More" } else { s.title() }, plasma.Primary.action(s.confirm()))
+    for v in s.body() { body.body.push(v.clone()) }
+    let up = Kit.attached(this, Kit.sel(c"plasmaSheet"))
+    let c = up ?? make(c"UIViewController")
+    fill(this, c, body)
+    let messages = Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return
+    let no = ours(Kit.init_bar_title(Kit.alloc(class(c"UIBarButtonItem")), str_of("Cancel"), 0, this, Kit.sel(c"plasmaPress:")))
+    Kit.push(messages, packed(s.cancel()))
+    Kit.set_tag(no, Kit.count(messages).to_i64())
+    Kit.set_left_button(Kit.item(c), no)
+    if up is .Some(_) { return }
+    let over = under(this) ?? return
+    let bar = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), c))
+    // Only its buttons put it away, so nothing typed is lost to a slip and the app always hears.
+    Kit.set_stays(bar, true)
+    Kit.attach(this, Kit.sel(c"plasmaSheet"), .Some(c), 1)
+    Kit.attach(this, Kit.sel(c"plasmaSheetBar"), .Some(bar), 1)
+    Kit.present(over, bar, true, .None)
+}

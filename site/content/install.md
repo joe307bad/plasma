@@ -79,7 +79,7 @@ Package {
 `allow_ffi` lets `plasma.mac` call AppKit, and `allow_callbacks` names the functions AppKit calls back: a table's rows, the toolbar's items and links opened from elsewhere. Blood refuses to build until both are granted, so no dependency reaches the system without your say. An iPhone app depends on `plasma.phone` the same way, with `path: "phone"` and:
 
 ```blood
-allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
+allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
 ```
 
 A version after v0.0.8 also draws lists and drawings, so it calls more. With one, add these to the names above:

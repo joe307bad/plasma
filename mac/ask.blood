@@ -1,0 +1,316 @@
+/// What stands over the page or beside it: the menu bar's items for a screen's controls, its sheet,
+/// and the questions asked before going on. None of them stops the event loop, so work goes on behind.
+namespace plasma.mac
+
+/// The tag of menu item `i` is `COMMAND + i`.
+const COMMAND: i64 = 6000000
+/// The tag of a question's first button; its Cancel is one more.
+const ANSWER: i64 = 7000000
+/// A sheet's controls count on from here.
+const SHEET: i64 = 8000000
+/// NSEventTypeKeyDown.
+const KEY_DOWN: u64 = 10
+
+fn pressables(queue: Obj, base: i64) -> Pressables needs { Kit } { Pressables { queue, base, buttons: [], fields: make(c"NSMutableDictionary"), old: .None, named: [] } }
+
+/// A question on screen: its window and the one it hangs from, its buttons, what each sends, and the
+/// screen's alert if it is that.
+@derive(Copy) struct Answers { window: Obj, over: Obj, yes: Obj, no: Option<Obj> }
+struct Asking { on_screen: Answers, confirm: plasma.Msg, cancel: Option<plasma.Msg>, alert: Option<plasma.Alert> }
+
+/// Where the keyboard is: the name of the control, which one of that name, and what is selected in it.
+struct Focus { name: str, nth: u64, selected: Option<Span> }
+
+fn focused(window: Obj) -> Option<Obj> needs { Kit } {
+    let r = Kit.first_responder(window) ?? return .None
+    // A field is typed in through an editor that the window's fields share.
+    if Kit.is_kind(r, class(c"NSTextView")) && Kit.is_shared_editor(r) { Kit.delegate_of(r) } else { .Some(r) }
+}
+fn has_focus(w: Window, control: Obj) -> bool needs { Kit } {
+    match focused(w.sheet ?? w.window) { .Some(f) => Kit.same(f, control), .None => false }
+}
+
+fn focus_of(window: Obj, p: Pressables) -> Option<Focus> needs { Kit } {
+    let control = focused(window) ?? return .None
+    let r = Kit.first_responder(window) ?? return .None
+    let selected: Option<Span> = if Kit.is_kind(r, class(c"NSTextView")) { .Some(Kit.selection(r)) } else { .None }
+    for i in 0..p.named.len() {
+        if !Kit.same(p.named[i].control, control) { continue }
+        let nth: u64 = 0
+        for j in 0..i { if p.named[j].name == p.named[i].name { nth += 1 } }
+        return .Some(Focus { name: p.named[i].name.clone(), nth, selected })
+    }
+    .None
+}
+
+/// Puts the keyboard back where it was, now that the controls are new ones.
+fn refocus(window: Obj, f: Focus, p: Pressables) needs { Kit } {
+    let left = f.nth
+    for n in p.named {
+        if n.name != f.name { continue }
+        if left > 0 { left -= 1; continue }
+        let _ = Kit.focus(window, n.control)
+        if f.selected is .Some(r) {
+            let editor = if Kit.is_kind(n.control, class(c"NSTextView")) { n.control } else if Kit.is_kind(n.control, class(c"NSTextField")) { Kit.editor_of(n.control) ?? return } else { return }
+            let most = Kit.length(Kit.string_of(editor))
+            let at = std.num.min(r.from, most)
+            Kit.select_text(editor, Span { from: at, count: std.num.min(r.count, most - at) })
+        }
+        return
+    }
+}
+
+/// Moves the keyboard to what is typed in or set under `label`, building the page as far as that.
+fn go_to(mut w: Window, s: plasma.Screen, body: Obj, label: str, mut p: Pressables) needs { Kit } {
+    if w.sheet is .None && field_named(label) is .None && w.built < s.body.len() {
+        add_parts(body, s.body.slice(w.built, s.body.len()), 20.0, mut p)
+        w.built = s.body.len()
+        Kit.lay_out(w.page)
+    }
+    let box = field_named(label) ?? {
+        // A list: what searches it, or its lines, which the arrow keys choose from.
+        if p.list is .Some(l) { if l.label == label { let _ = Kit.focus(w.window, l.search ?? l.table) } }
+        return
+    }
+    let _ = Kit.focus(w.sheet ?? w.window, box)
+    let _ = Kit.reveal(box, Kit.bounds(box))
+}
+
+/// Puts the menus for `s` between Edit and Window, when they aren't what is there already.
+fn fill_menus(mut w: Window, s: plasma.Screen) needs { Kit } {
+    let all = plasma.commands(s)
+    let wanted = "$all"
+    if wanted == w.menus { return }
+    w.menus = wanted
+    for _i in 0..w.own { Kit.remove_item(w.bar, Kit.item_at(w.bar, 2)) }
+    w.acts.clear()
+    w.own = all.len().to_i64()
+    for i in 0..all.len() {
+        let holder = make(c"NSMenuItem")
+        Kit.set_submenu(holder, menu_for(all[i].title, all[i].inside, w.queue, mut w.acts))
+        Kit.insert_item(w.bar, holder, 2 + i.to_i64())
+    }
+}
+fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<plasma.Act>) -> Obj needs { Kit } {
+    let menu = ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(title)))
+    Kit.set_autoenables(menu, false)
+    for c in items {
+        let i = Kit.add_command(menu, str_of(c.title), .None, str_of(c.key))
+        if c.act is .Opens { Kit.set_submenu(i, menu_for(c.title, c.inside, queue, mut acts)) } else {
+            Kit.set_tag(i, COMMAND + acts.len().to_i64())
+            Kit.set_target(i, .Some(queue))
+            Kit.set_action(i, Kit.sel(c"addObject:"))
+            acts.push(c.act.clone())
+        }
+        Kit.set_state(i, if c.on { 1 } else { 0 })
+        Kit.set_enabled(i, c.enabled)
+    }
+    menu
+}
+
+/// How wide a sheet is, and how tall what it asks may be before it scrolls.
+const SHEET_WIDTH: f64 = 460.0
+const SHEET_HEIGHT: f64 = 460.0
+
+/// Shows `next` over the window in place of `was`, or takes the sheet away.
+fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Sheet>, mut q: Pressables) needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let s = next ?? {
+        if w.sheet is .Some(old) {
+            // A question over the sheet goes with it.
+            if w.asking is .Some(a) { if Kit.same(a.on_screen.over, old) { close(mut w) } }
+            Kit.end_sheet(w.window, old)
+            Kit.hide(old, .None)
+            w.sheet = .None
+            for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
+        }
+        return
+    }
+    let same = if was is .Some(o) { o.title() == s.title() && w.sheet is .Some(_) } else { false }
+    let focus: Option<Focus> = .None
+    if w.sheet is .Some(old) { if same { focus = focus_of(old, q) } }
+    q.old = if same { .Some(q.fields) } else { .None }
+    Kit.attach(app, Kit.sel(c"plasmaOldSheetFields"), q.old, 1)
+    q.fields = make(c"NSMutableDictionary")
+    q.buttons.clear()
+    q.named.clear()
+    let all = make(c"NSStackView")
+    Kit.set_way(all, 1)
+    Kit.set_alignment(all, 5)
+    Kit.set_spacing(all, 16.0)
+    Kit.set_insets(all, Insets { top: 20.0, left: 20.0, bottom: 20.0, right: 20.0 })
+    Kit.set_active(Kit.exactly(Kit.width(all), SHEET_WIDTH), true)
+    Kit.add_arranged(all, words(s.title(), .Title3, .Label, true))
+    let inner = SHEET_WIDTH - 40.0
+    let asks: Vec<plasma.View> = []
+    for v in s.body() { asks.push(v.clone()) }
+    let body = stack(asks, true, 14.0, 0.0, mut q)
+    Kit.set_active(Kit.exactly(Kit.width(body), inner), true)
+    let tall = Kit.fitting(body).height
+    if tall > SHEET_HEIGHT {
+        let page = make(c"PlasmaPage")
+        for v in [page, body] { Kit.set_auto(v, false) }
+        Kit.add_view(page, body)
+        for (a, z) in [(Kit.top(body), Kit.top(page)), (Kit.leading(body), Kit.leading(page)), (Kit.trailing(body), Kit.trailing(page)), (Kit.bottom(body), Kit.bottom(page))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
+        let view = scroller(page)
+        Kit.set_active(Kit.exactly(Kit.height(view), SHEET_HEIGHT), true)
+        Kit.set_active(Kit.exactly(Kit.width(view), inner), true)
+        Kit.add_arranged(all, view)
+    } else { Kit.add_arranged(all, body) }
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_spacing(row, 10.0)
+    let gap = make(c"NSView")
+    Kit.set_hug(gap, 1.0, 0)
+    Kit.add_arranged(row, gap)
+    let no = press(plasma.Button.new("Cancel", s.cancel()), mut q)
+    // Escape, and Return.
+    Kit.set_key(no, str_of("\u{1b}"))
+    let yes = press(s.confirm(), mut q)
+    if s.confirm().confirmation() is .None { Kit.set_key(yes, str_of("\r")) }
+    Kit.add_arranged(row, no)
+    Kit.add_arranged(row, yes)
+    Kit.add_arranged(all, row)
+    Kit.set_active(Kit.exactly(Kit.width(row), inner), true)
+    Kit.attach(app, Kit.sel(c"plasmaSheetFields"), .Some(q.fields), 1)
+
+    let size = Kit.fitting(all)
+    let sheet = w.sheet ?? {
+        let new = ours(Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: SHEET_WIDTH, height: size.height }, 1, 2, false))
+        Kit.keep_when_closed(new, false)
+        Kit.set_key_loop(new, true)
+        new
+    }
+    Kit.set_content(sheet, all)
+    Kit.set_size(sheet, Size { width: SHEET_WIDTH, height: size.height })
+    if w.sheet is .None {
+        w.sheet = .Some(sheet)
+        // The app keeps it for as long as it is up.
+        Kit.attach(app, Kit.sel(c"plasmaSheet"), .Some(sheet), 1)
+        Kit.begin_sheet(w.window, sheet, .None)
+    }
+    if focus is .Some(f) { refocus(sheet, f, q); return }
+    // It opens ready to type in.
+    for n in q.named { if Kit.is_kind(n.control, class(c"NSTextField")) || Kit.is_kind(n.control, class(c"NSTextView")) { Kit.set_first_focus(sheet, n.control); let _ = Kit.focus(sheet, n.control); return } }
+}
+
+/// Puts a question over the sheet, or the window without one, as an NSAlert that hangs from it.
+fn question(w: Window, asks: str, detail: str, confirm: str, destroys: bool, can_cancel: bool) -> Answers needs { Kit } {
+    let a = make(c"NSAlert")
+    Kit.set_question(a, str_of(asks))
+    Kit.set_detail(a, str_of(detail))
+    let yes = Kit.add_answer(a, str_of(confirm))
+    Kit.set_destructive(yes, destroys)
+    let no: Option<Obj> = if can_cancel { .Some(Kit.add_answer(a, str_of("Cancel"))) } else { .None }
+    // The alert's own buttons, answering to the event loop like all others.
+    Kit.set_tag(yes, ANSWER)
+    Kit.set_target(yes, .Some(w.queue))
+    Kit.set_action(yes, Kit.sel(c"addObject:"))
+    if no is .Some(b) { Kit.set_tag(b, ANSWER + 1); Kit.set_target(b, .Some(w.queue)); Kit.set_action(b, Kit.sel(c"addObject:")) }
+    Kit.lay_out_alert(a)
+    let over = w.sheet ?? w.window
+    // The alert has to outlive this event, and keeps its window: the app holds it until it is answered.
+    Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaAlert"), .Some(a), 1)
+    Kit.begin_sheet(over, Kit.window_of(a), .None)
+    Answers { window: Kit.window_of(a), over, yes, no }
+}
+
+/// Asks before what can't be undone; `m` is sent on a yes.
+fn ask_first(mut w: Window, c: plasma.Confirmation, m: plasma.Msg) needs { Kit } {
+    let (asks, detail, confirm) = c.parts()
+    w.asking = .Some(Asking { on_screen: question(w, asks, detail, confirm, true, true), confirm: m, cancel: .None, alert: .None })
+}
+
+/// Shows the screen's alert, if it has one that isn't there yet, and takes away one it no longer has.
+fn ask_if_asked(mut w: Window, s: plasma.Screen) needs { Kit } {
+    if w.asking is .Some(a) {
+        // A question of the renderer's own is answered first.
+        if a.alert is .None || a.alert == s.alert { return }
+        close(mut w)
+    }
+    let a = s.alert ?? return
+    let b = a.confirm()
+    w.asking = .Some(Asking { on_screen: question(w, a.question(), a.detail(), b.title(), b.confirmation() is .Some(_), a.cancel() is .Some(_)), confirm: b.message(), cancel: a.cancel(), alert: .Some(a.clone()) })
+}
+
+fn close(mut w: Window) needs { Kit } {
+    if w.asking is .Some(a) { Kit.end_sheet(a.on_screen.over, a.on_screen.window); Kit.hide(a.on_screen.window, .None) }
+    w.asking = .None
+    Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaAlert"), .None, 1)
+}
+/// Takes the question away, and gives what its answer sends.
+fn answered(mut w: Window, yes: bool) -> Option<plasma.Msg> needs { Kit } {
+    let m: Option<plasma.Msg> = if w.asking is .Some(a) { if yes { .Some(a.confirm) } else { a.cancel } } else { .None }
+    close(mut w)
+    m
+}
+
+/// Between a test's steps, in seconds: long enough for a sheet to come down.
+const STEP: f64 = 0.6
+
+/// For tests, which must not take the keyboard: `PLASMA_DO` is what to do with the app's own controls
+/// and menus, one step after another, with `;` between:
+/// - `type LABEL=TEXT` types in a field or an editor, where `\n` begins a new line
+/// - `date LABEL=2026-12-29` sets a date
+/// - `choose MENU/ITEM` chooses from the menu bar, as in `choose Actions/Repeat/Daily`
+/// - `answer` and `cancel` press an alert's buttons
+/// - `say FILE` writes what the screen is, what was typed, where the keyboard is and what the menus hold
+fn asked_steps() -> Vec<str> needs { Kit } {
+    let out: Vec<str> = []
+    for s in (told("PLASMA_DO") ?? "").split(";") { if s.trim() != "" { out.push(s.trim().clone()) } }
+    out
+}
+
+fn take_step(mut w: Window, s: plasma.Screen, step: str, p: Pressables, q: Pressables) needs { Kit } {
+    let (verb, rest) = halves(step, " ")
+    let (label, value) = halves(rest, "=")
+    let done = match verb {
+        "type" => if field_named(label) is .Some(box) { put_text_in(box, value.replace("\\n", "\n")); true } else { false }
+        "date" => match (field_named(label), plasma.Day.from_iso(value)) {
+            (.Some(d), .Some(day)) => { Kit.set_date(d, date_for(day)); Kit.send(d, Kit.sel(c"addObject:"), w.queue) }
+            _ => false
+        }
+        "choose" => choose_in(w.bar, rest)
+        "answer" => if w.asking is .Some(a) { Kit.click(a.on_screen.yes, .None); true } else { false }
+        "cancel" => if w.asking is .Some(a) { if a.on_screen.no is .Some(b) { Kit.click(b, .None); true } else { false } } else { false }
+        "say" => {
+            let focus = focus_of(w.sheet ?? w.window, if w.sheet is .Some(_) { q } else { p })
+            let out: str = "screen: $s\nkeyboard: ${match focus { .Some(f) => f.name.clone(), .None => "" }}\n"
+            for n in p.named { if Kit.get(p.fields, str_of(n.name)) is .Some(box) { if !Kit.is_kind(box, class(c"NSDatePicker")) { out.push("typed ${n.name}: ${text_in(box)}\n") } } }
+            menu_lines(w.bar, "", mut out)
+            Kit.write_file(str_of(out), str_of(rest), true, 4, .None)
+        }
+        _ => false
+    }
+    // A step that can't be taken ends the app, so that a test can't pass by without it.
+    if !done { let _ = Kit.write_file(str_of("can't $step\n"), str_of("/dev/stderr"), false, 4, .None); Kit.hide(w.window, .None) }
+}
+fn halves(text: str, by: str) -> (str, str) { let at = text.find(by) ?? return (text.clone(), ""); (text[..at].clone(), text[at + by.len()..].clone()) }
+
+fn title_at(menu: Obj, i: i64) -> str needs { Kit } {
+    let item = Kit.item_at(menu, i)
+    // An item of the bar is called by its menu: its own title is AppKit's.
+    let named = Kit.submenu(item) ?? item
+    (Kit.utf8(Kit.title_of(named)).to_str() ?? "").clone()
+}
+/// Chooses the item at `path` as a click would, if it is there and not dimmed.
+fn choose_in(menu: Obj, path: str) -> bool needs { Kit } {
+    let (first, rest) = halves(path, "/")
+    for i in 0..Kit.item_count(menu) {
+        if title_at(menu, i) != first { continue }
+        let item = Kit.item_at(menu, i)
+        if rest != "" { return if Kit.submenu(item) is .Some(m) { choose_in(m, rest) } else { false } }
+        if !Kit.is_enabled(item) { return false }
+        Kit.perform_item(menu, i)
+        return true
+    }
+    false
+}
+fn menu_lines(menu: Obj, before: str, mut out: str) needs { Kit } {
+    for i in 0..Kit.item_count(menu) {
+        let (item, title) = (Kit.item_at(menu, i), title_at(menu, i))
+        if title == "" { continue }
+        out.push("menu $before$title${if Kit.state(item) == 1 { " (on)" } else { "" }}${if Kit.is_enabled(item) { "" } else { " (dimmed)" }}\n")
+        if Kit.submenu(item) is .Some(m) { menu_lines(m, "$before$title/", mut out) }
+    }
+}

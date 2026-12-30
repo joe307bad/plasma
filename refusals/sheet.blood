@@ -1,0 +1,2 @@
+//! refused: a sheet needs a way out
+fn bad() -> plasma.Sheet { plasma.Sheet.new("Add Guest", [], plasma.Button.new("Add", plasma.Msg { kind: 1 })) }

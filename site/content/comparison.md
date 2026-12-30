@@ -27,7 +27,7 @@ Blood has several ways to put an interface on screen. This page compares Plasma 
 | **Windows and Linux** | No | Yes, Windows experimental | Not as an app | Windows; Linux with the web view | Through `ui` | In a terminal | No |
 | **Browser** | No | Yes, `ui.web` | Yes, as a preview | No | Through `ui.web` | No | No |
 | **Screen readers** | VoiceOver, through the system's controls | Yes, except on Linux | Not stated | Not stated | Through `ui` | Not stated | Not stated |
-| **Guidelines checked by the compiler** | Yes: 11 rules refused, and an audit in tests | No | No | No | No | No | No |
+| **Guidelines checked by the compiler** | Yes: 13 rules refused, and an audit in tests | No | No | No | No | No | No |
 | **Custom drawing and animation** | Charts and simple shapes; no animation | Yes: canvas, images, motion | Yes: springs in Blood | Through `ui`, or in HTML | Yes: springs | Yes: charts and widgets | Yes: Metal shaders and particles |
 | **Tests without a device** | Yes: screens are data, plus `plasma.audit` | Yes: `ui.FakeShell` | Yes: `native.Test` | Not stated | Yes: headless scene tests | Not stated | Yes, on a Mac: `blood test`, and an offscreen profiler |
 | **Hot reload** | No | Not stated | Yes, with Expo | Not stated | Not stated | Not stated | Not stated |

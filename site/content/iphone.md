@@ -96,6 +96,10 @@ When a screen's [`work`](/views/#progress-and-slow-work) asks for something, Pla
 
 `tell` calls `pressed` on the main thread with that message. The person may have gone to another screen by then, so draw the screen they are on.
 
+## Sheets and alerts
+
+A screen's `sheet` comes up over it, with Cancel and the button that goes on in its bar, and only those two put it away, so nothing typed is lost to a swipe. Its `alert`, and the question before a destructive button, are UIKit's own. What is pressed or chosen in any of them reaches `pressed` like everything else, and `message_of` says what it means, so an app needs nothing more than `update`. `message_of` returns nothing for a destructive button until its question is answered.
+
 ## Timers
 
 `plasma.phone.later(this, msg, seconds)` sends a message after a while; `soon` sends it on UIKit's next round. `keep_fresh(this, msg)` sends one whenever the app comes back to the foreground.
@@ -109,6 +113,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaOpen PATH` | `plasma.phone.asked_for()` | The app opens at `PATH`, as it decides |
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
+| `-PlasmaChoose LABEL/NUMBER` | `plasma.phone.act_as_asked(this)` | Chooses an option, from 0, of the menu with that name |
 
 `phone/photograph.sh` uses them to open and photograph every screen, on an iPhone or, with `DEVICE=ipad`, on an iPad. See [Testing](/testing/).
 
@@ -131,4 +136,3 @@ sh plasma/phone/bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD sim OUT_DI
 
 ## What an iPhone can't do yet
 
-Destructive buttons stay disabled, because the renderer can't ask for confirmation.

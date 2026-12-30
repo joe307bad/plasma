@@ -348,7 +348,50 @@ pub extern service Kit {
     @objc("respondsToSelector:") fn responds(o: Obj, s: Sel) -> bool
     @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
     @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
+    @objc("allKeys") fn keys(d: Obj) -> Obj
+    @objc("isFirstResponder") fn has_focus(v: Obj) -> bool
+    @objc("becomeFirstResponder") fn take_focus(v: Obj) -> bool
+    @objc("setSecureTextEntry:") fn set_secret(f: Obj, yes: bool)
+    @objc("setTextContentType:") fn set_offers(f: Obj, kind: Obj)
+    @objc("keyboardLayoutGuide") fn keyboard_edge(v: Obj) -> Obj
+    @objc("setUsesBottomSafeArea:") fn set_edge_safe(g: Obj, yes: bool)
+    @objc("setDatePickerMode:") fn set_picker_mode(d: Obj, mode: i64)
+    @objc("setPreferredDatePickerStyle:") fn set_picker_style(d: Obj, style: i64)
+    @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
+    @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
+    @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)
+    @objc("dateWithTimeIntervalSince1970:") fn date_of(c: Obj, seconds: f64) -> Obj
+    @objc("timeIntervalSince1970") fn seconds_of(d: Obj) -> f64
+    @objc("setDate:") fn set_date(d: Obj, date: Obj)
+    @objc("date") fn date(d: Obj) -> Obj
+    @objc("setMinimumDate:") fn set_first_date(d: Obj, date: Obj)
+    @objc("setMaximumDate:") fn set_last_date(d: Obj, date: Obj)
+    @objc("setMenu:") fn set_menu(b: Obj, m: Obj)
+    @objc("setShowsMenuAsPrimaryAction:") fn set_menu_opens(b: Obj, yes: bool)
+    @objc("menuWithTitle:children:") fn menu(c: Obj, title: Obj, items: Obj) -> Obj
+    @objc("actionWithTitle:image:identifier:handler:") fn menu_item(c: Obj, title: Obj, image: Option<Obj>, name: Option<Obj>, then: Obj) -> Obj
+    @objc("setState:") fn set_state(i: Obj, state: i64)
+    @objc("alertControllerWithTitle:message:preferredStyle:") fn alert(c: Obj, title: Obj, detail: Obj, style: i64) -> Obj
+    @objc("actionWithTitle:style:handler:") fn answer(c: Obj, title: Obj, style: i64, then: Obj) -> Obj
+    @objc("performWithSender:target:") fn choose(i: Obj, sender: Option<Obj>, target: Option<Obj>)
+    @objc("addAction:") fn add_answer(a: Obj, answer: Obj)
+    @objc("setPreferredAction:") fn set_main_answer(a: Obj, answer: Obj)
+    @objc("presentViewController:animated:completion:") fn present(over: Obj, c: Obj, animated: bool, then: Option<Obj>)
+    @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: Obj, animated: bool, then: Option<Obj>)
+    @objc("setModalInPresentation:") fn set_stays(c: Obj, yes: bool)
+    @objc("setLeftBarButtonItem:") fn set_left_button(i: Obj, b: Obj)
+    @objc("rootViewController") fn root(w: Obj) -> Obj
+    @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
+    @objc("bytes") fn bytes(d: Obj) -> u64
+    fn block(b: Block) -> Obj = "_Block_copy"
+    @c_symbol("plasma_phone_answer") fn answer_cb() -> std.ffi.CFn<fn(Obj, Obj)>
 }
+
+/// A C block, which UIKit's menus and alerts call when something is chosen. It captures nothing: what
+/// was chosen carries what it means. `_Block_copy` makes one that lasts from this, whose size `Shape` says.
+@derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj)>, shape: u64 }
+@derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
 
 /// Every class named here ships with iOS 26.
 fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }

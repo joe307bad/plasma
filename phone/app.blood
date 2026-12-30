@@ -82,8 +82,16 @@ pub fn copy(words: str) needs { Kit } { Kit.put_text(Kit.clipboard(class(c"UIPas
 /// Opens a web page in the browser.
 pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(page)) is .Some(u) { Kit.open_url(Kit.running(class(c"UIApplication")), u, Kit.nothing(class(c"NSDictionary")), .None) } }
 
-/// What the screen's field holds now.
-pub fn typed(this: Obj) -> str needs { Kit } { told(Kit.text(Kit.attached(this, Kit.sel(c"plasmaField")) ?? return "")) }
+/// What the field or editor called `label` holds now, or nothing if there is none: on the sheet if there
+/// is one, or else on the screen on top. Once read, it is the app's to keep: drawn again, the
+/// field shows what the app gives it, while those that weren't read keep what was typed.
+pub fn typed_in(this: Obj, label: str) -> str needs { Kit } {
+    let box = Kit.get(Kit.attached(on_top(this) ?? return "", Kit.sel(c"plasmaFields")) ?? return "", str_of(label)) ?? return ""
+    Kit.attach(box, Kit.sel(c"plasmaRead"), .Some(box), 0)
+    told(Kit.text(box))
+}
+/// What the screen's one field holds now; with several, the last of them. See `typed_in`.
+pub fn typed(this: Obj) -> str needs { Kit } { typed_in(this, "") }
 
 /// The link that opened the app, or that was opened while it ran.
 pub fn link_of(contexts: Obj) -> Option<str> needs { Kit } {
@@ -99,9 +107,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // Not a control but the message itself: see `keep_fresh`.
     if Kit.is_kind(control, class(c"NSNumber")) { return .Some(unpacked(control)) }
     if toast_message(this, control) is .Some(m) { return .Some(m) }
-    // Of the screen on top: the ones below it keep theirs for when it is left.
-    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None
-    let all = Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaMessages")) ?? return .None
+    // Of the sheet, or the screen on top: the ones below keep theirs for when it is left.
+    let all = Kit.attached(on_top(this) ?? return .None, Kit.sel(c"plasmaMessages")) ?? return .None
     let tag = Kit.tag(control)
     if tag < 1 || tag.to_u64() > Kit.count(all) { return .None }
     // A segment counts on from its control's tag.
@@ -109,7 +116,13 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if at < 0 || at.to_u64() >= Kit.count(all) { return .None }
     let n = Kit.value(Kit.at(all, at.to_u64()))
     let m = plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff }
-    // A switch, slider or stepper sends what it is set to.
+    // What can't be undone is asked first, and its message comes with the answer.
+    if Kit.attached(control, Kit.sel(c"plasmaAsks")) is .Some(words) {
+        if Kit.count(words) == 3 { ask(this, told(.Some(Kit.at(words, 0))), told(.Some(Kit.at(words, 1))), told(.Some(Kit.at(words, 2))), true, m, .None, true) }
+        return .None
+    }
+    // A switch, slider, stepper or date sends what it is set to.
+    if Kit.is_kind(control, class(c"UIDatePicker")) { m.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
     if Kit.is_kind(control, class(c"UISwitch")) { m.arg = if Kit.is_on(control) { 1 } else { 0 } }
     if Kit.is_kind(control, class(c"UISlider")) { m.arg = std.num.max(Kit.slider_value(control) + 0.5, 0.0).to_u64() }
     if Kit.is_kind(control, class(c"UIStepper")) { m.arg = std.num.max(Kit.step_value(control) + 0.5, 0.0).to_u64() }
@@ -128,7 +141,13 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaMessages"), .Some(messages), 1)
     Kit.attach(c, Kit.sel(c"plasmaStill"), .Some(str_of(still)), 1)
     Kit.attach(c, Kit.sel(c"plasmaMoving"), .Some(moving), 1)
-    let p = Pressables { target: this, messages, moving }
+    // What was typed stays, as long as it is for the same draft of the same screen.
+    let draft = str_of("${s.title} ${s.draft}")
+    let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
+    let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
+    let fields = make(c"NSMutableDictionary")
+    let p = Pressables { target: this, messages, moving, fields, old: if keeps { before } else { .None } }
+    Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
     if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
@@ -159,9 +178,10 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
-    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); return }
+    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); return }
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Size> = .None
+    let typing = if before is .Some(all) { label_in_use(all) } else { "" }
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { if Kit.is_kind(old, class(c"UIScrollView")) { at = .Some(Kit.scrolled(old)) }; Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
@@ -169,7 +189,11 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_bounce(scroll, true)
     Kit.set_background(page, Kit.color_page(class(c"UIColor")))
     Kit.add_view(page, scroll)
-    edges(scroll, page)
+    // It ends where the keyboard begins, and pulling it down puts the keyboard away.
+    Kit.set_keyboard_away(scroll, 2)
+    let edge = Kit.keyboard_edge(page)
+    Kit.set_edge_safe(edge, false)
+    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), Kit.top(edge)), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
     let body = line(true, 28.0)
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
@@ -191,7 +215,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         edges(body, Kit.content(scroll))
         Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
     }
+    Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
     if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
+    if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) { let _ = Kit.take_focus(box) } }
 }
 
 fn edges(a: Obj, b: Obj) needs { Kit } {
@@ -240,7 +266,8 @@ fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } 
     let i = ours(if b.symbol() is .Some(s) { Kit.init_bar_image(empty, symbol(s), style, p.target, action) } else { Kit.init_bar_title(empty, str_of(b.title()), style, p.target, action) })
     Kit.set_spoken(i, .Some(str_of(b.title())))
     note_press(i, b.message(), p)
-    Kit.set_enabled(i, b.is_enabled() && b.confirmation() is .None)
+    note_question(i, b)
+    Kit.set_enabled(i, b.is_enabled())
     i
 }
 
@@ -332,6 +359,7 @@ pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
         if Kit.attached(Kit.at(Kit.roots(nav), 0), Kit.sel(c"plasmaHere")) is .Some(m) { mark_place(nav, unpacked(m)) }
     } else { fill_first(this, Kit.at(Kit.roots(nav), 0), title_of(name, s), s) }
     show_toast(this, s.toast)
+    show_asks(this, s)
 }
 /// Whether the person has gone deeper than the first screen. Beside a sidebar they always have: the
 /// page is one of its places.
@@ -359,6 +387,7 @@ pub fn open(this: Obj, scene: Obj, name: str, screens: Vec<plasma.Screen>) needs
     show_toast(this, screens[0].toast)
     // Beside a sidebar the first place is open already, with what it does.
     if sidebar_of(page_of(Kit.at(roots, 0))) is .Some(_) { begin_work(this, screens[0].work) }
+    show_asks(this, screens[0])
 }
 
 /// Turns to main view `i`.
@@ -374,7 +403,7 @@ pub fn turn(this: Obj, i: u64) needs { Kit } {
 /// instead, whichever button or link led there.
 pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs { Kit } {
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return
-    if row_of(nav, m) is .Some(_) { open_place(this, nav, m, s); show_toast(this, s.toast); begin_work(this, s.work); return }
+    if row_of(nav, m) is .Some(_) { open_place(this, nav, m, s); show_toast(this, s.toast); begin_work(this, s.work); show_asks(this, s); return }
     let c = make(c"UIViewController")
     Kit.set_title_mode(Kit.item(c), 2)
     remember(c, m)
@@ -382,6 +411,7 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     Kit.go(nav, c, animated)
     show_toast(this, s.toast)
     begin_work(this, s.work)
+    show_asks(this, s)
 }
 
 /// Redraws the screen on top, which `m` now leads to.
@@ -391,6 +421,7 @@ pub fn update(this: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
     fill(this, Kit.top_controller(nav), s)
     show_toast(this, s.toast)
     begin_work(this, s.work)
+    show_asks(this, s)
 }
 
 /// The row a table reports, once it has stopped being highlighted. In a sidebar it stays so.
@@ -412,10 +443,17 @@ pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNav
 pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaOpen")) ?? return .None).to_str() ?? return .None).clone()) }
 
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the
-/// screen's field, or searches its list, and does what a button with a message of that kind would.
+/// screen's field, or searches its list, and does what a button with a message of that kind would. `-PlasmaChoose
+/// LABEL/NUMBER` chooses that option, from 0, of the menu called LABEL, as a tap on it would.
 pub fn act_as_asked(this: Obj) needs { Kit } {
     let all = Kit.defaults(class(c"NSUserDefaults"))
     if Kit.get(all, str_of("PlasmaType")) is .Some(text) { search_for(this, text); if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) } }
+    if Kit.get(all, str_of("PlasmaChoose")) is .Some(path) {
+        let words = told(.Some(path)).split("/")
+        let items: Option<Obj> = if on_top(this) is .Some(c) { if Kit.attached(c, Kit.sel(c"plasmaFields")) is .Some(f) { Kit.get(f, str_of("menu/${words[0]}")) } else { .None } } else { .None }
+        let i = if words.len() == 2 { std.num.parse_u64(words[1]) ?? 0 } else { 0 }
+        if items is .Some(a) { if i < Kit.count(a) { Kit.choose(Kit.at(a, i), .None, .None) } }
+    }
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }
 }
