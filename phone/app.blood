@@ -308,6 +308,8 @@ fn ripple(all: Obj, side: f64, on: bool, still: bool) needs { Kit } {
     Kit.add_layer(all, dot)
 }
 const LIVE_DOT: f64 = 10.0
+/// The room added above a bar that has the title in it, in points.
+const ABOVE_BAR: f64 = 4.0
 
 fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } {
     let style: i64 = if main { 2 } else { 0 }
@@ -381,6 +383,10 @@ pub fn row_message(s: plasma.Screen, i: u64) -> Option<plasma.Msg> {
 }
 fn title_of(name: str, s: plasma.Screen) -> str { if s.tabs.is_empty() { name.clone() } else { s.tabs[s.tab].title.clone() } }
 
+/// A title in line with the buttons stands close under the clock. The whole bar moves, so they stay in line.
+/// Not on an iPad, where the bar of the sidebar beside it would no longer be level with it.
+fn make_room(nav: Obj, s: plasma.Screen) needs { Kit } { Kit.set_room(nav, Insets { top: if s.title_in_bar && !on_pad() { ABOVE_BAR } else { 0.0 }, leading: 0.0, bottom: 0.0, trailing: 0.0 }) }
+
 fn first_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
     let root = if on_pad() && !(s.places.is_empty() && s.choices.is_empty()) { split_screen(this, name, s) } else {
         let first = make(c"UIViewController")
@@ -388,6 +394,7 @@ fn first_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
         if s.tabs.len() > 0 { remember(first, s.tabs[s.tab].message) }
         let nav = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first))
         Kit.set_large(Kit.bar(nav), true)
+        make_room(nav, s)
         nav
     }
     if s.tabs.len() > 0 {
@@ -404,6 +411,7 @@ fn page_of(root: Obj) -> Obj needs { Kit } { Kit.attached(root, Kit.sel(c"plasma
 /// the sidebar alone, as the page is a place of its own; see `update`.
 pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
     let nav = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { let all = Kit.roots(tabs); if i >= Kit.count(all) { return }; page_of(Kit.at(all, i)) } else { Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return }
+    make_room(nav, s)
     if Kit.attached(nav, Kit.sel(c"plasmaFirst")) is .Some(first) {
         fill_first(this, first, title_of(name, s), s)
         if Kit.attached(Kit.at(Kit.roots(nav), 0), Kit.sel(c"plasmaHere")) is .Some(m) { mark_place(nav, unpacked(m)) }
