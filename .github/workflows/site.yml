@@ -1,14 +1,8 @@
-# The documentation at https://plasma.joebad.com. Every pull request builds it; a push to main that
-# changes it builds it again on Fly.io and serves it there. The site is static: HTML and one
+# The documentation at https://plasma.joebad.com. By hand only: started on main,
+# it builds the site, then builds it again on Fly.io and serves it there. The site is static: HTML and one
 # stylesheet, made by site/main.blood with blood-web.
 name: site
-on:
-  push:
-    branches: [main]
-    paths: ["site/**", "docs/shots/**", "core/**", "workspace.blood", "package.lock", ".github/workflows/site.yml"]
-  pull_request:
-    paths: ["site/**", "docs/shots/**", "workspace.blood", "package.lock", ".github/workflows/site.yml"]
-  workflow_dispatch:
+on: { workflow_dispatch: }
 concurrency: { group: "site-${{ github.ref_name }}", cancel-in-progress: false }
 permissions: { contents: read }
 

@@ -190,7 +190,7 @@ Scripts: [`mac/bundle.sh`](mac/bundle.sh) and [`phone/bundle.sh`](phone/bundle.s
 | Layout at every text size | `sh phone/photograph.sh APP ID OUT` | a Mac with Xcode 26 |
 | Launch time and memory against Apple's apps | `checks` with [`.garden/garden.toml`](.garden/garden.toml) | a Mac |
 
-CI runs the first two on every pull request, on Linux. `sh tools/release.sh --check` runs everything but the last on a Mac, and a release needs it to pass.
+CI runs the first two on Linux, when started by hand. `sh tools/release.sh --check` runs everything but the last on a Mac, and a release needs it to pass.
 
 Plasma is the first project driven by [Garden](https://github.com/joe307bad/blood/tree/main/garden), its software factory. [`.garden/garden.toml`](.garden/garden.toml) lists what Plasma must do as scenarios and use cases. Garden reads it at a commit through GitHub's API, and keeps every Robot result, screenshot and video against the commit, and its message, that it tested. Each test in [`.garden/tests/`](.garden/tests) is tagged `case:plasma/SCENARIO/CASE` for the use case it proves.
 

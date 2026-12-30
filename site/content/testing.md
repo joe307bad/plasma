@@ -12,7 +12,7 @@ description: Unit tests and audits of every screen, the refusal checks, use-case
 | Use cases, on a real window | `robot .garden/tests` | a Mac |
 | Layout at every text size | `sh phone/photograph.sh APP ID OUT` | a Mac with Xcode 26 |
 
-Plasma's CI runs the first two on every pull request, on Linux. `sh tools/release.sh --check` runs all four on a Mac, and a release needs it to pass.
+Plasma's CI runs the first two on Linux, when started by hand. `sh tools/release.sh --check` runs all four on a Mac, and a release needs it to pass.
 
 ## Unit tests
 
