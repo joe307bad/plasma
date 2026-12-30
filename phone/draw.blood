@@ -3,7 +3,20 @@
 namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
-struct Pressables { target: Obj, messages: Obj }
+/// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
+struct Pressables { target: Obj, messages: Obj, moving: Obj }
+
+/// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
+fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
+    let all = s.progress()
+    for i in 0..std.num.min(all.len(), Kit.count(moving) / 3) {
+        if all[i] is .Progress { label, part, reads } {
+            Kit.set_spoken(Kit.at(moving, i * 3), .Some(str_of("$label: $reads")))
+            Kit.set_text(Kit.at(moving, i * 3 + 1), str_of(reads))
+            if part is .Some(n) { Kit.set_progress(Kit.at(moving, i * 3 + 2), n.to_f32()) }
+        }
+    }
+}
 
 fn color(c: plasma.Color) -> Obj needs { Kit } {
     let k = class(c"UIColor")
@@ -462,6 +475,38 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             note_press(s, message, p)
             Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
             setting(label, s, .Some(words(reads, .Body, .Secondary)))
+        }
+        // `fill` shows a list as the page itself. The audit refuses one anywhere else, where it couldn't scroll.
+        .List { label, items, .. } => words("$label: ${counted(items.len())}", .Callout, .Secondary)
+        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Progress { label, part, reads } => {
+            let all = line(true, 8.0)
+            let head = line(false, 8.0)
+            if part is .None {
+                // How far isn't known: a small spinner before the name.
+                let spinner = Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100)
+                Kit.spin(spinner)
+                Kit.set_hug(spinner, 1000.0, 0)
+                Kit.add_arranged(head, spinner)
+            }
+            // Below each other: at large sizes there is no room beside.
+            let texts = line(true, 2.0)
+            Kit.add_arranged(texts, words(label, .Body, .Label))
+            let said = words(reads, .Callout, .Secondary)
+            Kit.add_arranged(texts, said)
+            Kit.add_arranged(head, texts)
+            Kit.add_arranged(all, head)
+            let bar = make(c"UIProgressView")
+            if part is .Some(n) {
+                Kit.set_progress(bar, n.to_f32())
+                Kit.add_arranged(all, bar)
+            }
+            for v in [all, said, bar] { Kit.push(p.moving, v) }
+            // One thing to VoiceOver, and one that changes.
+            Kit.set_is_spoken(all, true)
+            Kit.set_traits(all, 512)
+            Kit.set_spoken(all, .Some(str_of("$label: $reads")))
+            all
         }
         .Divider => { let d = make(c"UIView"); Kit.set_background(d, Kit.color_line(class(c"UIColor"))); Kit.set_active(Kit.exactly(Kit.height(d), 0.5), true); d }
         .Gap => { let g = make(c"UIView"); Kit.set_hug(g, 1.0, 0); g }

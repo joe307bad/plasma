@@ -97,6 +97,18 @@ pub enum View {
     /// A titled group that opens and closes when its title is pressed. `note` says something about
     /// what is in it, also while it is closed. The app keeps whether it is open.
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
+    /// Many lines, such as every book there is: ten thousand scroll as smoothly as ten, as only those
+    /// in sight are drawn. It fills the room left on its screen, so it is the last thing there, and
+    /// there is one at most. `hint` stands in the field that searches it, such as "Search Books"; the
+    /// system's own search finds lines by title and note while the person types. Without a `hint`
+    /// there is no search. Choosing a line sends its message, and `chosen` is the line that stands out.
+    List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
+    /// Something of the app's own, such as a chart, as wide as the page. `spoken` says what it shows,
+    /// with its values: VoiceOver can't see the shapes.
+    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    /// How far slow work has come: `part` is from 0 to 1, or nothing while that isn't known, which
+    /// shows a spinner. `reads` is the same in words. See `Screen.work`.
+    Progress { label: str, part: Option<f64>, reads: str }
     Divider
     /// Takes the room left over in a row.
     Gap
@@ -264,6 +276,11 @@ pub struct Screen {
     pub toast: Option<Toast> = .None
     /// Something is happening now, somewhere in the app: see `Live`.
     pub live: Option<Live> = .None
+    /// Slow work that should be going on now, such as asking a server or reading a big file. When this
+    /// becomes a message, Plasma has the app's `work` do it on a thread of its own, so the screen
+    /// never waits; the work tells the app how far it is. Give the same on every screen while it goes
+    /// on, and nothing to stop it. Another `arg` starts it afresh.
+    pub work: Option<Msg> = .None
     priv primary: Vec<Button> = []
 }
 
@@ -273,8 +290,9 @@ pub fn Screen.new(title: str, move primary: Primary) -> Screen requires title !=
     if move button is .Some(b) { main.push(b) }
     Screen { title: title.clone(), primary: main }
 }
-/// None or one.
-pub fn Screen.primary(s: Screen) -> [Button] from { s } { s.primary.view_of() }
+/// None or one. A copy, not a view: Blood 0.0.23 refuses a view into a screen that was only just drawn,
+/// as in `draw(m).primary()`, once `View` has this many cases.
+pub fn Screen.primary(s: Screen) -> Vec<Button> { s.primary.clone() }
 
 /// What `markdown` shows, a line for each view: a list item's mark and words with `|` between.
 fn as_lines(md: str) -> str {

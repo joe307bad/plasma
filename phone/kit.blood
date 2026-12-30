@@ -22,7 +22,45 @@ pub extern service Calls {
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("row") fn row(path: Obj) -> i64
     @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+    // A list's lines.
+    @objc("section") fn part_of(path: Obj) -> i64
+    @objc("addObject:") fn push(a: Obj, o: Obj)
+    @objc("numberWithUnsignedLongLong:") fn number(c: Obj, n: u64) -> Obj
+    @objc("unsignedLongLongValue") fn value(n: Obj) -> u64
+    @objc("dequeueReusableCellWithIdentifier:") fn used_cell(t: Obj, name: Obj) -> Option<Obj>
+    @objc("initWithStyle:reuseIdentifier:") fn init_cell(c: Obj, style: i64, name: Obj) -> Obj
+    @objc("defaultContentConfiguration") fn cell_content(c: Obj) -> Obj
+    @objc("setContentConfiguration:") fn set_cell_content(c: Obj, content: Obj)
+    @objc("setText:") fn set_text(o: Obj, t: Obj)
+    @objc("setSecondaryText:") fn set_note(o: Obj, t: Option<Obj>)
+    @objc("setAccessoryType:") fn set_accessory(c: Obj, kind: i64)
+    @objc("deselectRowAtIndexPath:animated:") fn deselect(t: Obj, path: Obj, animated: bool)
+    @objc("reloadData") fn reload(t: Obj)
+    @objc("searchBar") fn search_bar(s: Obj) -> Obj
+    @objc("text") fn text(o: Obj) -> Option<Obj>
+    @objc("length") fn length(s: Obj) -> u64
+    @objc("localizedStandardContainsString:") fn has_text(s: Obj, part: Obj) -> bool
+    @objc("stringByAppendingString:") fn and_text(s: Obj, more: Obj) -> Obj
+    @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    // A drawing's shapes.
+    @objc("bounds") fn bounds(v: Obj) -> Rect
+    @objc("doubleValue") fn decimal_of(n: Obj) -> f64
+    @objc("size") fn size_of(text: Obj) -> Size
+    @objc("drawAtPoint:") fn write_at(text: Obj, move at: Size)
+    @objc("set") fn use_color(c: Obj)
+    @objc("colorWithAlphaComponent:") fn faint(c: Obj, a: f64) -> Obj
+    @objc("bezierPath") fn new_path(c: Obj) -> Obj
+    @objc("bezierPathWithRoundedRect:cornerRadius:") fn rounded(c: Obj, move r: Rect, points: f64) -> Obj
+    @objc("bezierPathWithOvalInRect:") fn oval(c: Obj, move r: Rect) -> Obj
+    @objc("moveToPoint:") fn move_to(p: Obj, move to: Size)
+    @objc("addLineToPoint:") fn line_to(p: Obj, move to: Size)
+    @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
+    @objc("setLineJoinStyle:") fn set_join(p: Obj, style: i32)
+    @objc("setLineCapStyle:") fn set_ends(p: Obj, style: i32)
+    @objc("fill") fn fill(p: Obj)
+    @objc("stroke") fn stroke(p: Obj)
 }
+@derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
 
 @target(os: "macos")
 pub extern service Kit {
@@ -247,6 +285,40 @@ pub extern service Kit {
     @objc("setValue:") fn set_step(s: Obj, v: f64)
     @objc("value") fn step_value(s: Obj) -> f64
     @objc("setStepValue:") fn set_step_by(s: Obj, v: f64)
+
+    fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
+    @c_symbol("plasma_phone_list_parts") fn list_parts_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
+    @c_symbol("plasma_phone_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
+    @c_symbol("plasma_phone_list_title") fn list_title_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>
+    @c_symbol("plasma_phone_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>
+    @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_phone_list_search") fn list_search_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    fn add_parts(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_title(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @objc("reloadData") fn reload(t: Obj)
+    @objc("dataSource") fn source_of(t: Obj) -> Obj
+    @objc("setKeyboardDismissMode:") fn set_keyboard_away(s: Obj, how: i64)
+    @objc("setSelectionStyle:") fn set_choosing(c: Obj, style: i64)
+    @objc("initWithSearchResultsController:") fn init_search(s: Obj, results: Option<Obj>) -> Obj
+    @objc("setObscuresBackgroundDuringPresentation:") fn set_dims(s: Obj, yes: bool)
+    @objc("setSearchResultsUpdater:") fn set_hears(s: Obj, who: Obj)
+    @objc("updateSearchResultsForSearchController:") fn search_again(source: Obj, s: Obj)
+    @objc("searchBar") fn search_bar(s: Obj) -> Obj
+    @objc("setSearchController:") fn set_search(i: Obj, s: Option<Obj>)
+    @objc("setHidesSearchBarWhenScrolling:") fn set_search_hides(i: Obj, yes: bool)
+    @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    @objc("clearColor") fn color_clear(c: Obj) -> Obj
+    @objc("setObject:forKey:") fn put(d: Obj, o: Obj, key: Obj)
+    @objc("initWithString:attributes:") fn init_styled(o: Obj, text: Obj, how: Obj) -> Obj
+    @objc("preferredContentSizeCategory") fn text_size(app: Obj) -> Obj
+    @objc("traitCollectionWithPreferredContentSizeCategory:") fn traits_at(c: Obj, size: Obj) -> Obj
+    @objc("preferredFontForTextStyle:compatibleWithTraitCollection:") fn font_at(c: Obj, style: Obj, traits: Obj) -> Obj
+    @objc("respondsToSelector:") fn responds(o: Obj, s: Sel) -> bool
+    @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
+    @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
 }
 
 /// Every class named here ships with iOS 26.

@@ -1,4 +1,4 @@
-/// The Plasma Tour on an iPhone. UIKit owns the main loop and calls the four functions below; the
+/// The Plasma Tour on an iPhone. UIKit owns the main loop and calls the functions below; the
 /// app keeps nothing between calls, so each reads the model from a file, changes it and draws.
 ///
 /// For tests, which can't tap: `-PlasmaOpen PLACE` opens at a place, such as `table`, and
@@ -10,6 +10,7 @@ priv extern service Hooks {
     @c_symbol("tour_opened") fn opened_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj, plasma.phone.Obj)>
     @c_symbol("tour_linked") fn linked_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
     @c_symbol("tour_pressed") fn pressed_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj)>
+    @c_symbol("tour_work") fn work_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj)>
     @c_symbol("tour_chosen") fn chosen_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
 }
 
@@ -22,7 +23,12 @@ fn saved_at() -> str needs { std.sys.Env, std.sys.Fs } {
     "$folder/tour.txt"
 }
 
-fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs } { tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? "") }
+fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
+    let m = tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? "")
+    // Where it came with is the app's to know; it may be another folder after an update.
+    m.files = "${plasma.phone.app_folder()}/records"
+    m
+}
 
 fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(saved_at(), m.saved()) ?? () }
 
@@ -83,10 +89,17 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else { tour.on(mut m, msg) }
         m.tab = 0
         keep(m)
+        // The slow work tells how it goes wherever the person is; the list of places doesn't show it.
+        if msg.kind == tour.COUNTED && !plasma.phone.is_deep(this) { return }
         // Settings is its own tab, with one screen.
         if plasma.phone.here(this) is .Some(h) { if h.kind == tour.TAB { plasma.phone.update(this, h, settings(m)); return } }
         if msg.kind == tour.GO { plasma.phone.enter(this, msg, shown(m), true) } else { plasma.phone.update(this, at(m.place), shown(m)) }
     }
+}
+
+/// The slow work, on a thread of its own: it only tells the app how it goes.
+@c_fn("tour_work") pub fn work(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, job: plasma.phone.Obj) {
+    provide { plasma.phone.Kit } { tour.count_primes(|| -> bool { plasma.phone.wanted(this, job) }, |m: plasma.Msg| { plasma.phone.tell(this, m) }) }
 }
 
 @c_fn("tour_linked") pub fn linked(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _scene: plasma.phone.Obj, _contexts: plasma.phone.Obj) {}
@@ -115,6 +128,6 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
 /// Where the app begins: the linker is told so with `-e`.
 @export("tour_main") pub fn begin(_count: i32, _words: u64) -> i32 {
     provide { plasma.phone.Kit, Hooks } {
-        plasma.phone.start(plasma.phone.Callbacks { opened: Hooks.opened_cb(), linked: Hooks.linked_cb(), pressed: Hooks.pressed_cb(), chosen: Hooks.chosen_cb() })
+        plasma.phone.start(plasma.phone.Callbacks { opened: Hooks.opened_cb(), linked: Hooks.linked_cb(), pressed: Hooks.pressed_cb(), chosen: Hooks.chosen_cb(), work: .Some(Hooks.work_cb()) })
     }
 }

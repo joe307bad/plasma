@@ -1,0 +1,177 @@
+/// `plasma.View.List` as UIKit's own table and search, which fill the screen.
+namespace plasma.phone
+
+/// The kind of cell a list's lines are, for using one that went out of sight again: UITableViewCell's
+/// style with a title and a note under it.
+const NOTED: i64 = 3
+
+/// Shows a screen that ends in a list: the table is the page, so only the lines in sight exist, and
+/// what is above the list is its first cell. The same table stays while the screen is drawn again, so
+/// it stays where it was scrolled to, with what was searched for.
+fn fill_list(this: Obj, c: Obj, s: plasma.Screen, at: u64, p: Pressables) needs { Kit } {
+    let .List { label, hint, items, chosen } = s.body[at] else { return }
+    let page = Kit.view(c)
+    let kept: Option<Obj> = .None
+    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) {
+        if Kit.attached(old, Kit.sel(c"plasmaFound")) is .Some(_) { kept = .Some(old) } else { Kit.remove_view(old) }
+    }
+    let again = kept is .Some(_)
+    let table = kept ?? new_list(c, page, label, hint)
+    let (titles, notes, messages) = (make(c"NSMutableArray"), make(c"NSMutableArray"), make(c"NSMutableArray"))
+    for i in items { Kit.push(titles, str_of(i.title)); Kit.push(notes, str_of(i.note)); Kit.push(messages, packed(i.message)) }
+    let head: Option<Obj> = if at == 0 { .None } else { .Some(above(s.body.slice(0, at), p)) }
+    let all = counted(items.len())
+    let texts: Vec<(std.ffi.CStr, Obj)> = [(c"plasmaTitles", titles), (c"plasmaNotes", notes), (c"plasmaLines", messages), (c"plasmaAll", str_of(all)), (c"plasmaOf", str_of(" of $all"))]
+    for (key, value) in texts { Kit.attach(table, Kit.sel(key), .Some(value), 1) }
+    Kit.attach(table, Kit.sel(c"plasmaHead"), head, 1)
+    // `this` hears what is chosen. It outlives the table, so it isn't kept.
+    Kit.attach(table, Kit.sel(c"plasmaTarget"), .Some(this), 0)
+    Kit.attach(table, Kit.sel(c"plasmaChosen"), if chosen is .Some(n) { .Some(Kit.number(class(c"NSNumber"), n)) } else { .None }, 1)
+    if Kit.attached(table, Kit.sel(c"plasmaSearch")) is .Some(search) { Kit.search_again(Kit.source_of(table), search) } else { find_all(table, items.len()) }
+    if !again { Kit.lay_out(page) }
+}
+
+/// A number as this iPhone writes it, such as 10,000.
+fn counted(n: u64) -> str needs { Kit } { (Kit.utf8(Kit.localized(class(c"NSNumberFormatter"), Kit.number(class(c"NSNumber"), n), 1)).to_str() ?? "$n").clone() }
+
+/// Without a search, every line is found.
+fn find_all(table: Obj, n: u64) needs { Kit } {
+    let found = make(c"NSMutableArray")
+    for i in 0..n { Kit.push(found, Kit.number(class(c"NSNumber"), i)) }
+    Kit.attach(table, Kit.sel(c"plasmaFound"), .Some(found), 1)
+    Kit.attach(table, Kit.sel(c"plasmaCount"), Kit.attached(table, Kit.sel(c"plasmaAll")), 1)
+    Kit.reload(table)
+}
+
+/// What is above the list, in a cell of its own without a card behind it.
+fn above(views: Vec<plasma.View>, p: Pressables) -> Obj needs { Kit } {
+    let cell = make(c"UITableViewCell")
+    Kit.set_background(cell, Kit.color_clear(class(c"UIColor")))
+    // It isn't pressed; what is in it is.
+    Kit.set_choosing(cell, 0)
+    let column = line(true, 20.0)
+    for v in views { Kit.add_arranged(column, draw(v, p)) }
+    Kit.set_auto(column, false)
+    let inside = Kit.cell_view(cell)
+    Kit.add_view(inside, column)
+    edges(column, inside)
+    cell
+}
+
+fn new_list(c: Obj, page: Obj, label: str, hint: str) -> Obj needs { Kit } {
+    // Inset grouped, as Settings and the app's first screen are.
+    let table = Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2)
+    let source = make(c"PlasmaList")
+    Kit.attach(table, Kit.sel(c"plasmaSource"), .Some(source), 1)
+    Kit.attach(source, Kit.sel(c"plasmaTable"), .Some(table), 0)
+    Kit.attach(table, Kit.sel(c"plasmaCell"), .Some(str_of("line")), 1)
+    Kit.set_source(table, source)
+    Kit.set_delegate(table, source)
+    Kit.set_spoken(table, .Some(str_of(label)))
+    // Dragging the list puts the keyboard away.
+    Kit.set_keyboard_away(table, 1)
+    if hint != "" {
+        let search = Kit.init_search(Kit.alloc(class(c"UISearchController")), .None)
+        Kit.set_dims(search, false)
+        Kit.set_hears(search, source)
+        let bar = Kit.search_bar(search)
+        Kit.set_hint(bar, str_of(hint))
+        Kit.set_spoken(bar, .Some(str_of(hint)))
+        Kit.set_search(Kit.item(c), .Some(search))
+        Kit.set_search_hides(Kit.item(c), false)
+        Kit.attach(table, Kit.sel(c"plasmaSearch"), .Some(search), 1)
+    }
+    Kit.set_auto(table, false)
+    Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(table), 1)
+    Kit.add_view(page, table)
+    edges(table, page)
+    table
+}
+
+/// For tests, which can't type: searches the list on top for `text`.
+fn search_for(this: Obj, text: Obj) needs { Kit } {
+    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return
+    let table = Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaBody")) ?? return
+    let search = Kit.attached(table, Kit.sel(c"plasmaSearch")) ?? return
+    Kit.set_text(Kit.search_bar(search), text)
+    Kit.search_again(Kit.source_of(table), search)
+}
+
+// What UIKit asks of `PlasmaList`. It only looks up what was attached beforehand.
+
+/// What is above the list is a part of its own, if there is anything: an empty part would leave a gap.
+fn lines_part(table: Obj) -> i64 needs { Calls } { if Calls.attached(table, Calls.sel(c"plasmaHead")) is .Some(_) { 1 } else { 0 } }
+@c_fn("plasma_phone_list_parts") pub fn list_parts(_this: Obj, _cmd: Sel, table: Obj) -> i64 needs { Calls } { lines_part(table) + 1 }
+@c_fn("plasma_phone_list_count") pub fn list_count(_this: Obj, _cmd: Sel, table: Obj, part: i64) -> i64 needs { Calls } {
+    if part != lines_part(table) { return 1 }
+    match Calls.attached(table, Calls.sel(c"plasmaFound")) { .Some(f) => Calls.count(f).to_i64(), .None => 0 }
+}
+/// How many lines there are, over them.
+@c_fn("plasma_phone_list_title") pub fn list_title(_this: Obj, _cmd: Sel, table: Obj, part: i64) -> Option<Obj> needs { Calls } {
+    if part == lines_part(table) { Calls.attached(table, Calls.sel(c"plasmaCount")) } else { .None }
+}
+/// Which line a row is.
+fn line_of(table: Obj, path: Obj) -> Option<u64> needs { Calls } {
+    let found = Calls.attached(table, Calls.sel(c"plasmaFound")) ?? return .None
+    let row = Calls.row(path)
+    if Calls.part_of(path) != lines_part(table) || row < 0 || row.to_u64() >= Calls.count(found) { return .None }
+    .Some(Calls.value(Calls.at(found, row.to_u64())))
+}
+@c_fn("plasma_phone_list_cell") pub fn list_cell(_this: Obj, _cmd: Sel, table: Obj, path: Obj) -> Obj needs { Calls } {
+    let i = line_of(table, path) ?? return Calls.attached(table, Calls.sel(c"plasmaHead")) ?? blank_cell()
+    let titles = Calls.attached(table, Calls.sel(c"plasmaTitles")) ?? return blank_cell()
+    let notes = Calls.attached(table, Calls.sel(c"plasmaNotes")) ?? return blank_cell()
+    if i >= Calls.count(titles) { return blank_cell() }
+    let name = Calls.attached(table, Calls.sel(c"plasmaCell")) ?? return blank_cell()
+    let cell = Calls.used_cell(table, name) ?? Calls.init_cell(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? return blank_cell()), NOTED, name)
+    let content = Calls.cell_content(cell)
+    Calls.set_text(content, Calls.at(titles, i))
+    let note = Calls.at(notes, i)
+    Calls.set_note(content, if Calls.length(note) == 0 { .None } else { .Some(note) })
+    Calls.set_cell_content(cell, content)
+    // The chosen line has a check mark.
+    let here = if Calls.attached(table, Calls.sel(c"plasmaChosen")) is .Some(n) { Calls.value(n) == i } else { false }
+    Calls.set_accessory(cell, if here { 3 } else { 0 })
+    cell
+}
+/// A line was chosen: the app hears its message as if a button had been pressed.
+@c_fn("plasma_phone_list_chosen") pub fn list_chosen(_this: Obj, _cmd: Sel, table: Obj, path: Obj) needs { Calls } {
+    Calls.deselect(table, path, true)
+    let i = line_of(table, path) ?? return
+    let messages = Calls.attached(table, Calls.sel(c"plasmaLines")) ?? return
+    if i < Calls.count(messages) { Calls.later(Calls.attached(table, Calls.sel(c"plasmaTarget")) ?? return, Calls.sel(c"plasmaPress:"), Calls.at(messages, i), 0.0) }
+}
+/// Other words were typed: finds the lines that have them in their title or note, whatever their
+/// case and accents.
+@c_fn("plasma_phone_list_search") pub fn list_search(this: Obj, _cmd: Sel, search: Obj) needs { Calls } {
+    let table = Calls.attached(this, Calls.sel(c"plasmaTable")) ?? return
+    let titles = Calls.attached(table, Calls.sel(c"plasmaTitles")) ?? return
+    let notes = Calls.attached(table, Calls.sel(c"plasmaNotes")) ?? return
+    let number = Calls.class_named(c"NSNumber") ?? return
+    let found = Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return))
+    let typed = Calls.text(Calls.search_bar(search))
+    let all = if typed is .Some(t) { Calls.length(t) == 0 } else { true }
+    for i in 0..Calls.count(titles) {
+        let yes = match typed { .Some(t) => all || Calls.has_text(Calls.at(titles, i), t) || Calls.has_text(Calls.at(notes, i), t), .None => true }
+        if yes { Calls.push(found, Calls.number(number, i)) }
+    }
+    Calls.attach(table, Calls.sel(c"plasmaFound"), .Some(found), 1)
+    let count = Calls.attached(table, Calls.sel(c"plasmaAll"))
+    if !all { if Calls.attached(table, Calls.sel(c"plasmaOf")) is .Some(of) { count = .Some(Calls.and_text(Calls.localized(Calls.class_named(c"NSNumberFormatter") ?? return, Calls.number(number, Calls.count(found)), 1), of)) } }
+    Calls.attach(table, Calls.sel(c"plasmaCount"), count, 1)
+    Calls.reload(table)
+}
+
+/// Defines what UIKit asks about a list, once.
+fn define_list() needs { Kit } {
+    if Kit.new_class(class(c"NSObject"), c"PlasmaList", 0) is .Some(l) {
+        let _ = Kit.add_parts(l, Kit.sel(c"numberOfSectionsInTableView:"), Kit.list_parts_cb(), c"q@:@")
+        let _ = Kit.add_count(l, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.list_count_cb(), c"q@:@q")
+        let _ = Kit.add_title(l, Kit.sel(c"tableView:titleForHeaderInSection:"), Kit.list_title_cb(), c"@@:@q")
+        let _ = Kit.add_cell(l, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.list_cell_cb(), c"@@:@@")
+        let _ = Kit.add_choose(l, Kit.sel(c"tableView:didSelectRowAtIndexPath:"), Kit.list_chosen_cb(), c"v@:@@")
+        let _ = Kit.add_press(l, Kit.sel(c"updateSearchResultsForSearchController:"), Kit.list_search_cb(), c"v@:@")
+        if Kit.protocol_named(c"UISearchResultsUpdating") is .Some(p) { let _ = Kit.conform(l, p) }
+        Kit.register(l)
+    }
+}

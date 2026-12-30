@@ -26,6 +26,7 @@ pub struct Screen {
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
     pub toast: Option<Toast> = .None
+    pub work: Option<Msg> = .None            // slow work, beside the screen
     pub live: Option<Live> = .None           // struct Live { title: str, message: Msg, on: bool = true }
 }
 ```
@@ -34,6 +35,9 @@ pub struct Screen {
 |---|---|
 | `Screen.new(title, move primary: Primary)` | A screen. `title` can't be empty |
 | `s.primary()` | The main action: none or one button |
+| `s.list_at()` | Where in the body its list is |
+| `s.progress()` | Every `Progress` it shows |
+| `s.still()` | The screen without how far its progress is |
 
 ### Primary
 
@@ -92,6 +96,9 @@ pub enum View {
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Links { label: str, items: Vec<Toggle> }
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
+    List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
+    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    Progress { label: str, part: Option<f64>, reads: str }
     Divider
     Gap
 }
@@ -118,6 +125,9 @@ pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
 pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
 pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
+pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
+pub struct Point { pub x: f64, pub y: f64 }
+pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color }, Words { text: str, at: Point, color: Color } }
 pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
 ```
 
@@ -141,8 +151,9 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 
 | Function | Does |
 |---|---|
-| `run<S>(name, move state, draw, on, link = .None)` | Runs the app until its window closes |
+| `run<S>(name, move state, draw, on, link = .None, work = .None)` | Runs the app until its window closes |
 | `typed()` | What the screen's field or editor holds |
+| `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
 | `opened_link()` | The link that opened the app, once |
 | `browse(page)` | Opens a web page |
 | `app_folder()` | The bundle's resources folder |
@@ -168,6 +179,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
 | `typed(this)` | What the screen's field holds |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
+| `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
 | `link_of(contexts)`, `first_link(options)` | A link that opened the app |
 | `browse(page)`, `app_folder()` | As on a Mac |

@@ -73,8 +73,10 @@ Set these in the environment of a Mac app that a test starts, so somebody can go
 | Variable | Effect |
 |---|---|
 | `PLASMA_BEHIND=1` | The window opens behind all others, with no icon in the Dock. The app never takes the keyboard, and opens no browser |
-| `PLASMA_TYPE=TEXT` | Fills in the screen's field |
+| `PLASMA_TYPE=TEXT` | Fills in the screen's field, or searches its list |
 | `PLASMA_PRESS=KIND` | Does what a button with that message kind would |
+| `PLASMA_PACE=1` | Says on stderr how long the app takes to answer an event, and how much of that is the screen thread's own work |
+| `PLASMA_SCROLL=1` | Scrolls the page's list from its first line to its last, ten lines a frame, and says how long the frames took |
 
 `screencapture -l WINDOW` photographs a window that others cover.
 
@@ -84,4 +86,4 @@ Set these in the environment of a Mac app that a test starts, so somebody can go
 sh phone/photograph.sh build/MyApp.app com.example.myapp shots welcome= table=table
 ```
 
-Each `NAME=PATH` photographs the screen at `PATH`, which the app receives as `-PlasmaOpen`; an empty path is where it opens. Every screen is also audited on the device at three text sizes. The script needs Xcode 26 and a booted or bootable iPhone simulator.
+Each `NAME=PATH` photographs the screen at `PATH`, which the app receives as `-PlasmaOpen`; an empty path is where it opens. `NAME=PATH?TEXT` also searches the list there for `TEXT`. Every screen is also audited on the device at three text sizes. The script needs Xcode 26 and a booted or bootable iPhone simulator.

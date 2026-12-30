@@ -59,6 +59,11 @@ fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kin
 | A table names its columns, and its lines have a name and a cell for each | tables |
 | Dots are never colour alone | table cells |
 | Sections show which one is open | sections |
+| A list has a name, comes last on its screen, and every line of it has a name | lists |
+| A list's chosen line is one of its lines | lists |
+| A drawing says what it shows, isn't empty, and keeps its shapes inside its frame | drawings |
+| Progress says what is going on and how far it is, from nothing to all of it | progress |
+| Slow work shows that it goes on: progress, a live dot or a toast | `work` |
 | Screens stay shallow: at most 6 levels | the body |
 | A toast says what is happening, in one short sentence | `toast` |
 

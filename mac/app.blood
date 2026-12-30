@@ -5,8 +5,8 @@ namespace plasma.mac
 pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(class(c"NSBundle")))).to_str() ?? "." }
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
-/// `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64 }
+/// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj }
 
 const TAB: i64 = 1000000
 /// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.
@@ -160,10 +160,14 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
     Kit.set_active(Kit.pin(Kit.leading(page), Kit.leading(clip), 0.0), true)
     Kit.set_active(Kit.pin(Kit.width(page), Kit.width(clip), 0.0), true)
 
+    let full = Kit.pin(Kit.height(page), Kit.height(clip), 0.0)
+    // Less than what the page needs, and than the window's own size.
+    Kit.set_priority(full, 490.0)
+
     Kit.set_toolbar_style(w, 3)
     // The page says where it is, so the toolbar holds the same things on every screen.
     Kit.set_title_visibility(w, 1)
-    Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0 }
+    Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0, full }
 }
 
 /// Everything that decides what the toolbar holds.
@@ -388,17 +392,26 @@ fn extend(mut w: Window, s: plasma.Screen, body: Obj, mut p: Pressables) needs {
 }
 
 fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, mut p: Pressables) -> Obj needs { Kit } {
+    leave_list(mut p, w.window)
+    p.moving.clear()
     if old is .Some(o) { Kit.remove_view(o) }
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
-    w.built = std.num.min(FIRST, s.body.len())
+    // A list is last and in sight, so what is above it is there at once.
+    let lists = s.list_at() is .Some(_)
+    w.built = if lists { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
     let first = heading(s)
     for v in s.body.slice(0, w.built) { first.push(v.clone()) }
     let body = stack(first, true, 16.0, 20.0, mut p)
+    // Fill: the list takes the room the rest leaves.
+    if lists { Kit.set_distribution(body, 0) }
+    Kit.set_active(w.full, lists)
     Kit.set_auto(body, false)
     Kit.add_view(w.page, body)
     for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
     if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
+    if lists { Kit.lay_out(w.page) }
+    return_list(mut p, w.window)
     body
 }
 
@@ -456,8 +469,9 @@ fn told(name: str) -> Option<str> needs { Kit } {
 }
 
 /// For tests, which must not take the keyboard to type: `PLASMA_TYPE=TEXT PLASMA_PRESS=KIND` when
-/// launching fills in the screen's field, and this is the message of the button to press.
-fn asked_press() -> Option<plasma.Msg> needs { Kit } {
+/// launching fills in the screen's field, or what searches its list, and this is the message of the button to press.
+fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
+    if p.list is .Some(l) { if l.search is .Some(f) { if told("PLASMA_TYPE") is .Some(text) { Kit.set_typed(f, str_of(text)) } } }
     if told("PLASMA_TYPE") is .Some(text) { if Kit.attached(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField")) is .Some(box) { if Kit.responds(box, Kit.sel(c"string")) { Kit.set_string(box, str_of(text)) } else { Kit.set_typed(box, str_of(text)) } } }
     .Some(plasma.Msg { kind: std.num.parse_u32(told("PLASMA_PRESS") ?? return .None) ?? return .None })
 }
@@ -466,10 +480,14 @@ fn asked_press() -> Option<plasma.Msg> needs { Kit } {
 /// pressed. `link` is what `on` hears when a link to the app was opened. Returns when the window
 /// is closed.
 ///
+/// While `on` and `draw` run, nothing that is pressed does anything, so what takes long goes in `work`,
+/// which runs on another thread when a screen's `work` asks for it: see `Work`.
+///
 /// With `PLASMA_BEHIND=1` in the environment, as tests set it, the window opens behind all others, the
 /// app has no icon in the Dock, and the keyboard stays with whoever is working on this Mac.
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None) needs { Kit } {
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None) needs { Kit } {
     define_classes()
+    if work is .Some(f) { let _ = Kit.add_work(class(c"PlasmaDelegate"), Kit.sel(c"plasmaWork:"), f.call, c"v@:@") }
     let app = Kit.app(class(c"NSApplication"))
     let behind = told("PLASMA_BEHIND") is .Some(_)
     let _ = Kit.set_policy(app, if behind { 1 } else { 0 })
@@ -490,19 +508,35 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let pending: Option<(plasma.Msg, u64)> = .None
     w.toast = show_toast(w.pane, .None, s.toast, p.queue)
     if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
-    let press = asked_press()
+    // What a test asks for is done once the window is there, in a turn of its own.
+    let press: Option<plasma.Msg> = .None
+    let turn: u64 = 0
+    let pace = asked_pace()
+    begin_work(w.delegate, .None, s.work, work is .Some(_))
+    let working = s.work
     while Kit.visible(w.window) {
         let pool = Kit.pool_push()
         let changed = false
+        if turn == 1 { press = asked_press(p) }
+        // The first two turns don't wait for something to happen.
+        let hurry = turn < 2
+        if hurry { turn += 1 }
         if press is .Some(m) { press = .None; on(mut state, m); changed = true }
         let follow_at = if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
         let wait = if pending is .Some((_, when)) { std.num.min(seconds_until(when), follow_at) } else { follow_at }
+        // One frame after another, while a test scrolls.
+        if hurry || pace.scrolls { wait = 0.0 } else if pace.on { wait = std.num.min(wait, 1.0) }
         let until = if wait < 1.0e9 { Kit.date_in(class(c"NSDate"), wait) } else { Kit.distant_future(class(c"NSDate")) }
-        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { Kit.send_event(app, e) } else if pending is .Some((m, when)) && seconds_until(when) <= 0.0 {
+        let event = Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true)
+        // Waiting for something to happen isn't keeping anybody waiting.
+        begin_turn(mut pace)
+        if event is .Some(e) {
+            if told_by(e) is .Some(m) { pace.messages += 1; on(mut state, m); changed = true } else { Kit.send_event(app, e) }
+        } else if pending is .Some((m, when)) && seconds_until(when) <= 0.0 {
             pending = .None
             on(mut state, m)
             changed = true
-        } else if s.follow is .Some(m) {
+        } else if s.follow is .Some(m) && !hurry && !pace.on {
             on(mut state, m)
             changed = true
         }
@@ -520,6 +554,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             let t = Kit.tab(g)
             if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
         }
+        let picked = false
+        if watch_list(mut p) is .Some(m) { on(mut state, m); changed = true; picked = true }
         for i in 0..Kit.count(w.queue) {
             let tag = Kit.tag(Kit.at(w.queue, i))
             if tag >= CHOICE && tag < CHOICE + s.choices.len().to_i64() || tag == ORDER_BY {
@@ -552,7 +588,12 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             let toast_changed = next.toast != s.toast
             // Drawing again scrolls back to the top, so not without a reason: a toast alone floats
             // over the page and leaves it where it is.
-            if without_toast(next) != without_toast(s) {
+            let (before, after) = (without_toast(s), without_toast(next))
+            if before != after && before.still() == after.still() {
+                // Only how far slow work is: the bar moves, and all else is left alone.
+                s = next
+                move_progress(s, p)
+            } else if before != after {
                 s = next
                 at = s.selected
                 arrange(mut w, s, mut p)
@@ -561,6 +602,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
             }
+            if picked { heard_list(mut p) }
+            begin_work(w.delegate, working, s.work, work is .Some(_))
+            working = s.work
             if toast_changed {
                 w.toast = show_toast(w.pane, w.toast, s.toast, p.queue)
                 // On screen before its work begins.
@@ -569,6 +613,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
         }
         extend(mut w, s, body, mut p)
+        end_turn(mut pace, w.window, p, s.work is .Some(_))
         Kit.pool_pop(pool)
     }
+    // The window is closed: work that is still going on is told to stop.
+    begin_work(w.delegate, working, .None, false)
 }

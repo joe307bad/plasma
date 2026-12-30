@@ -20,6 +20,8 @@ An app exports four C functions and hands them to `plasma.phone.start`, which ne
 | `pressed` | a button, link or dot is tapped | `enter` for a new screen, `update` to redraw this one |
 | `linked` | a link to the app is opened while it runs | whatever the link asks for |
 
+A fifth, `work`, is optional: see [Slow work](#slow-work).
+
 Plasma keeps no state for the app. Each callback loads the model, applies the message and draws. `plasma.phone.here(this)` gives the message the screen on top was opened with, so going back needs no bookkeeping.
 
 ## A skeleton
@@ -57,6 +59,24 @@ The package names its exported symbols, such as `ffi: Ffi { symbols: ["myapp_ope
 
 A first screen with places lists those at level 0. One without shows its content. Every other screen is pushed on top.
 
+## Slow work
+
+When a screen's [`work`](/views/#progress-and-slow-work) asks for something, Plasma calls the `work` callback on another thread:
+
+```blood
+@c_fn("myapp_work") pub fn work(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, job: plasma.phone.Obj) {
+    provide { plasma.phone.Kit } {
+        for i in 0..100 {
+            if !plasma.phone.wanted(this, job) { return }
+            do_a_part(i)
+            plasma.phone.tell(this, plasma.Msg { kind: DONE_SO_FAR, arg: i + 1 })
+        }
+    }
+}
+```
+
+`tell` calls `pressed` on the main thread with that message. The person may have gone to another screen by then, so draw the screen they are on.
+
 ## Timers
 
 `plasma.phone.later(this, msg, seconds)` sends a message after a while; `soon` sends it on UIKit's next round. `keep_fresh(this, msg)` sends one whenever the app comes back to the foreground.
@@ -69,7 +89,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 |---|---|---|
 | `-PlasmaOpen PATH` | `plasma.phone.asked_for()` | The app opens at `PATH`, as it decides |
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
-| `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field and presses a button with that message kind |
+| `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
 
 `phone/photograph.sh` uses them to open and photograph every screen. See [Testing](/testing/).
 
@@ -78,7 +98,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 The tour, for the simulator:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots welcome= table=table
 ```
 

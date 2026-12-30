@@ -79,7 +79,7 @@ target/tour-mac                            # or: target/tour-mac --show table
 The same tour on an iPhone simulator, with Xcode 26:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots table=table
 ```
 
@@ -145,7 +145,7 @@ pub fn main() {
 }
 ```
 
-A screen can hold text and markdown, groups, rows and columns, buttons, fields and multi-line editors, links, meters, steps, pictures, video, tables with coloured dots, and pages in sections. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
+A screen can hold text and markdown, groups, rows and columns, buttons, fields and multi-line editors, links, meters, steps, pictures, video, tables with coloured dots, long lists with a search, charts and other drawings of the app's own, progress, and pages in sections. Slow work a screen asks for runs on another thread, so the screen goes on answering. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
 
 ## What the compiler refuses
 
@@ -207,7 +207,7 @@ These apps do more than a small Plasma app does. The comparison shows that Plasm
 
 ## Project status
 
-Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
+Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, long lists, drawings, progress for slow work, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 

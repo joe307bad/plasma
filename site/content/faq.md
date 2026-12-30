@@ -9,11 +9,11 @@ SwiftUI is Swift, and Plasma exists so that an app can be written in one languag
 
 ## Is it a web view?
 
-No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript engine and no custom drawing.
+No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript engine. Only a `Drawing`, such as a chart, is made of shapes the app describes.
 
 ## Can I draw something of my own?
 
-Not yet. Plasma draws standard controls only, which is what lets it check them. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
+Yes, such as a chart: a [`Drawing`](/views/#drawings) is lines, areas, boxes, dots and words in the system's colours, with words for VoiceOver. It can't be pressed or animated, and there are no controls of your own: standard ones are what Plasma can check. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
 
 ## Does it work on iPad, watchOS or visionOS?
 

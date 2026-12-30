@@ -46,7 +46,7 @@ The tour opens at each place in its sidebar, and at Settings
     [Documentation]    Words, controls, a table, a page in sections, and the Settings view.
     [Tags]    case:plasma/production/second-app
     Build The Tour
-    FOR    ${place}    IN    welcome    controls    table    sections    settings
+    FOR    ${place}    IN    welcome    controls    table    sections    settings    list    pictures    drawing    waiting
         Start Process    ${TOUR}    --show    ${place}    alias=${place}
         Sleep    2s
         Process Should Be Running    ${place}
@@ -72,18 +72,21 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     ...                into target/shots, and every screen is audited at the smallest, usual and largest
     ...                text for clipped text, small controls and missing VoiceOver names. Needs Xcode 26 or later.
     [Tags]    case:plasma/production/phone    case:plasma/production/second-app    case:plasma/production/markdown
+    ...    case:plasma/production/lists    case:plasma/production/images    case:plasma/production/custom    case:plasma/production/waiting
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
+    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
     ...    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
     ${r}=    Run Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}
     ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
+    ...    tour-iphone-list\=list    tour-iphone-search\=list?silver alpine    tour-iphone-pictures\=pictures    tour-iphone-drawing\=drawing    tour-iphone-waiting\=working
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
-    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings
+    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings    list    search    pictures    drawing    waiting
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END

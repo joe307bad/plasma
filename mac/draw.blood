@@ -2,7 +2,23 @@
 namespace plasma.mac
 
 /// What a drawing pass collects: `tag - 1` indexes the button that was pressed.
-struct Pressables { queue: Obj, buttons: Vec<Press> }
+/// `list` is the page's list, if it has one, and `moving` its progress.
+struct Pressables { queue: Obj, buttons: Vec<Press>, list: Option<Listed> = .None, moving: Vec<Moving> = [] }
+/// A `Progress` on the page: what is moved when only how far it is has changed.
+struct Moving { bar: Obj, reads: Obj }
+
+/// Moves the page's progress to where `s` says it is.
+fn move_progress(s: plasma.Screen, p: Pressables) needs { Kit } {
+    let all = s.progress()
+    for i in 0..std.num.min(all.len(), p.moving.len()) {
+        if all[i] is .Progress { label, part, reads } {
+            let m = p.moving[i]
+            if part is .Some(n) { Kit.set_value(m.bar, n) }
+            Kit.set_typed(m.reads, str_of(reads))
+            Kit.set_spoken(m.bar, .Some(str_of("$label: $reads")))
+        }
+    }
+}
 struct Press { message: plasma.Msg, confirm: Option<plasma.Confirmation> }
 
 /// How tall a picture or a video is drawn: enough to read a screenshot, and room for more below.
@@ -134,7 +150,7 @@ fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: P
 }
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
-fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
+fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } | .List { .. } | .Drawing { .. } | .Progress { .. } => true, _ => false } }
 
 fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p: Pressables) -> Obj needs { Kit } {
     let s = make(c"NSStackView")
@@ -547,6 +563,41 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spoken(s, .Some(str_of("$label: $reads")))
             wire_message(s, message, mut p)
             setting(label, s, .Some(words(reads, .Body, .Secondary, false)))
+        }
+        .List { label, hint, items, chosen } => draw_list(label, hint, items, chosen, mut p)
+        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Progress { label, part, reads } => {
+            let head = make(c"NSStackView")
+            Kit.set_way(head, 0)
+            Kit.set_spacing(head, 8.0)
+            let bar = make(c"NSProgressIndicator")
+            Kit.set_spoken(bar, .Some(str_of("$label: $reads")))
+            if part is .None {
+                // How far isn't known: a small spinner before the name.
+                Kit.set_style(bar, 1)
+                Kit.set_control_size(bar, 1)
+                Kit.spin(bar, .None)
+                Kit.add_arranged(head, bar)
+            }
+            Kit.add_arranged(head, words(label, .Body, .Label, false))
+            let gap = make(c"NSView")
+            Kit.set_hug(gap, 1.0, 0)
+            Kit.add_arranged(head, gap)
+            let said = words(reads, .Callout, .Secondary, false)
+            Kit.add_arranged(head, said)
+            p.moving.push(Moving { bar, reads: said })
+            let n = part ?? return head
+            let all = make(c"NSStackView")
+            Kit.set_way(all, 1)
+            Kit.set_alignment(all, 5)
+            Kit.set_spacing(all, 6.0)
+            Kit.set_style(bar, 0)
+            Kit.set_endless(bar, false)
+            Kit.set_min(bar, 0.0)
+            Kit.set_max(bar, 1.0)
+            Kit.set_value(bar, n)
+            for v in [head, bar] { Kit.add_arranged(all, v); Kit.set_active(Kit.pin(Kit.width(v), Kit.width(all), 0.0), true) }
+            all
         }
         .Divider => { let box = make(c"NSBox"); Kit.set_box_type(box, 2); box }
         .Gap => { let g = make(c"NSView"); Kit.set_hug(g, 1.0, 0); g }
