@@ -62,9 +62,9 @@ class App:
         how.SetLanguage(self.lldb.eLanguageTypeObjC_plus_plus)
         how.SetPrefix('struct Two { double x, y; }; struct Four { double x, y, width, height; };')
         how.SetTimeoutInMicroSeconds(20000000)
-        # A signal left from stopping the app would interrupt what is asked; this harmless call takes it instead.
+        # A signal left from stopping the app would interrupt what is asked; this short wait takes it instead.
         for _ in range(5):
-            if not self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).EvaluateExpression('(int)getpid()', how).GetError().Fail():
+            if not self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).EvaluateExpression('(int)usleep(100000)', how).GetError().Fail():
                 break
         v = self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).EvaluateExpression(code + answer[0] + answer[1], how)
         said, wrong = v.GetObjectDescription(), v.GetError()
@@ -83,7 +83,10 @@ def expect(what, got, wanted):
 
 # --- a Mac
 
-NAMES = FIND % ('(id)[(id)[(id)[(id)[(Class)objc_getClass("NSApplication") sharedApplication] windows] objectAtIndex:0] contentView]',
+# The app's window is the one with a toolbar: a tooltip can come before it in the list.
+WINDOW = ('(id)[(id)[(id)[(id)[(Class)objc_getClass("NSApplication") sharedApplication] windows] filteredArrayUsingPredicate:'
+          '(id)[(Class)objc_getClass("NSPredicate") predicateWithFormat:@"toolbar != nil" argumentArray:(id)0]] objectAtIndex:0]')
+NAMES = FIND % ('(id)[%s contentView]' % WINDOW,
                 '(id)[v menu] && (bool)[v isKindOfClass:(Class)objc_getClass("NSButton")] && (unsigned long)[(id)[v title] length]')
 # AppKit wakes the app after somebody chose from a menu; the debugger has to do that itself.
 WAKE = ('(void)[(id)[(Class)objc_getClass("NSApplication") sharedApplication] postEvent:(id)[(Class)objc_getClass("NSEvent") otherEventWithType:(unsigned long)15 '
