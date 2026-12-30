@@ -1,0 +1,106 @@
+/// Tables. A table may have hundreds of lines, and all of them are alike, so they are placed by their
+/// frames rather than by Auto Layout, which takes a second for a hundred, and only those that somebody
+/// gets near are made. The table is as high as all its lines from the start, so the scroller tells the truth.
+namespace plasma.mac
+
+/// Lines of `table` from number `at` that aren't made yet.
+struct Rows { table: Obj, at: u64, columns: Vec<plasma.Column>, lines: Vec<plasma.Line> }
+
+/// How many lines are made at a time.
+const ROWS: u64 = 5
+/// How high the line of names is, and each line under it with its divider: nothing in them wraps.
+const HEAD_HEIGHT: f64 = 55.0
+const LINE_HEIGHT: f64 = 50.0
+/// The space between columns, and beside the first and the last.
+const CELL_GAP: f64 = 4.0
+
+/// What stays when the table gets wider: a view's right edge (it grows), or its distance from it.
+const GROWS: u64 = 2
+const AT_END: u64 = 1
+
+fn put(parent: Obj, v: Obj, at: Rect, how: u64) needs { Kit } {
+    Kit.set_frame(v, at)
+    Kit.set_resizing(v, how)
+    Kit.add_view(parent, v)
+}
+
+/// Where column `i` of `n` after the first begins, in a table so wide.
+fn column_at(i: u64, n: u64, width: f64) -> f64 { width - (n - i).to_f64() * (CELL_WIDTH + CELL_GAP) }
+
+fn middle(v: Obj) needs { Kit } { Kit.set_text_alignment(v, 1) }
+
+/// A table's names, and the room for its lines.
+fn table(first: str, columns: Vec<plasma.Column>, lines: u64) -> Obj needs { Kit } {
+    let all = make(c"PlasmaPage")
+    // Frames are worked out from what they were: it needs some width to begin with.
+    let width = 800.0
+    Kit.set_frame(all, Rect { x: 0.0, y: 0.0, width, height: HEAD_HEIGHT })
+    let n = columns.len()
+    put(all, words(first, .Caption, .Secondary, false), Rect { x: CELL_GAP, y: 23.0, width: column_at(0, n, width) - 2.0 * CELL_GAP, height: 14.0 }, GROWS)
+    for i in 0..n {
+        let c = columns[i]
+        let name = words(c.title, .Caption, .Secondary, false)
+        middle(name)
+        if c.about != "" { Kit.set_tip(name, str_of(c.about)); Kit.set_spoken(name, .Some(str_of(c.about))) }
+        put(all, name, Rect { x: column_at(i, n, width), y: 23.0, width: CELL_WIDTH, height: 14.0 }, AT_END)
+    }
+    Kit.set_active(Kit.exactly(Kit.height(all), HEAD_HEIGHT + LINE_HEIGHT * lines.to_f64()), true)
+    all
+}
+
+/// Where the lines of `r` are in their table.
+fn Rows.place(r: Rows) -> Rect needs { Kit } {
+    Rect { x: 0.0, y: HEAD_HEIGHT + LINE_HEIGHT * r.at.to_f64(), width: Kit.bounds(r.table).width, height: LINE_HEIGHT * r.lines.len().to_f64() }
+}
+
+fn build_rows(r: Rows, mut p: Pressables) needs { Kit } {
+    let all = r.place()
+    for i in 0..r.lines.len() {
+        let row = table_line(r.lines[i], r.columns, all.width, mut p)
+        put(r.table, row, Rect { x: 0.0, y: all.y + LINE_HEIGHT * i.to_f64(), width: all.width, height: LINE_HEIGHT }, GROWS)
+    }
+}
+
+/// One line: a divider, its title and note, which lead somewhere, then its cells.
+fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pressables) -> Obj needs { Kit } {
+    let row = make(c"PlasmaPage")
+    Kit.set_frame(row, Rect { x: 0.0, y: 0.0, width, height: LINE_HEIGHT })
+    let n = l.cells.len()
+    let room = column_at(0, n, width) - 2.0 * CELL_GAP
+    put(row, draw(.Divider, mut p), Rect { x: 0.0, y: 0.0, width, height: 1.0 }, GROWS)
+    let b = plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message)
+    let name = borderless(c"PlasmaLink", "")
+    Kit.set_title(name, str_of(b.title()))
+    Kit.set_tint(name, color(.Label))
+    Kit.set_font(name, font(.Headline))
+    Kit.set_break(name, 4)
+    Kit.set_text_alignment(name, 0)
+    wire(name, b, mut p)
+    let menu = offer(l.acts, name, mut p)
+    if menu is .Some(m) { Kit.set_context(row, m) }
+    put(row, name, Rect { x: CELL_GAP, y: if l.note == "" { 17.0 } else { 9.0 }, width: room, height: 18.0 }, GROWS)
+    if l.note != "" {
+        let note = words(l.note, .Footnote, .Secondary, false)
+        Kit.set_break(note, 4)
+        put(row, note, Rect { x: CELL_GAP - 2.0, y: 28.0, width: room, height: 15.0 }, GROWS)
+    }
+    for i in 0..n { if l.cells[i] is .Words { text } {
+        let cell = words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false)
+        middle(cell)
+        put(row, cell, Rect { x: column_at(i, n, width), y: 18.0, width: CELL_WIDTH, height: 15.0 }, AT_END)
+    } }
+    // The whole line leads where its title does. The title is what the keyboard and VoiceOver use.
+    p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: 0.0, y: 1.0, width, height: LINE_HEIGHT - 1.0 }), how: GROWS, button: b, tip: l.title.clone(), menu })
+    // Over that, the dots, which can lead elsewhere.
+    for i in 0..n { if l.cells[i] is .Dot { color: tone, spoken, message, busy, .. } {
+        let about = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
+        let said = "$about: $spoken"
+        let at = Rect { x: column_at(i, n, width), y: 1.0, width: CELL_WIDTH, height: LINE_HEIGHT - 1.0 }
+        // What says it is the button over it, if there is one.
+        let dot = draw(plasma.View.Image { symbol: .Dot, color: tone, spoken: if message is .Some(_) { .Decorative } else { .Says { text: said.clone() } } }, mut p)
+        if busy { put_outline(row, at, AT_END) }
+        put(row, dot, at, AT_END)
+        if message is .Some(m) { p.covers.push(Cover { row, over: row, frame: .Some(at), how: AT_END, button: plasma.Button.icon(.Dot, said, m), tip: said.clone(), spoken: said.clone(), menu }) } else { Kit.set_tip(dot, str_of(said)) }
+    } }
+    row
+}

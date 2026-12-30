@@ -62,9 +62,8 @@ fn refocus(window: Obj, f: Focus, p: Pressables) needs { Kit } {
 
 /// Moves the keyboard to what is typed in or set under `label`, building the page as far as that.
 fn go_to(mut w: Window, s: plasma.Screen, body: Obj, label: str, mut p: Pressables) needs { Kit } {
-    if w.sheet is .None && field_named(label) is .None && w.built < s.body.len() {
-        add_parts(body, s.body.slice(w.built, s.body.len()), 20.0, mut p)
-        w.built = s.body.len()
+    if w.sheet is .None {
+        while field_named(label) is .None && build_next(mut w, s, body, mut p) {}
         Kit.lay_out(w.page)
     }
     let box = field_named(label) ?? {
@@ -134,6 +133,9 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     q.fields = make(c"NSMutableDictionary")
     q.buttons.clear()
     q.named.clear()
+    q.later = []
+    q.more = []
+    q.covers = []
     let all = make(c"NSStackView")
     Kit.set_way(all, 1)
     Kit.set_alignment(all, 5)
@@ -145,6 +147,10 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     let asks: Vec<plasma.View> = []
     for v in s.body() { asks.push(v.clone()) }
     let body = stack(asks, true, 14.0, 0.0, mut q)
+    // Its height is that of all it holds, so nothing in it waits until somebody scrolls there.
+    while q.more.len() > 0 { add_items(0, mut q) }
+    for r in std.mem.replace(mut q.later, []) { build_rows(r, mut q) }
+    add_covers(mut q)
     Kit.set_active(Kit.exactly(Kit.width(body), inner), true)
     let tall = Kit.fitting(body).height
     if tall > SHEET_HEIGHT {
@@ -261,6 +267,7 @@ const STEP: f64 = 0.6
 /// - `date LABEL=2026-12-29` sets a date
 /// - `choose MENU/ITEM` chooses from the menu bar, as in `choose Actions/Repeat/Daily`
 /// - `answer` and `cancel` press an alert's buttons
+/// - `size 720x200` makes the window that big, also smaller than a person can
 /// - `say FILE` writes what the screen is, what was typed, where the keyboard is and what the menus hold
 fn asked_steps() -> Vec<str> needs { Kit } {
     let out: Vec<str> = []
@@ -280,6 +287,11 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, p: Pressables, q: Press
         "choose" => choose_in(w.bar, rest)
         "answer" => if w.asking is .Some(a) { Kit.click(a.on_screen.yes, .None); true } else { false }
         "cancel" => if w.asking is .Some(a) { if a.on_screen.no is .Some(b) { Kit.click(b, .None); true } else { false } } else { false }
+        "size" => {
+            let (wide, high) = halves(rest, "x")
+            let (x, y) = (std.num.parse_u32(wide) ?? 0, std.num.parse_u32(high) ?? 0)
+            if x > 0 && y > 0 { Kit.set_size(w.window, Size { width: x.to_f64(), height: y.to_f64() }); true } else { false }
+        }
         "say" => {
             let focus = focus_of(w.sheet ?? w.window, if w.sheet is .Some(_) { q } else { p })
             let out: str = "screen: $s\nkeyboard: ${match focus { .Some(f) => f.name.clone(), .None => "" }}\n"

@@ -152,6 +152,12 @@ fn fields(v: View, mut out: Vec<str>) {
         _ => {}
     }
 }
+/// What is typed in or dated on the page itself, by name, from top to bottom; a sheet's own isn't among them.
+pub fn Screen.typed_names(s: Screen) -> Vec<str> {
+    let out: Vec<str> = []
+    for v in s.body { fields(v, mut out) }
+    out
+}
 fn told_apart(all: [View], mut out: Vec<Finding>) {
     let names: Vec<str> = []
     for v in all { fields(v, mut names) }
@@ -330,4 +336,15 @@ test "a dot of its own leads somewhere, and an ordinary one needn't" {
 
 test "title case knows its small words" {
     assert is_title_case("Save as Draft") && is_title_case("Run") && !is_title_case("Run again") && !is_title_case("run")
+}
+
+test "a page knows all that is typed in on it, however deep, and leaves a sheet's out" {
+    let s = Screen.new("Form", Primary.none())
+    let day = Day.new(2026, 5, 1)
+    s.body.push(.Group { title: "Event", items: [.Field { label: "Title", value: "", hint: "" }, .Column { space: .Tight, items: [.Date { label: "Starts", value: day, message: Msg { kind: 1 } }] }] })
+    s.body.push(text("Between", .Body))
+    s.body.push(.Fold { title: "Shut", note: "", open: false, message: Msg { kind: 2 }, items: [.Field { label: "Hidden", value: "", hint: "" }] })
+    s.body.push(.Fold { title: "Open", note: "", open: true, message: Msg { kind: 2 }, items: [.Editor { label: "Notes", value: "" }] })
+    s.sheet = .Some(Sheet.new("Add Guest", [View.Field { label: "Name", value: "", hint: "" }], Button.new("Add", Msg { kind: 3 }), Msg { kind: 4 }))
+    assert s.typed_names() == ["Title", "Starts", "Notes"]
 }

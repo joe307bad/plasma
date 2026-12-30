@@ -5,8 +5,10 @@ namespace plasma.mac
 pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(class(c"NSBundle")))).to_str() ?? "." }
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
-/// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking> }
+/// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0 }
+/// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
+struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
 /// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.
 const CHOICE: i64 = 2000000
@@ -172,12 +174,33 @@ fn open_window(p: Pressables, bar: Obj) -> Window needs { Kit } {
     Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0, full, bar, menus: "", own: 0, acts: [], sheet: .None, asking: .None }
 }
 
-/// Everything that decides what the toolbar holds.
-fn tools_of(s: plasma.Screen) -> str {
-    let out: str = "${s.tabs} ${s.back is .Some(_)} ${s.forward is .Some(_)} ${s.live}"
+/// Everything that decides what the toolbar holds on every page.
+fn tools_of(s: plasma.Screen) -> str { "${s.tabs} ${s.live}" }
+
+/// And what comes and goes with the page: whether there is a way back, and the tools at the end.
+fn ends_of(s: plasma.Screen) -> str {
+    let out: str = "${s.back} ${s.forward}"
     for b in s.tools { out.push(" $b") }
     for b in s.primary() { out.push(" main $b") }
     out
+}
+
+/// Changes only those. Building the toolbar again takes longer than building most pages.
+fn change_ends(w: Window, b: Bar, s: plasma.Screen, mut p: Pressables) needs { Kit } {
+    let ways = [s.back, s.forward]
+    for i in 0..b.ways.len() {
+        p.buttons[i].message = ways[i] ?? plasma.Msg { kind: 0 }
+        Kit.set_enabled(b.ways[i], ways[i] is .Some(_))
+    }
+    p.buttons.truncate(b.buttons)
+    while Kit.count(b.names) > b.stays { Kit.remove_tool(b.bar, Kit.count(b.names) - 1); Kit.pop(b.names) }
+    end_tools(s, b.names, b.items, mut p)
+    for i in b.stays..Kit.count(b.names) { Kit.insert_tool(b.bar, Kit.at(b.names, i), i) }
+}
+
+fn end_tools(s: plasma.Screen, names: Obj, items: Obj, mut p: Pressables) needs { Kit } {
+    for b in s.tools { let _ = tool(b, false, names, items, mut p) }
+    for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
 }
 
 /// A choice as a menu that drops down below its title, which is the chosen pick, with no border:
@@ -218,10 +241,11 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let menu = pull_down(c, CHOICE + i.to_i64(), if i == 0 { plasma.TextStyle.Headline } else { plasma.TextStyle.Body }, w.queue)
             // A small dot before the menu, which opens the chosen pick's own screen; filled while it shows.
             let said = if c.opened { "Showing this ${c.label.lower()}" } else { "Show this ${c.label.lower()}" }
-            let dot = Kit.button(class(if c.open is .Some(_) { c"PlasmaLink" } else { c"NSButton" }), str_of(""), .Some(w.queue), .Some(Kit.sel(c"addObject:")))
+            let dot = borderless(if c.open is .Some(_) { c"PlasmaLink" } else { c"NSButton" }, "")
+            Kit.set_target(dot, .Some(w.queue))
+            Kit.set_action(dot, Kit.sel(c"addObject:"))
             Kit.set_image(dot, symbol(if c.opened { plasma.Symbol.Dot } else { plasma.Symbol.Circle }, said))
             Kit.set_image_position(dot, 1)
-            Kit.set_bordered(dot, false)
             Kit.set_control_size(dot, 2)
             Kit.set_tint(dot, color(if c.opened { plasma.Color.Accent } else { plasma.Color.Secondary }))
             Kit.set_tip(dot, str_of(said))
@@ -249,14 +273,24 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         }
         Kit.set_hidden(w.picks, s.choices.is_empty() && s.order is .None)
     }
-    fill_sidebar(w.delegate, s)
-    Kit.reload(w.table)
-    let wanted = tools_of(s)
-    if wanted != w.tools {
+    // While it is away it keeps its rows, and rows that are the same stay: coming back costs nothing then.
+    let places = "${s.places}"
+    if side && places != w.places {
+        w.places = places
+        fill_sidebar(w.delegate, s)
+        Kit.reload(w.table)
+    }
+    let (wanted, ends) = (tools_of(s), ends_of(s))
+    if wanted == w.tools {
+        if ends != w.ends { w.ends = ends; if w.toolbar is .Some(b) { change_ends(w, b, s, mut p); w.fixed = p.buttons.len() } }
+        p.buttons.truncate(w.fixed)
+    } else {
         w.tools = wanted
+        w.ends = ends
         p.buttons.clear()
         p.named.clear()
         let (names, items) = (make(c"NSMutableArray"), make(c"NSMutableDictionary"))
+        let ways: Vec<Obj> = []
         // One bar across the window, the same on every screen: Back and Forward by the window's
         // buttons, then the views, then the tools at the end. The sidebar comes and goes under it.
         for (where, pic, name) in [(s.back, plasma.Symbol.Back, "Back"), (s.forward, plasma.Symbol.Forward, "Forward")] {
@@ -265,6 +299,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             Kit.set_navigational(i, true)
             Kit.set_autovalidates(i, false)
             Kit.set_enabled(i, where is .Some(_))
+            ways.push(i)
         }
         w.tabs = .None
         if s.tabs.len() > 0 {
@@ -290,18 +325,22 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         }
         if s.live is .Some(l) { live_dot(l, names, items, mut p) }
         Kit.push(names, str_of("NSToolbarFlexibleSpaceItem"))
-        for b in s.tools { let _ = tool(b, false, names, items, mut p) }
-        for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
+        let (stays, buttons) = (Kit.count(names), p.buttons.len())
+        end_tools(s, names, items, mut p)
         w.fixed = p.buttons.len()
         // The toolbar has a loop of its own for the keyboard.
         p.named.clear()
         Kit.attach(w.delegate, Kit.sel(c"plasmaNames"), .Some(names), 1)
         Kit.attach(w.delegate, Kit.sel(c"plasmaItems"), .Some(items), 1)
-        let bar = ours(Kit.init_named(Kit.alloc(class(c"NSToolbar")), str_of("main")))
+        // AppKit makes toolbars of one name change together, also with one that was just replaced and has
+        // fewer items, and that ends the app. So each has a name of its own.
+        w.bars += 1
+        let bar = ours(Kit.init_named(Kit.alloc(class(c"NSToolbar")), str_of("main${w.bars}")))
         Kit.set_delegate(bar, w.delegate)
         Kit.set_display(bar, 2)
         Kit.set_toolbar(w.window, bar)
-    } else { p.buttons.truncate(w.fixed) }
+        w.toolbar = .Some(Bar { bar, names, items, ways, stays, buttons })
+    }
     if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
 }
 
@@ -310,8 +349,7 @@ fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { K
     let name = str_of("live")
     let i = ours(Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name))
     Kit.set_label(i, str_of(l.title))
-    let b = Kit.button(class(if l.message is .Some(_) { c"PlasmaLink" } else { c"NSButton" }), str_of(""), .None, .None)
-    Kit.set_bordered(b, false)
+    let b = borderless(if l.message is .Some(_) { c"PlasmaLink" } else { c"NSButton" }, "")
     Kit.set_tip(b, str_of(l.title))
     Kit.set_spoken(b, .Some(str_of(l.title)))
     // Room to press it, more than the dot itself.
@@ -378,42 +416,102 @@ fn tool(b: plasma.Button, main: bool, names: Obj, items: Obj, mut p: Pressables)
 
 /// How many parts of a page are built at first and then at once, and how near its end one has to
 /// be for more.
-const FIRST: u64 = 6
-const PART: u64 = 2
+const FIRST: u64 = 2
+const PART: u64 = 1
 const NEAR: f64 = 120.0
 
 /// Builds the next parts of a long page when the person gets near the end of what is there. What
 /// nobody scrolls to costs neither time nor memory.
 fn extend(mut w: Window, s: plasma.Screen, body: Obj, mut p: Pressables) needs { Kit } {
-    while w.built < s.body.len() {
+    loop {
+        if w.built >= s.body.len() && p.later.is_empty() && p.more.is_empty() { return }
         Kit.lay_out(w.page)
         let seen = Kit.bounds(Kit.clip_of(w.page))
-        if seen.y + seen.height + NEAR < Kit.bounds(w.page).height { return }
+        let (from, to) = (seen.y - NEAR, seen.y + seen.height + NEAR)
+        let wanted: Option<u64> = .None
+        for i in 0..p.later.len() {
+            let at = Kit.in_view(p.later[i].table, p.later[i].place(), .Some(w.page))
+            if at.y < to && at.y + at.height > from { wanted = .Some(i); break }
+        }
+        if wanted is .Some(i) { let r = p.later.remove(i) catch { _ => return }; build_rows(r, mut p); continue }
+        for i in 0..p.more.len() {
+            let v = p.more[i].stack
+            let at = Kit.in_view(v, Kit.bounds(v), .Some(w.page))
+            if at.y + at.height < to { wanted = .Some(i); break }
+        }
+        if wanted is .Some(i) { add_items(i, mut p); continue }
+        if w.built >= s.body.len() || to < Kit.bounds(w.page).height { return }
         let end = std.num.min(w.built + PART, s.body.len())
         add_parts(body, s.body.slice(w.built, end), 20.0, mut p)
         w.built = end
     }
 }
 
-/// With `same`, the screen is the one that was there, changed: where the keyboard was and how far it
-/// was scrolled stay. With `keeps`, so does what was typed.
-fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, same: bool, keeps: bool, mut p: Pressables) -> Obj needs { Kit } {
+/// Puts the next items at the end of the long stack number `i`.
+fn add_items(i: u64, mut p: Pressables) needs { Kit } {
+    let m = p.more.remove(i) catch { _ => return }
+    let n = std.num.min(FEW, m.left.len())
+    add_parts(m.stack, m.left.slice(0, n), m.inset, mut p)
+    if n < m.left.len() { p.more.push(Items { stack: m.stack, left: m.left.slice(n, m.left.len()), inset: m.inset }) }
+}
+
+/// Scrolls the page so that `y` is at its top, or as near as its length allows, and builds what is there.
+fn scroll_to(mut w: Window, s: plasma.Screen, body: Obj, y: f64, mut p: Pressables) needs { Kit } {
+    let clip = Kit.clip_of(w.page)
+    // Parts at the end that weren't built make it seem shorter than it is.
+    while y > 0.0 && (w.built < s.body.len() || p.more.len() > 0) {
+        Kit.lay_out(w.page)
+        if Kit.bounds(w.page).height >= y + Kit.bounds(clip).height { break }
+        let _ = build_next(mut w, s, body, mut p)
+    }
+    Kit.lay_out(w.page)
+    let most = std.num.max(Kit.bounds(w.page).height - Kit.bounds(clip).height, 0.0)
+    Kit.scroll_clip(clip, Size { width: 0.0, height: std.num.min(y, most) })
+    Kit.scrolled_clip(Kit.clip_of(clip), clip)
+}
+
+/// Whether something the keyboard can go to is called that.
+fn has_named(p: Pressables, name: str) -> bool { for n in p.named { if n.name == name { return true } }; false }
+
+/// Builds what comes next on a page, and says whether there was anything.
+fn build_next(mut w: Window, s: plasma.Screen, body: Obj, mut p: Pressables) -> bool needs { Kit } {
+    if p.more.len() > 0 { add_items(0, mut p); return true }
+    if w.built >= s.body.len() { return false }
+    let end = std.num.min(w.built + PART, s.body.len())
+    add_parts(body, s.body.slice(w.built, end), 20.0, mut p)
+    w.built = end
+    true
+}
+
+/// It opens scrolled to `y`. With `same`, the screen is the one that was there, changed: where the
+/// keyboard was stays. With `keeps`, so does what was typed.
+fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bool, keeps: bool, mut p: Pressables) -> Obj needs { Kit } {
     leave_list(mut p, w.window)
-    p.moving.clear()
+    // Before the page is hidden, which takes the keyboard away from it.
     let focus: Option<Focus> = if same { focus_of(w.window, p) } else { .None }
-    let seen = Kit.bounds(Kit.clip_of(w.page))
     p.old = if keeps { .Some(p.fields) } else { .None }
     // The app holds the old ones too: a long page is built bit by bit, and reads them until it is whole.
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaOldFields"), p.old, 1)
     p.fields = make(c"NSMutableDictionary")
     p.named.clear()
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaFields"), .Some(p.fields), 1)
-    if old is .Some(o) { Kit.remove_view(o) }
+    // The page before only stops being seen now. Taking it apart is left until this one shows: see `clear_old`.
+    clear_old(mut w)
+    if old is .Some(o) {
+        for c in w.pins { Kit.set_active(c, false) }
+        Kit.set_hidden(o, true)
+        w.old = .Some(o)
+    }
+    w.pins = []
+    p.later = []
+    p.more = []
+    p.covers = []
+    p.moving.clear()
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
     // A list is last and in sight, so what is above it is there at once.
     let lists = s.list_at() is .Some(_)
-    w.built = if lists { s.body.len() } else { std.num.min(if same { std.num.max(FIRST, w.built) } else { FIRST }, s.body.len()) }
+    w.built = if lists { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
     let first = heading(s)
     for v in s.body.slice(0, w.built) { first.push(v.clone()) }
     let body = stack(first, true, 16.0, 20.0, mut p)
@@ -422,13 +520,28 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, same: bool, keep
     Kit.set_active(w.full, lists)
     Kit.set_auto(body, false)
     Kit.add_view(w.page, body)
-    for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { let c = Kit.pin(pair.0, pair.1, 0.0); Kit.set_active(c, true); w.pins.push(c) }
+    // As far as the last thing that is typed in. It is read by name, and a redraw takes over what was typed from
+    // the page before: a field that isn't there yet would read as empty, and lose its words at the next redraw.
+    for n in s.typed_names() { while Kit.get(p.fields, str_of(n)) is .None && build_next(mut w, s, body, mut p) {} }
     if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
-    if same || lists { Kit.lay_out(w.page) }
-    if same { Kit.scroll_to(w.page, Size { width: seen.x, height: seen.y }) }
+    if lists { Kit.lay_out(w.page) }
     return_list(mut p, w.window)
-    if focus is .Some(f) { refocus(w.window, f, p) }
+    if old is .Some(_) { scroll_to(mut w, s, body, y, mut p) }
+    if focus is .Some(f) {
+        // What had the keyboard has to be there first: what shows, and as far as what is being typed in.
+        extend(mut w, s, body, mut p)
+        add_covers(mut p)
+        while f.selected is .Some(_) && !has_named(p, f.name) && build_next(mut w, s, body, mut p) {}
+        refocus(w.window, f, p)
+    }
     body
+}
+
+/// Takes the page before this one apart.
+fn clear_old(mut w: Window) needs { Kit } {
+    if w.old is .Some(o) { Kit.remove_view(o) }
+    w.old = .None
 }
 
 /// Where the page is, at its top: its title and subtitle. The window's own title is hidden, so the
@@ -464,11 +577,26 @@ pub fn typed_in(label: str) -> str needs { Kit } {
 /// What the screen's one field holds now; with several, the last of them. See `typed_in`.
 pub fn typed() -> str needs { Kit } { typed_in("") }
 
+/// Puts words in the screen's field, as if somebody typed them.
+fn fill_field(words: str) needs { Kit } { if field_named("") is .Some(box) { put_text_in(box, words) } }
+
 /// Puts words on the clipboard, in the place of what was there.
 pub fn copy(words: str) needs { Kit } {
     let b = Kit.clipboard(class(c"NSPasteboard"))
     let _ = Kit.empty(b)
     let _ = Kit.put_text(b, str_of(words), str_of("public.utf8-plain-text"))
+}
+
+/// Has `run` tell the app its `news` message soon, from any thread: work that was done beside the app
+/// is ready to show.
+pub fn wake() needs { Waker } {
+    let pool = Waker.pool_push()
+    if Waker.class_named(c"NSApplication") is .Some(c) { if Waker.class_named(c"NSEvent") is .Some(e) {
+        let app = Waker.app(c)
+        Waker.attach(app, Waker.sel(c"plasmaNews"), .Some(app), 0)
+        Waker.post(app, Waker.own_event(e, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
+    } }
+    Waker.pool_pop(pool)
 }
 
 /// Opens a web page in the browser, but not over somebody's work while a test runs.
@@ -497,8 +625,12 @@ fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 }
 
 /// Runs a Mac app: `draw` turns its state into a screen, `on` changes the state when something is
-/// pressed. `link` is what `on` hears when a link to the app was opened. Returns when the window
-/// is closed.
+/// pressed. `link` is what `on` hears when a link to the app was opened, and `news` when another
+/// thread called `wake`. Returns when the window is closed.
+///
+/// Work that takes long, such as asking a server, belongs on another thread: while `on` and `draw` run,
+/// nothing that is pressed does anything. A page that is drawn again because of `news` or `follow` stays
+/// where the reader had scrolled to.
 ///
 /// While `on` and `draw` run, nothing that is pressed does anything, so what takes long goes in `work`,
 /// which runs on another thread when a screen's `work` asks for it: see `Work`.
@@ -508,7 +640,7 @@ fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 ///
 /// With `PLASMA_BEHIND=1` in the environment, as tests set it, the window opens behind all others, the
 /// app has no icon in the Dock, and the keyboard stays with whoever is working on this Mac.
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None) needs { Kit } {
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None, news: Option<plasma.Msg> = .None) needs { Kit } {
     define_classes()
     if work is .Some(f) { let _ = Kit.add_work(class(c"PlasmaDelegate"), Kit.sel(c"plasmaWork:"), f.call, c"v@:@") }
     let app = Kit.app(class(c"NSApplication"))
@@ -522,7 +654,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let q = pressables(queue, SHEET)
     let w = open_window(p, bar)
     arrange(mut w, s, mut p)
-    let body = show_page(mut w, s, .None, false, false, mut p)
+    let body = show_page(mut w, s, .None, 0.0, false, false, mut p)
     Kit.set_delegate(app, w.delegate)
     Kit.finish_launching(app)
     Kit.center(w.window)
@@ -534,6 +666,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let pending: Option<(plasma.Msg, u64)> = .None
     w.toast = show_toast(w.pane, .None, s.toast, p.queue)
     if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
+    let clicks = asked_clicks()
+    // When the screen's `follow` is due.
+    let follow_at = deadline(FOLLOW)
     // What a test asks for is done once the window is there, in a turn of its own.
     let press: Option<plasma.Msg> = .None
     let turn: u64 = 0
@@ -551,14 +686,20 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let dated: Option<Obj> = .None
     while Kit.visible(w.window) {
         let pool = Kit.pool_push()
+        // What shows by now can be pressed before the next event is looked at.
+        add_covers(mut p)
         let changed = false
         if turn == 1 { press = asked_press(p) }
         // The first two turns don't wait for something to happen.
         let hurry = turn < 2
         if hurry { turn += 1 }
         if press is .Some(m) { press = .None; on(mut state, m); changed = true }
-        let follow_at = if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
-        let wait = if pending is .Some((_, when)) { std.num.min(seconds_until(when), follow_at) } else { follow_at }
+        // Whether somebody did something, or it only looks again by itself.
+        let pressed = false
+        let (clicked, drawn) = (false, false)
+        let wait = if s.follow is .Some(_) { seconds_until(follow_at) } else { 1.0e9 }
+        if pending is .Some((_, when)) { wait = std.num.min(wait, seconds_until(when)) }
+        wait = std.num.min(wait, clicks.wait())
         if !steps.is_empty() { wait = std.num.min(wait, seconds_until(next_step)) }
         // One frame after another, while a test scrolls.
         if hurry || pace.scrolls { wait = 0.0 } else if pace.on { wait = std.num.min(wait, if play.goes_on() || scene_ends { seconds_until(play.due) } else { 1.0 }) }
@@ -579,8 +720,14 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             pending = .None
             on(mut state, m)
             changed = true
-        } else if s.follow is .Some(m) && !hurry && !pace.on {
+        } else if clicks.wait() <= 0.0 {
+            clicked = true
+            clicks.worked = Kit.thread_time(16)
+            let m = clicks.all[clicks.done].message
+            if m.kind == SCROLL { scroll_to(mut w, s, body, m.arg.to_f64(), mut p) } else if m.kind == TYPE { fill_field(told("PLASMA_TYPE") ?? "") } else if m.kind == TAP { tap(w.window, m.arg) } else { pressed = true; on(mut state, m); changed = true }
+        } else if s.follow is .Some(m) && seconds_until(follow_at) <= 0.0 && !hurry && !pace.on {
             on(mut state, m)
+            follow_at = deadline(FOLLOW)
             changed = true
         } else if !hurry && !pace.scrolls {
             // Once the last move of a scene is drawn, and its pause or scrolling is over.
@@ -589,21 +736,29 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 match now { .Press { message } => { on(mut state, message); changed = true }, .Scroll => begin_scroll(mut pace, p), .Pause { .. } => {} }
             }
         }
+        if news is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaNews")) is .Some(_) {
+            // Forgotten first: what comes in while it is being told is told again.
+            Kit.attach(app, Kit.sel(c"plasmaNews"), .None, 1)
+            on(mut state, m)
+            changed = true
+        } }
         Kit.update_windows(app)
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
         let row = Kit.selected_row(w.table)
         if row >= 0 && row.to_u64() != at && row.to_u64() < s.places.len() {
             at = row.to_u64()
+            pressed = true
             on(mut state, s.places[at].message)
             changed = true
         }
         // Which view the switch shows, read from the switch itself.
         if w.tabs is .Some(g) {
             let t = Kit.tab(g)
-            if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
+            if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { pressed = true; on(mut state, s.tabs[t.to_u64()].message); changed = true }
         }
+        if Kit.count(w.queue) > 0 { pressed = true }
         let picked = false
-        if watch_list(mut p) is .Some(m) { on(mut state, m); changed = true; picked = true }
+        if watch_list(mut p) is .Some(m) { on(mut state, m); changed = true; picked = true; pressed = true }
         for i in 0..Kit.count(w.queue) {
             let tag = Kit.tag(Kit.at(w.queue, i))
             if tag == ANSWER || tag == ANSWER + 1 {
@@ -663,12 +818,16 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 s = next
                 move_progress(s, p)
             } else if before != after {
+                // The same page, or one that changed by itself, stays where the reader had scrolled to.
+                let stays = !pressed || next.title == s.title && next.tab == s.tab
+                let was = Kit.bounds(Kit.clip_of(w.page))
                 let same = next.title == s.title && next.tab == s.tab && next.selected == s.selected
                 let keeps = same && next.draft == s.draft
+                drawn = true
                 s = next
                 at = s.selected
                 arrange(mut w, s, mut p)
-                body = show_page(mut w, s, .Some(body), same, keeps, mut p)
+                body = show_page(mut w, s, .Some(body), if stays { was.y } else { 0.0 }, same, keeps, mut p)
             } else {
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
@@ -687,6 +846,13 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         }
         ask_if_asked(mut w, s)
         extend(mut w, s, body, mut p)
+        if w.old is .Some(_) {
+            // On screen first.
+            Kit.display_now(w.window)
+            Kit.flush(class(c"CATransaction"))
+        }
+        if clicked { told_click(w.window, w.page, mut clicks, drawn) }
+        clear_old(mut w)
         end_turn(mut pace, w.window, p, s.work is .Some(_))
         Kit.pool_pop(pool)
     }
