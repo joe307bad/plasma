@@ -80,6 +80,14 @@ pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
             for i in 0..Kit.count(inside) { let v = Kit.at(inside, i); if Kit.is_kind(v, class(c"UIStackView")) { inspect(v, "", width, 0.0, mut a) } }
         }
     } else { inspect(page, "", width, 0.0, mut a) }
+    // The sidebar beside it, which must show which place is open.
+    if sidebar_of(nav) is .Some(list) {
+        Kit.lay_out(list)
+        inspect(list, "sidebar", Kit.bounds(list).width, 0.0, mut a)
+        let open = row_of(nav, here(this) ?? plasma.Msg { kind: 0 })
+        let marked: Option<u64> = if Kit.selected_path(list) is .Some(p) { .Some(std.num.max(Kit.row(p), 0).to_u64()) } else { .None }
+        if open is .Some(_) && open != marked { a.problems.push("the sidebar doesn't show which place is open") }
+    }
     if a.texts == 0 { a.problems.push("there was nothing to check in ${parts(page, 5)}") }
     a.problems
 }

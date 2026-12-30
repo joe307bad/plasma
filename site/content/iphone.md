@@ -1,6 +1,6 @@
 ---
-title: iPhone
-description: How an iPhone app starts, the callbacks UIKit calls, moving between screens, and the launch options for tests.
+title: iPhone and iPad
+description: How an iPhone and iPad app starts, the callbacks UIKit calls, moving between screens, and the launch options for tests.
 ---
 
 ![The tour on an iPhone: its list of places](shot:tour-iphone-welcome)
@@ -59,6 +59,25 @@ The package names its exported symbols, such as `ffi: Ffi { symbols: ["myapp_ope
 
 A first screen with places lists those at level 0. One without shows its content. Every other screen is pushed on top.
 
+## On an iPad
+
+The same app runs on an iPad and fills its screen. Nothing in the app needs to change:
+
+- A main view with places, or with choices, shows them in a sidebar, beside the one that is open. The list is the one an iPhone shows first. `open` shows the place that `selected` names, or the choice's `chosen` pick.
+- `enter` with a message of the sidebar's opens that place beside it, whichever button or link led there. With any other message it goes deeper inside the page, with a back button.
+- `renew` redraws the sidebar, and `update` the page. `is_deep` is always true beside a sidebar, as the page is a place of its own.
+- A view without places fills the screen. Text keeps to a width that is easy to read.
+- Main views are tabs at the top.
+
+![The tour on an iPad: its places in a sidebar, and the table beside them](shot:tour-ipad-table)
+![The tour's Settings on an iPad](shot:tour-ipad-settings)
+
+In a window too narrow for both, UIKit shows the sidebar and the page one at a time, as on an iPhone.
+
+`plasma.phone.layout(this)` says how big the window and its sidebar are, and `plasma.phone.choose(this, i)` does what tapping row `i` of the sidebar would, for tests.
+
+An app built with `phone/bundle.sh` says it is for both. The App Store then asks for iPad screenshots too, and doesn't let a later version drop the iPad.
+
 ## Slow work
 
 When a screen's [`work`](/views/#progress-and-slow-work) asks for something, Plasma calls the `work` callback on another thread:
@@ -91,7 +110,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
 
-`phone/photograph.sh` uses them to open and photograph every screen. See [Testing](/testing/).
+`phone/photograph.sh` uses them to open and photograph every screen, on an iPhone or, with `DEVICE=ipad`, on an iPad. See [Testing](/testing/).
 
 ## Build one
 
@@ -112,4 +131,4 @@ sh plasma/phone/bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD sim OUT_DI
 
 ## What an iPhone can't do yet
 
-Destructive buttons stay disabled, because the renderer can't ask for confirmation. There is no iPad layout.
+Destructive buttons stay disabled, because the renderer can't ask for confirmation.

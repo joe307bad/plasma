@@ -120,6 +120,9 @@ verify = ["The tour's Waiting counts primes with a moving bar while the rest of 
 [[scenario.case]]
 id = "ipad"
 name = "An app fills an iPad, with a sidebar"
+about = "The same app as on an iPhone. A view with places shows them in a sidebar beside the open one; a view without fills the screen."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPad simulator"]
+verify = ["The app's window is as big as the iPad's screen", "The sidebar is beside the page and shows which place is open", "Nothing is cut off or too small to tap at the smallest, usual and largest text"]
 
 [[scenario.case]]
 id = "keyboard"

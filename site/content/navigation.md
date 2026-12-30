@@ -5,7 +5,7 @@ description: Places in the sidebar, choices above it, a sort order, main views, 
 
 ## Places
 
-Places are destinations, listed in the sidebar on a Mac and as the first screen's list on an iPhone.
+Places are destinations, listed in the sidebar on a Mac and an iPad, and as the first screen's list on an iPhone.
 
 ```blood
 s.places.push(plasma.Place { title: "Vessel", symbol: .Container, message: plasma.Msg { kind: SHOW, arg: 0 } })
@@ -44,7 +44,7 @@ s.choices.push(plasma.Choice {
 
 `label` is what VoiceOver reads. `open`, when set, puts a dot beside the menu on a Mac that leads to the chosen pick's own screen, and `opened` fills that dot while that screen shows. With choices, `selected` may point past the places, when what shows is a choice's own screen.
 
-An iPhone has no sidebar. It lists the first choice's picks as its first screen.
+An iPhone has no sidebar. It lists the first choice's picks as its first screen, and an iPad lists the same in its sidebar.
 
 ## Sort order
 
@@ -71,11 +71,11 @@ s.tabs = [
 s.tab = m.view
 ```
 
-They are a switch in the toolbar on a Mac and a tab bar on an iPhone. A tab's title is one word. The audit reports one tab, or more than five.
+They are a switch in the toolbar on a Mac, a tab bar on an iPhone and tabs at the top on an iPad. A tab's title is one word. The audit reports one tab, or more than five.
 
 A `compact: true` tab shows only its symbol in the Mac's switch, such as a gear for Settings or people for a team. Its title is still its tooltip and what VoiceOver says, and an iPhone's tab bar shows both.
 
-Any of them may have places. A Mac shows them in the sidebar while that view is showing. An iPhone lists them on the view's first screen; `plasma.phone.list_view(table)` says which view a chosen row belongs to.
+Any of them may have places. A Mac and an iPad show them in the sidebar while that view is showing. An iPhone lists them on the view's first screen; `plasma.phone.list_view(table)` says which view a chosen row belongs to.
 
 ## Links
 

@@ -17,7 +17,7 @@ Yes, such as a chart: a [`Drawing`](/views/#drawings) is lines, areas, boxes, do
 
 ## Does it work on iPad, watchOS or visionOS?
 
-An iPad runs the iPhone app, with the iPhone's layout. There is no iPad layout, and nothing for watchOS or visionOS.
+An iPad runs the iPhone app, filling the screen, with places in a sidebar: see [iPhone and iPad](/iphone/). There is nothing for watchOS or visionOS.
 
 ## Can I use it from Linux?
 
@@ -37,7 +37,7 @@ Not yet. Blood is pre-alpha and Plasma changes with what its apps need. Pin a co
 
 ## What is planned?
 
-The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: alerts other than confirmations, sheets, menus, date pickers, contrast checks and an iPad layout.
+The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: alerts other than confirmations, sheets, menus, date pickers and contrast checks.
 
 ## Why "Plasma"?
 

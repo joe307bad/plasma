@@ -1,0 +1,119 @@
+/// What differs on an iPad: a main view with places is Apple's split view, with the places in a
+/// sidebar beside the one that is open. Links still go deeper, inside the page. In a window too
+/// narrow for both, UIKit itself puts one on top of the other, as on an iPhone.
+///
+/// `plasmaNavigation` is always what holds the page, never the sidebar, so the rest of
+/// `plasma.phone` works the same on both.
+namespace plasma.phone
+
+/// UIUserInterfaceIdiomPad.
+fn on_pad() -> bool needs { Kit } { Kit.idiom(Kit.device(class(c"UIDevice"))) == 1 }
+
+/// A split view's two columns, as UIKit numbers them.
+const SIDEBAR: i64 = 0
+const PAGE: i64 = 2
+/// UISplitViewControllerDisplayModeOneBesideSecondary: the sidebar beside the page, over nothing.
+const BESIDE: i64 = 2
+
+/// The first screen of a main view with places: its list in a sidebar, and the place `s` shows.
+fn split_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
+    let first = make(c"UIViewController")
+    fill_first(this, first, name, s)
+    let side = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first))
+    Kit.set_large(Kit.bar(side), true)
+    let nav = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), make(c"UIViewController")))
+    let split = ours(Kit.init_split(Kit.alloc(class(c"UISplitViewController")), 1))
+    Kit.set_column(split, side, SIDEBAR)
+    Kit.set_column(split, nav, PAGE)
+    Kit.set_display(split, BESIDE)
+    // Tiled: the page is never dimmed or pushed aside.
+    Kit.set_behavior(split, 1)
+    Kit.attach(split, Kit.sel(c"plasmaPage"), .Some(nav), 1)
+    Kit.attach(nav, Kit.sel(c"plasmaFirst"), .Some(first), 1)
+    // Not kept, as each would keep the other.
+    Kit.attach(nav, Kit.sel(c"plasmaSplit"), .Some(split), 0)
+    fill_beside(this, nav, s)
+    split
+}
+
+/// Gives a row the look of Apple's sidebars, where the open one is filled in and rounded.
+fn sidebar_look(cell: Obj) needs { Kit } {
+    let backing = Kit.sidebar_backing(class(c"UIBackgroundConfiguration"))
+    Kit.set_radius(backing, SMALLEST_TAP / 2.0)
+    Kit.set_inside(backing, Insets { top: 0.0, leading: 16.0, bottom: 0.0, trailing: 16.0 })
+    Kit.set_cell_backing(cell, backing)
+}
+
+/// Fills the page beside the sidebar with what a main view's first screen shows.
+fn fill_beside(this: Obj, nav: Obj, s: plasma.Screen) needs { Kit } {
+    if shown_place(s) is .Some(m) { open_place(this, nav, m, s) } else {
+        if s.tabs.len() > 0 { remember(Kit.top_controller(nav), s.tabs[s.tab].message) }
+        fill(this, Kit.top_controller(nav), s)
+    }
+}
+
+/// What the row of the place that `s` shows leads to.
+fn shown_place(s: plasma.Screen) -> Option<plasma.Msg> {
+    if s.choices.len() > 0 { return row_message(s, s.choices[0].chosen) }
+    if s.selected < s.places.len() { .Some(s.places[s.selected].message) } else { .None }
+}
+
+/// The list in the sidebar beside a page, if there is one.
+fn sidebar_of(nav: Obj) -> Option<Obj> needs { Kit } { Kit.attached(Kit.attached(nav, Kit.sel(c"plasmaFirst")) ?? return .None, Kit.sel(c"plasmaBody")) }
+
+/// Which row of the sidebar leads to `m`.
+fn row_of(nav: Obj, m: plasma.Msg) -> Option<u64> needs { Kit } {
+    let rows = Kit.attached(sidebar_of(nav) ?? return .None, Kit.sel(c"plasmaRows")) ?? return .None
+    let wanted = Kit.value(packed(m))
+    for i in 0..Kit.count(rows) { if Kit.value(Kit.at(rows, i)) == wanted { return .Some(i) } }
+    .None
+}
+
+fn path_to(row: u64) -> Obj needs { Kit } { Kit.path_of(class(c"NSIndexPath"), row.to_i64(), 0) }
+
+/// Shows in the sidebar that `m` is open, if it is one of its places.
+fn mark_place(nav: Obj, m: plasma.Msg) needs { Kit } {
+    let row = row_of(nav, m) ?? return
+    if sidebar_of(nav) is .Some(list) { Kit.select(list, path_to(row), false, 0) }
+}
+
+/// Opens one of the sidebar's places: it takes the place of whatever the page showed.
+fn open_place(this: Obj, nav: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
+    let c = make(c"UIViewController")
+    Kit.set_title_mode(Kit.item(c), 2)
+    remember(c, m)
+    fill(this, c, s)
+    let only = make(c"NSMutableArray")
+    Kit.push(only, c)
+    Kit.set_roots(nav, only)
+    mark_place(nav, m)
+    // In a narrow window the sidebar is in front until a place is chosen.
+    if Kit.attached(nav, Kit.sel(c"plasmaSplit")) is .Some(split) { if Kit.is_collapsed(split) { Kit.show_column(split, PAGE) } }
+}
+
+/// How the app is laid out now, in points. `sidebar` is how wide the sidebar beside the page is: 0
+/// on an iPhone, for a view without places, and while the sidebar is put away.
+pub struct Layout { pub width: f64, pub height: f64, pub sidebar: f64 }
+
+pub fn layout(this: Obj) -> Layout needs { Kit } {
+    let out = Layout { width: 0.0, height: 0.0, sidebar: 0.0 }
+    let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return out
+    Kit.lay_out(w)
+    out.width = Kit.bounds(w).width
+    out.height = Kit.bounds(w).height
+    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return out
+    let split = Kit.attached(nav, Kit.sel(c"plasmaSplit")) ?? return out
+    if Kit.is_collapsed(split) || Kit.display(split) != BESIDE { return out }
+    if sidebar_of(nav) is .Some(list) { out.sidebar = Kit.bounds(list).width }
+    out
+}
+
+/// For tests, which can't tap: does what tapping row `i` of the sidebar would. False when there is
+/// no sidebar or no such row.
+pub fn choose(this: Obj, i: u64) -> bool needs { Kit } {
+    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return false
+    let list = sidebar_of(nav) ?? return false
+    if i >= Kit.count(Kit.attached(list, Kit.sel(c"plasmaRows")) ?? return false) { return false }
+    Kit.tell_chosen(this, list, path_to(i))
+    true
+}

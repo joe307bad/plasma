@@ -16,16 +16,17 @@ if [ "${1:-}" != --check ]; then
 fi
 
 # The checks don't depend on each other, so they run at once. The use cases include the refusals,
-# the tour's own tests and its build; the iPhone's are apart because the simulator is slow.
-phone=case:plasma/production/phone
+# the tour's own tests and its build; the iPhone's and the iPad's are apart because the simulator is slow.
+phone=case:plasma/production/phone ipad=case:plasma/production/ipad
 blood pkg fetch
 check() { name=$1; shift; { "$@" > "$logs/$name.log" 2>&1 && echo ok || echo FAILED; } > "$logs/$name.result" & }
 check core blood test core
 check window blood build plasma.window.main -o target/bin/plasma-window
 check phone-types sh -c 'blood check plasma.phone && blood check tour.phone'
 check fetched sh tools/fetched.sh "$sha"
-check mac-use-cases robot --exclude "$phone" --outputdir target/robot/mac .garden/tests
-check phone-use-cases robot --include "$phone" --outputdir target/robot/phone .garden/tests
+check mac-use-cases robot --exclude "$phone" --exclude "$ipad" --outputdir target/robot/mac .garden/tests
+# One after the other: both build tour.phone, and Blood stops a build when another of the same starts.
+check phone-use-cases robot --include "$phone" --include "$ipad" --outputdir target/robot/phone .garden/tests
 wait
 bad=0
 for r in "$logs"/*.result; do
