@@ -22,7 +22,10 @@ fn saved_at() -> str needs { std.sys.Env, std.sys.Fs } {
     "$folder/tour.txt"
 }
 
-fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs } { tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? "") }
+/// What is written in the editor has lines, so it has a file of its own.
+fn notes_at() -> str needs { std.sys.Env, std.sys.Fs } { saved_at().replace("tour.txt", "tour-notes.md") }
+
+fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs } { let m = tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? ""); m.notes = std.sys.Fs.read_text(notes_at()) ?? m.notes.clone(); m }
 
 fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(saved_at(), m.saved()) ?? () }
 
@@ -56,6 +59,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
     provide { std.sys.Host, plasma.phone.Kit } {
         // Every launch starts afresh, so photographs and audits are always of the same screens.
         keep(tour.Model {})
+        std.sys.write_text(notes_at(), tour.Model {}.notes) ?? ()
         plasma.phone.open(this, scene, tour.NAME, [first(load()), settings(load())])
         if plasma.phone.asked_for() is .Some(path) {
             let m = load()
@@ -79,6 +83,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
     provide { std.sys.Host, plasma.phone.Kit } {
         let msg = plasma.phone.message_of(this, control) ?? return
         if msg.kind == AUDIT { audit(this, msg.arg); return }
+        if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
         let m = load()
         if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else { tour.on(mut m, msg) }
         m.tab = 0

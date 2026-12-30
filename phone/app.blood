@@ -47,6 +47,8 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_choose(s, Kit.sel(c"scene:openURLContexts:"), c.linked, c"v@:@@")
         let _ = Kit.add_press(s, Kit.sel(c"sceneWillEnterForeground:"), Kit.awake_cb(), c"v@:@")
         let _ = Kit.add_press(s, Kit.sel(c"plasmaPress:"), c.pressed, c"v@:@")
+        // Typing in an editor comes back the same way, and `message_of` says what it means.
+        for change in [c"textViewDidChange:", c"textViewDidChangeSelection:"] { let _ = Kit.add_press(s, Kit.sel(change), c.pressed, c"v@:@") }
         let _ = Kit.add_count(s, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.rows_cb(), c"q@:@q")
         let _ = Kit.add_cell(s, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.row_cb(), c"@@:@@")
         let _ = Kit.add_choose(s, Kit.sel(c"tableView:didSelectRowAtIndexPath:"), c.chosen, c"v@:@@")
@@ -74,7 +76,10 @@ pub fn copy(words: str) needs { Kit } { Kit.put_text(Kit.clipboard(class(c"UIPas
 pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(page)) is .Some(u) { Kit.open_url(Kit.running(class(c"UIApplication")), u, Kit.nothing(class(c"NSDictionary")), .None) } }
 
 /// What the screen's field holds now.
-pub fn typed(this: Obj) -> str needs { Kit } { told(Kit.text(Kit.attached(this, Kit.sel(c"plasmaField")) ?? return "")) }
+pub fn typed(this: Obj) -> str needs { Kit } {
+    if editor_here(this) is .Some(e) { return told(Kit.text(thing(e, "view"))) }
+    told(Kit.text(Kit.attached(this, Kit.sel(c"plasmaField")) ?? return ""))
+}
 
 /// The link that opened the app, or that was opened while it ran.
 pub fn link_of(contexts: Obj) -> Option<str> needs { Kit } {
@@ -89,6 +94,7 @@ pub fn first_link(options: Obj) -> Option<str> needs { Kit } { link_of(Kit.conte
 pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // Not a control but the message itself: see `keep_fresh`.
     if Kit.is_kind(control, class(c"NSNumber")) { return .Some(unpacked(control)) }
+    if edited(this, control) is .Some(m) { return m }
     if toast_message(this, control) is .Some(m) { return .Some(m) }
     // Of the screen on top: the ones below it keep theirs for when it is left.
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None
@@ -111,7 +117,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let messages = make(c"NSMutableArray")
     Kit.attach(c, Kit.sel(c"plasmaMessages"), .Some(messages), 1)
-    let p = Pressables { target: this, messages }
+    let p = Pressables { target: this, messages, screen: c }
+    if Kit.attached(c, Kit.sel(c"plasmaEditor")) is .Some(e) { turn_on(e, "drawn", false) }
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
     if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
@@ -151,7 +158,10 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_bounce(scroll, true)
     Kit.set_background(page, Kit.color_page(class(c"UIColor")))
     Kit.add_view(page, scroll)
-    edges(scroll, page)
+    // Its end is above the keyboard while somebody types.
+    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page)), (Kit.bottom(scroll), Kit.top(Kit.keyboard(page)))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    Kit.set_guide_safe(Kit.keyboard(page), false)
+    Kit.set_dismissing(scroll, 2)
     let body = line(true, 28.0)
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
@@ -165,6 +175,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.add_view(scroll, body)
     edges(body, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    if Kit.attached(c, Kit.sel(c"plasmaEditor")) is .Some(e) { if is_on(e, "drawn") { let _ = look_after(e) } else { close_editor(e); Kit.attach(c, Kit.sel(c"plasmaEditor"), .None, 1) } }
     if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
 }
 
@@ -359,7 +370,8 @@ pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.de
 /// screen's field and does what a button with a message of that kind would.
 pub fn act_as_asked(this: Obj) needs { Kit } {
     let all = Kit.defaults(class(c"NSUserDefaults"))
-    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) } }
+    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) }; if editor_here(this) is .Some(e) { Kit.set_text(thing(e, "view"), text); let _ = look_after(e) } }
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }
+    begin_steps(this)
 }

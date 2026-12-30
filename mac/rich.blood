@@ -1,0 +1,132 @@
+/// Markdown's words, with how they look, and what holds them.
+namespace plasma.mac
+
+const BOLD: f64 = 0.4
+const SEMIBOLD: f64 = 0.3
+
+/// A typeface by its size and how it stands out.
+fn face(points: f64, weight: f64, italic: bool, code: bool) -> Obj needs { Kit } {
+    let f = if code { Kit.mono(class(c"NSFont"), points * 0.94, weight) } else { Kit.sized(class(c"NSFont"), points, weight) }
+    if italic { Kit.with_trait(Kit.fonts(class(c"NSFontManager")), f, 1) } else { f }
+}
+
+/// Words as one text with attributes. Links are the system's own: they open in the browser.
+fn styled(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { Kit } {
+    let base = font(style)
+    let points = Kit.points(base)
+    let heavy = style == .Headline || style == .Title || style == .Title2 || style == .Title3
+    let out = Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), Kit.dictionary(class(c"NSDictionary")))
+    for w in all {
+        let how = make(c"NSMutableDictionary")
+        let plain = !w.bold && !w.italic && !w.code && !heavy
+        Kit.put(how, if plain { base } else { face(points, if w.bold { BOLD } else if heavy { SEMIBOLD } else { 0.0 }, w.italic, w.code) }, str_of("NSFont"))
+        Kit.put(how, color(tone), str_of("NSColor"))
+        if w.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
+        if w.code { Kit.put(how, Kit.color_fill(class(c"NSColor")), str_of("NSBackgroundColor")) }
+        if w.link != "" { if Kit.url_of(class(c"NSURL"), str_of(w.link)) is .Some(u) { Kit.put(how, u, str_of("NSLink")) } }
+        Kit.append(out, Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(w.text), how))
+    }
+    out
+}
+
+fn rich(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { Kit } {
+    let l = Kit.wrapping(class(c"NSTextField"), str_of(plasma.said(all)))
+    // Selectable, so that links can be pressed, and what somebody wrote can be copied.
+    Kit.set_selectable(l, true)
+    Kit.set_links_open(l, true)
+    Kit.set_rich(l, styled(all, style, tone))
+    l
+}
+
+/// A flat box: filled, with round corners, and with an edge if it is asked for.
+fn card(fill: Obj, edge: Option<Obj>, corner: f64) -> Obj needs { Kit } {
+    let b = make(c"NSBox")
+    Kit.set_box_type(b, 4)
+    Kit.set_title_position(b, 0)
+    Kit.set_box_margins(b, Size { width: 0.0, height: 0.0 })
+    Kit.set_fill(b, fill)
+    Kit.set_corner(b, corner)
+    Kit.set_line(b, if edge is .Some(_) { 1.0 } else { 0.0 })
+    if edge is .Some(c) { Kit.set_edge(b, c) }
+    b
+}
+fn hold(outer: Obj, inner: Obj, inset: f64) needs { Kit } {
+    Kit.set_auto(inner, false)
+    Kit.add_view(outer, inner)
+    for p in [(Kit.leading(inner), Kit.leading(outer), inset), (Kit.trailing(inner), Kit.trailing(outer), 0.0 - inset), (Kit.top(inner), Kit.top(outer), inset), (Kit.bottom(inner), Kit.bottom(outer), 0.0 - inset)] { Kit.set_active(Kit.pin(p.0, p.1, p.2), true) }
+}
+
+/// Lines up a row by the first line of what is in it.
+const FIRST_LINE: i64 = 12
+
+fn item(level: u64, mark: plasma.Sign, all: Vec<plasma.Words>) -> Obj needs { Kit } {
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_alignment(row, FIRST_LINE)
+    Kit.set_spacing(row, 6.0)
+    Kit.set_insets(row, Insets { top: 0.0, left: 4.0 + 20.0 * level.to_f64(), bottom: 0.0, right: 0.0 })
+    let sign = match mark {
+        .Box { done } => {
+            let i = Kit.image_view(class(c"NSImageView"), Kit.symbol(class(c"NSImage"), str_of(if done { "checkmark.square.fill" } else { "square" }), .Some(str_of(if done { "Done" } else { "To do" }))) ?? make(c"NSImage"))
+            Kit.set_tint(i, color(if done { .Accent } else { .Secondary }))
+            i
+        }
+        _ => words(mark.text(), .Body, .Secondary, false)
+    }
+    Kit.set_hug(sign, 750.0, 0)
+    Kit.set_resist(sign, 1000.0, 0)
+    Kit.set_active(Kit.at_least(Kit.width(sign), 14.0), true)
+    Kit.add_arranged(row, sign)
+    let text = rich(all, .Body, .Label)
+    Kit.set_hug(text, 1.0, 0)
+    Kit.add_arranged(row, text)
+    row
+}
+
+fn code_block(text: str) -> Obj needs { Kit } {
+    let b = card(Kit.color_fill(class(c"NSColor")), .None, 6.0)
+    let l = Kit.wrapping(class(c"NSTextField"), str_of(text))
+    Kit.set_selectable(l, true)
+    Kit.set_font(l, Kit.mono(class(c"NSFont"), Kit.points(font(.Body)) * 0.94, 0.0))
+    Kit.set_text_color(l, color(.Label))
+    hold(Kit.content_view(b), l, 10.0)
+    b
+}
+
+fn quoted(items: Vec<plasma.View>, mut p: Pressables) -> Obj needs { Kit } {
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_alignment(row, 3)
+    Kit.set_spacing(row, 10.0)
+    let bar = card(Kit.color_fill(class(c"NSColor")), .None, 1.5)
+    Kit.set_active(Kit.exactly(Kit.width(bar), 3.0), true)
+    Kit.add_arranged(row, bar)
+    let all = stack(items, true, 8.0, 0.0, mut p)
+    Kit.set_hug(all, 1.0, 0)
+    Kit.add_arranged(row, all)
+    Kit.set_active(Kit.pin(Kit.height(bar), Kit.height(all), 0.0), true)
+    row
+}
+
+fn grid(head: Vec<Vec<plasma.Words>>, rows: Vec<Vec<Vec<plasma.Words>>>) -> Obj needs { Kit } {
+    let b = card(Kit.color_clear(class(c"NSColor")), .Some(Kit.color_line(class(c"NSColor"))), 6.0)
+    let all = make(c"NSStackView")
+    Kit.set_way(all, 1)
+    Kit.set_alignment(all, 5)
+    Kit.set_spacing(all, 0.0)
+    for i in 0..rows.len() + 1 {
+        if i > 0 { let d = make(c"NSBox"); Kit.set_box_type(d, 2); Kit.add_arranged(all, d); Kit.set_active(Kit.pin(Kit.width(d), Kit.width(all), 0.0), true) }
+        let row = make(c"NSStackView")
+        Kit.set_way(row, 0)
+        Kit.set_alignment(row, 3)
+        // As wide as each other, so the lines' cells sit under the names.
+        Kit.set_distribution(row, 1)
+        Kit.set_spacing(row, 12.0)
+        Kit.set_insets(row, Insets { top: 7.0, left: 10.0, bottom: 7.0, right: 10.0 })
+        for c in (if i == 0 { head.clone() } else { rows[i - 1].clone() }) { Kit.add_arranged(row, rich(c, if i == 0 { .Headline } else { .Body }, .Label)) }
+        Kit.add_arranged(all, row)
+        Kit.set_active(Kit.pin(Kit.width(row), Kit.width(all), 0.0), true)
+    }
+    hold(Kit.content_view(b), all, 0.0)
+    b
+}

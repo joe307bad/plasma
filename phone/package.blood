@@ -7,6 +7,7 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
+            "systemFontOfSize:weight:", "monospacedSystemFontOfSize:weight:", "fontDescriptor", "fontDescriptorWithSymbolicTraits:", "fontWithDescriptor:size:", "pointSize", "initWithString:attributes:", "appendAttributedString:", "setObject:forKey:", "removeObjectForKey:", "removeObjectAtIndex:", "setAttributedText:", "setAttributedTitle:", "configurationWithPointSize:", "clearColor", "quaternarySystemFillColor", "linkColor", "setEditable:", "setScrollEnabled:", "setTextContainerInset:", "textContainer", "setLineFragmentPadding:", "setTextAlignment:", "setDistribution:", "setHidden:", "setSelected:", "setShowsHorizontalScrollIndicator:", "setSmartQuotesType:", "setSmartDashesType:", "setSpellCheckingType:", "setKeyboardDismissMode:", "selectedRange", "setSelectedRange:", "scrollRangeToVisible:", "markedTextRange", "beginningOfDocument", "positionFromPosition:offset:", "textRangeFromPosition:toPosition:", "replaceRange:withText:", "insertText:", "undoManager", "undo", "redo", "canUndo", "canRedo", "textStorage", "beginEditing", "endEditing", "setAttributes:range:", "setTypingAttributes:", "setAccessibilityViewIsModal:", "keyboardLayoutGuide", "setUsesBottomSafeArea:", "scrollRectToVisible:animated:", "frame", "becomeFirstResponder", "date", "localizedStringFromDate:dateStyle:timeStyle:",
             "setContentOffset:",
             "contentOffset",
             "setUserInteractionEnabled:",

@@ -100,7 +100,10 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
         }
         .Slider { label, value, least, most, reads, .. } => scale("Slider", label, value, least, most, reads, mut out)
         .Stepper { label, value, least, most, reads, .. } => scale("Stepper", label, value, least, most, reads, mut out)
-        .Divider | .Gap => {}
+        .Quoted { items } => { if items.is_empty() { out.push(Finding { rule: "no empty groups", about: "Quoted" }) }; for i in items { view(i, depth + 1, mut out) } }
+        .Grid { head, .. } => if head.is_empty() { out.push(Finding { rule: "a table names its columns", about: "Grid" }) }
+        // What somebody wrote, which may be empty.
+        .Rich { .. } | .Item { .. } | .Code { .. } | .Divider | .Gap => {}
     }
 }
 

@@ -34,6 +34,7 @@ fn menus(app: Obj, name: str) needs { Kit } {
     Kit.add_item_to(bar, first)
     let (edit, text) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Edit")))
     command(text, c"Undo", c"undo:", c"z")
+    command(text, c"Redo", c"redo:", c"Z")
     command(text, c"Cut", c"cut:", c"x")
     command(text, c"Copy", c"copy:", c"c")
     command(text, c"Paste", c"paste:", c"v")
@@ -491,14 +492,19 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     w.toast = show_toast(w.pane, .None, s.toast, p.queue)
     if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
     let press = asked_press()
+    let steps = edit_steps()
+    let step: u64 = 0
     while Kit.visible(w.window) {
         let pool = Kit.pool_push()
         let changed = false
         if press is .Some(m) { press = .None; on(mut state, m); changed = true }
-        let follow_at = if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
+        let follow_at = if step < steps.len() { 0.05 } else if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
         let wait = if pending is .Some((_, when)) { std.num.min(seconds_until(when), follow_at) } else { follow_at }
         let until = if wait < 1.0e9 { Kit.date_in(class(c"NSDate"), wait) } else { Kit.distant_future(class(c"NSDate")) }
-        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { Kit.send_event(app, e) } else if pending is .Some((m, when)) && seconds_until(when) <= 0.0 {
+        if Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true) is .Some(e) { if !key_for(mut p, e) { Kit.send_event(app, e) } } else if step < steps.len() {
+            step += 1
+            if take_step(steps[step - 1], mut p) is .Some(m) { on(mut state, m); changed = true }
+        } else if pending is .Some((m, when)) && seconds_until(when) <= 0.0 {
             pending = .None
             on(mut state, m)
             changed = true
@@ -507,6 +513,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             changed = true
         }
         Kit.update_windows(app)
+        // What is being written is kept at once, and changes nothing else on the page.
+        if tend(mut w, mut p) is .Some(m) { on(mut state, m) }
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
         let row = Kit.selected_row(w.table)
         if row >= 0 && row.to_u64() != at && row.to_u64() < s.places.len() {
@@ -569,6 +577,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
         }
         extend(mut w, s, body, mut p)
+        if changed { if tend(mut w, mut p) is .Some(m) { on(mut state, m) } }
         Kit.pool_pop(pool)
     }
 }

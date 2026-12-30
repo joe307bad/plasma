@@ -21,7 +21,11 @@ plasma.note("Last run 2 minutes ago")   // Callout, in the secondary colour
 plasma.markdown("## Steps\n\n1. Write it\n2. Test it\n\nThen ship it.")
 ```
 
-`plasma.markdown` turns Markdown into views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list item goes on over the next lines, indented or not, until a blank line, a heading or another item. Emphasis and code marks are dropped, as the words are what matter. It is useful for text that people write, such as acceptance criteria.
+`plasma.markdown` turns Markdown into views: headings, paragraphs, nested, numbered and check lists, quotes, code blocks, tables, pictures and lines, with bold, italic, crossed out, code and links in them. Links open in the browser, and only `https`, `http` and `mailto` ones are links. A paragraph or a list item goes on over the next lines, indented or not, until a blank line, a heading or another item.
+
+Plasma fetches nothing itself. `plasma.pictures_in(md)` lists the addresses of a text's pictures, and `plasma.markdown_with(md, pictures)` shows those that are on this device, given as `(address, file)`. The others are links.
+
+The views it makes, `.Rich`, `.Item`, `.Code`, `.Quoted` and `.Grid`, can be used on their own too.
 
 ## Images
 
@@ -77,13 +81,22 @@ A row that leads to more about what it names, with a chevron. It is how an iPhon
 
 ```blood
 .Field { label: "Your Name", value: m.name.clone(), hint: "Ada" }
-.Editor { label: "Acceptance Criteria", value: m.criteria.clone() }
+.Editor { label: "Acceptance Criteria", name: "criteria", value: m.criteria.clone(), draft: .Some(plasma.Msg { kind: DRAFT }), pictures: [] }
 ```
 
-A field is one line; an editor is several, such as Markdown. A screen has one of either at most. What it holds is read when something is pressed: on a Mac with `plasma.mac.typed()`, on an iPhone with `plasma.phone.typed(this)`. The tour reads it like this:
+A field is one line; an editor is several, in Markdown. A screen has one of either at most. What it holds is read when something is pressed: on a Mac with `plasma.mac.typed()`, on an iPhone with `plasma.phone.typed(this)`. The tour reads it like this:
 
 ```blood
 if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
+```
+
+The editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) to Apple's own text views: its toolbar, its keys on a Mac, text that looks like what it says while its signs stay visible, lists that go on by themselves, a preview, side by side, full screen, and a line that counts lines and words. Its rules are plain functions in [`core/edit.blood`](https://github.com/joe307bad/plasma/blob/main/core/edit.blood), such as `plasma.act(typing, .Bold)`.
+
+- `name` says what is being written. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is only what it began with. Give each text its own name.
+- `draft` is sent each time there is something new to keep. Read it with `typed()`, store it, and say so with `autosaved()`, which puts the time below the editor. On a Mac the screen isn't drawn again for it.
+
+```blood
+if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
 ```
 
 ## Links and Fold

@@ -2,7 +2,8 @@
 namespace plasma.mac
 
 /// What a drawing pass collects: `tag - 1` indexes the button that was pressed.
-struct Pressables { queue: Obj, buttons: Vec<Press> }
+/// `editor` is the page's markdown editor, which stays when the same page is drawn again.
+struct Pressables { queue: Obj, buttons: Vec<Press>, editor: Option<Editor> = .None }
 struct Press { message: plasma.Msg, confirm: Option<plasma.Confirmation> }
 
 /// How tall a picture or a video is drawn: enough to read a screenshot, and room for more below.
@@ -134,7 +135,7 @@ fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: P
 }
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
-fn fills(v: plasma.View) -> bool { match v { .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
+fn fills(v: plasma.View) -> bool { match v { .Rich { .. } | .Item { .. } | .Code { .. } | .Quoted { .. } | .Grid { .. } | .Links { .. } | .Fold { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } => true, _ => false } }
 
 fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p: Pressables) -> Obj needs { Kit } {
     let s = make(c"NSStackView")
@@ -259,25 +260,12 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_hug(main, 1.0, 0)
             all
         }
-        .Editor { label, value } => {
-            let all = make(c"NSStackView")
-            Kit.set_way(all, 1)
-            Kit.set_alignment(all, 5)
-            Kit.set_spacing(all, 4.0)
-            Kit.add_arranged(all, words(label, .Callout, .Secondary, true))
-            let scroll = Kit.scrollable_text(class(c"NSTextView"))
-            let box = Kit.document_of(scroll)
-            Kit.set_rich_text(box, false)
-            Kit.set_undo(box, true)
-            Kit.set_font(box, font(.Body))
-            Kit.set_string(box, str_of(value))
-            Kit.set_spoken(box, .Some(str_of(label)))
-            Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(box), 1)
-            Kit.add_arranged(all, scroll)
-            Kit.set_active(Kit.pin(Kit.width(scroll), Kit.width(all), 0.0), true)
-            Kit.set_active(Kit.exactly(Kit.height(scroll), 240.0), true)
-            all
-        }
+        .Editor { label, name, value, draft, pictures } => editor(label, name, value, draft, pictures, mut p)
+        .Rich { words: all, style, color: tone } => rich(all, style, tone)
+        .Item { level, mark, words: all } => item(level, mark, all)
+        .Code { text } => code_block(text)
+        .Quoted { items } => quoted(items, mut p)
+        .Grid { head, rows } => grid(head, rows)
         .Link { title, note, symbol: s, color: tone, spoken, message } => {
             let row = make(c"NSStackView")
             Kit.set_way(row, 0)

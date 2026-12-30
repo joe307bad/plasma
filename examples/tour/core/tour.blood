@@ -1,5 +1,5 @@
 /// A tour of Plasma: one screen description, drawn by Apple's own controls. Each place in the
-/// sidebar shows one part: words, controls, a table and a page in sections. A second main view,
+/// sidebar shows one part: words, controls, a table, a page in sections and a markdown editor. A second main view,
 /// Settings, is a form of switches, a stepper and a slider.
 namespace tour
 
@@ -31,6 +31,8 @@ pub struct Model {
     /// Whether the table's tasks run from last to first, and whether they are folded away.
     pub turned: bool = false
     pub folded: bool = false
+    /// What is written in the editor.
+    pub notes: str = WRITING
 }
 
 /// What can happen. `arg` says which, where there are several.
@@ -56,8 +58,12 @@ pub const SYNCED: u32 = 16
 pub const HIDE: u32 = 17
 pub const TURN: u32 = 18
 pub const FOLD: u32 = 19
+/// The editor has something new to keep; what it holds is read where the app is drawn.
+pub const DRAFT: u32 = 20
+/// What the editor begins with.
+const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 
-const PLACES: [str; 4] = ["Welcome", "Controls", "Table", "Sections"]
+const PLACES: [str; 5] = ["Welcome", "Controls", "Table", "Sections", "Writing"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
 const STEPS: [str; 2] = ["Written", "Checked"]
 const FILTERS: [str; 3] = ["All", "Left", "Done"]
@@ -178,13 +184,14 @@ fn screen(m: Model) -> plasma.Screen {
     let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
     let s = plasma.Screen.new(PLACES[m.place], primary)
     tabs(mut s, 0)
-    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document]
+    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Ticket]
     for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
     match m.place {
         0 => welcome(mut s)
         1 => controls(m, mut s)
         2 => table(m, mut s)
+        4 => { s.subtitle = "Markdown, as EasyMDE has it"; s.body.push(.Editor { label: "Notes", name: "notes", value: m.notes.clone(), draft: .Some(plasma.Msg { kind: DRAFT }), pictures: [] }) }
         _ => sections(m, mut s)
     }
     s
@@ -283,19 +290,22 @@ test "every screen of the tour keeps Plasma's rules" {
 test "the counter, the greeting, the table and the sections change what is shown" {
     let m = Model {}
     m.go("controls")
-    assert draw(m).title == "Controls" && draw(m).primary().len() == 1
+    let first = draw(m)
+    assert first.title == "Controls" && first.primary().len() == 1
     on(mut m, plasma.Msg { kind: ADD })
     on(mut m, plasma.Msg { kind: ADD })
     assert "${draw(m).body}".contains("2 of 10")
     on(mut m, plasma.Msg { kind: COUNT, arg: 99 })
-    assert m.count == 10 && draw(m).primary()[0].is_enabled() == false
+    let full = draw(m)
+    assert m.count == 10 && !full.primary()[0].is_enabled()
     on(mut m, plasma.Msg { kind: RESET })
     greet(mut m, " Ada ")
     assert "${draw(m).body}".contains("Hello, Ada!")
     on(mut m, plasma.Msg { kind: RESET })
     assert m.count == 0
     m.go("table")
-    assert draw(m).subtitle == "2 of 3 left" && draw(m).primary().is_empty()
+    let table = draw(m)
+    assert table.subtitle == "2 of 3 left" && table.primary().is_empty()
     on(mut m, plasma.Msg { kind: TOGGLE, arg: 1 })
     assert draw(m).subtitle == "1 of 3 left"
     on(mut m, plasma.Msg { kind: FILTER, arg: 1 })
@@ -305,6 +315,8 @@ test "the counter, the greeting, the table and the sections change what is shown
     m.go("sections")
     on(mut m, plasma.Msg { kind: PART, arg: 2 })
     assert "${draw(m).body}".contains("A Mac puts them beside")
+    m.go("writing")
+    assert "${draw(m).body}".contains("a port") && plasma.audit(draw(m)) == []
     m.go("settings")
     assert draw(m).title == "Settings" && draw(m).places.is_empty() && draw(m).tab == 1
     on(mut m, plasma.Msg { kind: GOAL, arg: 7 })
@@ -352,7 +364,7 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: TURN, arg: 1 })
     on(mut m, plasma.Msg { kind: FOLD, arg: 1 })
     assert Model.from_saved(m.saved()) == m
-    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0 0 0 0 0").place == 3
+    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0 0 0 0 0").place == 4
 }
 
 test "a sync shows a working toast, then done or failed, until it is taken away" {

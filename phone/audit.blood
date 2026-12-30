@@ -24,6 +24,11 @@ fn inspect(v: Obj, inside_of: str, width: f64, row: f64, mut a: Audit) needs { K
         if text != "" && (needs_size.height > box.height + 1.0 || needs_size.width > box.width + 1.0) { a.problems.push("\"$text\" is cut off") }
         return
     }
+    // Its insides are UIKit's. One that scrolls is never cut off; one that doesn't has to fit.
+    if Kit.is_kind(v, class(c"UITextView")) {
+        a.texts += 1
+        return
+    }
     // A row is tapped as a whole, and its arrow is part of it.
     if Kit.is_kind(v, class(c"UITableViewCell")) {
         a.controls += 1

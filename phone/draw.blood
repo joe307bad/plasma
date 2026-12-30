@@ -3,7 +3,8 @@
 namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
-struct Pressables { target: Obj, messages: Obj }
+/// `screen` is the view controller being filled.
+struct Pressables { target: Obj, messages: Obj, screen: Obj }
 
 fn color(c: plasma.Color) -> Obj needs { Kit } {
     let k = class(c"UIColor")
@@ -33,11 +34,6 @@ fn words(text: str, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { 
     Kit.set_text_color(l, color(tone))
     l
 }
-
-/// The mark that `plasma.markdown` puts before a list item: at most "999.".
-fn is_mark(v: plasma.View) -> bool { match v { .Text { text, color, .. } => color == .Secondary && (text == "•" || text.len() <= 4 && text.ends_with(".")), _ => false } }
-/// Lines up what is in a row by the first line of its texts.
-const FIRST_LINE: i64 = 2
 
 fn line(vertical: bool, space: f64) -> Obj needs { Kit } {
     let s = make(c"UIStackView")
@@ -178,15 +174,6 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             // Two texts side by side don't fit a phone, least of all at large sizes.
             let texts: Option<Obj> = .None
             for i in items {
-                // But a list item's mark, a bullet or a number, stays before its text.
-                if texts is .None && items.len() == 2 && is_mark(i) {
-                    let mark = draw(i, p)
-                    Kit.set_hug(mark, 1000.0, 0)
-                    Kit.set_resist(mark, 1000.0, 0)
-                    Kit.set_alignment(row, FIRST_LINE)
-                    Kit.add_arranged(row, mark)
-                    continue
-                }
                 if is_text(i) {
                     let column = texts ?? { let c = line(true, 2.0); Kit.add_arranged(row, c); c }
                     texts = .Some(column)
@@ -293,18 +280,12 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             for v in body { all.push(v.clone()) }
             draw(.Column { items: all, space: .Regular }, p)
         }
-        .Editor { label, value } => {
-            let all = line(true, 6.0)
-            Kit.add_arranged(all, words(label, .Callout, .Secondary))
-            let box = make(c"UITextView")
-            Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_text(box, str_of(value))
-            Kit.set_spoken(box, .Some(str_of(label)))
-            Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
-            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
-            Kit.add_arranged(all, box)
-            all
-        }
+        .Editor { label, name, value, draft, pictures } => editor(label, name, value, draft, pictures, p)
+        .Rich { words: all, style, color: tone } => rich(all, style, tone)
+        .Item { level, mark, words: all } => item(level, mark, all)
+        .Code { text } => code_block(text)
+        .Quoted { items } => quoted(items, p)
+        .Grid { head, rows } => grid(head, rows, p)
         .Table { columns, lines, .. } => {
             // No room for columns: a list of rows in a card, each with its dots at the end.
             if lines.is_empty() { return words("Nothing to show", .Callout, .Secondary) }

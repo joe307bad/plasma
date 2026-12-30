@@ -70,6 +70,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaOpen PATH` | `plasma.phone.asked_for()` | The app opens at `PATH`, as it decides |
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field and presses a button with that message kind |
+| `-PlasmaEdit STEPS` | `plasma.phone.act_as_asked(this)` | Uses the editor, as `PLASMA_EDIT` does [on a Mac](/testing/), but for `key` |
 
 `phone/photograph.sh` uses them to open and photograph every screen. See [Testing](/testing/).
 
