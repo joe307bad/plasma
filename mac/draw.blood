@@ -495,7 +495,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 for i in 0..l.cells.len() {
                     let said = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
                     match l.cells[i] {
-                        .Dot { color: tone, spoken, message, busy } => {
+                        .Dot { color: tone, spoken, message, busy, .. } => {
                             // A dot that leads somewhere is a plain button with the dot as its picture.
                             let dot = match message {
                                 .Some(m) => {
