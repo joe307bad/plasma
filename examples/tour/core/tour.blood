@@ -230,7 +230,8 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         PART => if msg.arg < 3 { m.part = msg.arg }
         TOGGLE => if msg.arg < m.done.len() { m.done[msg.arg] = !m.done[msg.arg] }
         ALL_DONE => for i in 0..m.done.len() { m.done[i] = true }
-        TAB => if msg.arg < 2 { m.tab = msg.arg }
+        // Tour, pressed while it shows, leads back to its first page.
+        TAB => if msg.arg < 2 { if msg.arg == 0 && m.tab == 0 { m.place = 0 }; m.tab = msg.arg }
         FILTER => if msg.arg < FILTERS.len() { m.filter = msg.arg }
         GOAL => { m.goal = std.num.max(std.num.min(msg.arg, 20), 5); m.count = std.num.min(m.count, m.goal) }
         REMIND => m.remind = msg.arg == 1
@@ -569,6 +570,17 @@ test "each task can be done from its line's menu" {
     assert task(m, 0).acts[0].on && !task(m, 1).acts[0].on
     on(mut m, task(m, 1).acts[0].message)
     assert task(m, 1).acts[0].on && m.done[1]
+}
+
+test "a view opens where it was left, and pressed again leads to its first page" {
+    let m = Model {}
+    on(mut m, plasma.Msg { kind: GO, arg: FORM })
+    on(mut m, plasma.Msg { kind: TAB, arg: 1 })
+    on(mut m, plasma.Msg { kind: TAB, arg: 1 })
+    on(mut m, plasma.Msg { kind: TAB, arg: 0 })
+    assert draw(m).title == PLACES[FORM]
+    on(mut m, plasma.Msg { kind: TAB, arg: 0 })
+    assert draw(m).title == PLACES[0]
 }
 
 test "the tasks turn round and fold away" {
