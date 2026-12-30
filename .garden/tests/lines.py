@@ -48,8 +48,16 @@ class App:
 
     def tell(self, code, answer=('', '(id)@"done"')):
         """Runs code in the app while it stands still, gives what it answers, and lets the app go on for a second."""
-        self.p.Stop()
-        self._until(self.lldb.eStateStopped)
+        # Only while the app waits for something to do: in the middle of drawing, half of its controls are gone.
+        for _ in range(60):
+            self.p.Stop()
+            self._until(self.lldb.eStateStopped)
+            if 'mach_msg' in (self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).GetFunctionName() or ''):
+                break
+            self.go()
+            time.sleep(0.25)
+        else:
+            raise AssertionError('the app never came to rest')
         how = self.lldb.SBExpressionOptions()
         how.SetLanguage(self.lldb.eLanguageTypeObjC_plus_plus)
         how.SetPrefix('struct Two { double x, y; }; struct Four { double x, y, width, height; };')
@@ -95,7 +103,7 @@ def mac(tour):
         it.tell(read + 'id a = (id)[(id)[b accessibilityCustomActions] objectAtIndex:0]; (void)[(id)[a target] performSelector:(SEL)[a selector]]; ' + WAKE)
         expect('after VoiceOver\'s action', it.tell(read, answer), 'Done state 0 enabled 1 spoken Done')
     finally:
-        app.kill()
+        os.kill(app.pid, 9)  # Popen.kill takes an app with the debugger in it for ended
 
 
 # --- an iPhone
