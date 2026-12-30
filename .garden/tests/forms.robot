@@ -81,7 +81,7 @@ Each tool of the editor is one step to undo
     ${kept}=    Said File    undo-kept
     ${again}=    Said File    undo-again
     ${last}=    Use The Tour    writing    undo
-    ...    edit type plain words; edit select 6 11; edit press Bold; say ${bold}; edit key cmd+i & key cmd+h & key cmd+z & key cmd+z; say ${kept}; edit key cmd+shift+z; say ${again}; edit key cmd+z & key cmd+z
+    ...    type Notes=; edit type plain words; edit select 6 11; edit press Bold; say ${bold}; edit key cmd+i & key cmd+h & key cmd+z & key cmd+z; say ${kept}; edit key cmd+shift+z; say ${again}; edit key cmd+z & key cmd+z
     Notes Should Be    ${bold}    plain **words**
     Notes Should Be    ${kept}    plain **words**
     Notes Should Be    ${again}    plain ***words***
@@ -108,7 +108,7 @@ The editor stays as it was when its page is drawn again
     Should Match Regexp    ${undone}    (?m)^editor Notes: selected \\d+ \\d+, full screen$
     ${drawn}=    Said File    redraw-writing
     ${undone}=    Use The Tour    writing    redraw-writing-undone
-    ...    edit type one two; edit select 4 7; edit press Bold; edit key F11; choose Go/Writing; say ${drawn}; edit key cmd+z
+    ...    type Notes=; edit type one two; edit select 4 7; edit press Bold; edit key F11; choose Go/Writing; say ${drawn}; edit key cmd+z
     ${said}=    Get File    ${drawn}
     # The app was given the words while they were typed, but the page only has them once it is drawn again.
     Should Contain    ${said}    label: Notes, value: one **two**
@@ -122,7 +122,7 @@ A page left while its editor fills the window gives the window back
     ${full}=    Said File    left-full
     ${left}=    Said File    left-welcome
     ${back}=    Use The Tour    writing    left-back
-    ...    size 720x200; edit type A thought; edit key F11; say ${full}; choose Go/Welcome; say ${left}; choose Go/Writing
+    ...    size 720x200; type Notes=; edit type A thought; edit key F11; say ${full}; choose Go/Welcome; say ${left}; choose Go/Writing
     ${said}=    Get File    ${full}
     Should Match Regexp    ${said}    (?m)^editor Notes: selected 9 9, full screen$
     Should Match Regexp    ${said}    (?m)^sidebar: away$

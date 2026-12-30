@@ -419,7 +419,9 @@ pub extern service Kit {
     @objc("undoManager") fn undoer(t: Obj) -> Option<Obj>
     @objc("undo") fn undo(m: Obj)
     @objc("groupingLevel") fn undo_level(m: Obj) -> i64
-    @objc("endUndoGrouping") fn end_undo_step(m: Obj)
+    @objc("currentRunLoop") fn run_loop(c: Obj) -> Obj
+    @objc("runMode:beforeDate:") fn run_once(l: Obj, mode: Obj, until: Obj) -> bool
+    @objc("isCollapsed") fn is_collapsed(item: Obj) -> bool
     @objc("redo") fn redo(m: Obj)
     @objc("canUndo") fn can_undo(m: Obj) -> bool
     @objc("canRedo") fn can_redo(m: Obj) -> bool

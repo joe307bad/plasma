@@ -315,7 +315,7 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, mut p: Pressables, mut 
             editor_lines(p, mut out)
             editor_lines(q, mut out)
             let y = std.num.max(Kit.bounds(Kit.clip_of(w.page)).y, 0.0).to_u64()
-            out.push("sidebar: ${if Kit.window_under(w.side) is .Some(_) { "shown" } else { "away" }}\nscrolled: $y\n")
+            out.push("sidebar: ${if Kit.window_under(w.table) is .Some(_) && !Kit.is_collapsed(w.side) { "shown" } else { "away" }}\nscrolled: $y\n")
             menu_lines(w.bar, "", mut out)
             Kit.write_file(str_of(out), str_of(rest), true, 4, .None)
         }

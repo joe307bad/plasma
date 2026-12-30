@@ -80,7 +80,7 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
         if name == "" && value != text_of(kept) {
             let given = (Kit.utf8(Kit.attached(kept.view, Kit.sel(c"plasmaGiven")) ?? str_of("")).to_str() ?? "").clone()
             let read = if Kit.attached(kept.view, Kit.sel(c"plasmaRead")) is .Some(t) { (Kit.utf8(t).to_str() ?? "") == text_of(kept) } else { false }
-            if given != value || read { put_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }) }
+            if given != value || read { write_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }) }
         }
         known_as(kept.view, label, value, mut p)
         p.editors[i] = kept
@@ -199,25 +199,40 @@ fn now_in(e: Editor) -> plasma.Written needs { Kit } {
     plasma.Written { text, from, to }
 }
 
-/// What comes next can be undone by itself. AppKit ends a step only when the app is idle: keys that
-/// wait in line behind a busy app would become one step, or their Undo would do nothing.
+/// What comes next can be undone by itself. AppKit opens a step for what happens in one pass of the run
+/// loop and ends it with the pass, so keys that wait in line behind a busy app would share one, or their
+/// Undo would do nothing. This lets the pass end. Ending AppKit's step for it would crash the app: AppKit
+/// ends it again, and throws because it's gone.
 fn apart(e: Editor) needs { Kit } {
     Kit.break_undo(e.view)
-    if Kit.undoer(e.view) is .Some(u) { while Kit.undo_level(u) > 0 { Kit.end_undo_step(u) } }
+    let u = Kit.undoer(e.view) ?? return
+    for _ in 0..3 {
+        if Kit.undo_level(u) == 0 { return }
+        let _ = Kit.run_once(Kit.run_loop(class(c"NSRunLoop")), str_of("kCFRunLoopDefaultMode"), Kit.date_in(class(c"NSDate"), 0.0))
+    }
 }
 
 /// Makes the text what it should be now, as one step that can be undone.
 fn put_in(e: Editor, next: plasma.Written) needs { Kit } {
+    let changes = text_of(e) != next.text
+    if changes { apart(e) }
+    write_in(e, next)
+    if changes { apart(e) }
+}
+
+/// The same while a page is being built, which must not be on screen before it is whole: a pass of the
+/// run loop would show it.
+fn write_in(e: Editor, next: plasma.Written) needs { Kit } {
     let was = text_of(e)
     if was != next.text {
         let (from, to, with) = plasma.difference(was, next.text)
         let at = plasma.units(was, from)
         let (len, said) = (plasma.units(was, to) - at, str_of(with))
-        apart(e)
+        Kit.break_undo(e.view)
         if !Kit.may_change(e.view, Span { from: at, count: len }, said) { return }
         Kit.replace(Kit.storage(e.view), Span { from: at, count: len }, said)
         Kit.changed(e.view)
-        apart(e)
+        Kit.break_undo(e.view)
     }
     let at = plasma.units(next.text, next.from)
     let len = plasma.units(next.text, next.to) - at
