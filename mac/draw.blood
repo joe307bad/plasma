@@ -383,13 +383,13 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 let how = make(c"NSMutableDictionary")
                 Kit.put(how, font(.Callout), str_of("NSFont"))
                 Kit.put(how, color(.Label), str_of("NSColor"))
-                let text = Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), how)
+                let text = ours(Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), how))
                 if symbol(i.symbol, "") is .Some(image) {
                     let mark = make(c"NSTextAttachment")
                     Kit.set_image(mark, .Some(Kit.configured(image, Kit.in_color(class(c"NSImageSymbolConfiguration"), color(i.color)))))
                     Kit.append(text, Kit.inline(class(c"NSAttributedString"), mark))
                 }
-                Kit.append(text, Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(" ${i.title}"), how))
+                Kit.append(text, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(" ${i.title}"), how)))
                 let name = words("", .Callout, .Label, true)
                 Kit.set_rich(name, text)
                 Kit.set_spoken(name, .Some(str_of("${i.title}: ${i.state}")))
@@ -471,7 +471,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
         }
         .Picture { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
-            let image: Option<Obj> = if file == "" { .None } else { Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(file)) }
+            let image: Option<Obj> = if file == "" { .None } else { kept(Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(file))) }
             let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary, true)
             let view = Kit.image_view(class(c"NSImageView"), i)
             // Smaller to fit, never bigger, and never wider than the column.

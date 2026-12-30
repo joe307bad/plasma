@@ -11,7 +11,7 @@ Package {
             "objc_*", "class_addMethod", "sel_registerName", "plasma_*", "NS*", "@indirect",
             "activateIgnoringOtherApps:", "setWantsLayer:", "layer", "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "accessibilityDisplayShouldReduceMotion", "addArrangedSubview:", "addButtonWithTitle:", "addItem:",
             "addItemWithTitle:action:keyEquivalent:", "addObject:", "addSplitViewItem:", "addSubview:",
-            "addTableColumn:", "alloc", "bottomAnchor", "buttonWithTitle:target:action:", "center",
+            "addTableColumn:", "mstats", "alloc", "autorelease", "bottomAnchor", "buttonWithTitle:target:action:", "center",
             "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentView", "bounds", "superview", "layoutSubtreeIfNeeded", "controlAccentColor",
             "count", "addCursorRect:cursor:", "pointingHandCursor", "resetCursorRects", "addSubview:positioned:relativeTo:", "setImageHugsTitle:", "setTransparent:", "setRefusesFirstResponder:", "intrinsicContentSize", "colorWithAlphaComponent:", "dateWithTimeIntervalSinceNow:", "dictionary", "distantFuture", "finishLaunching",
             "imageViewWithImage:", "imageWithSystemSymbolName:accessibilityDescription:", "indexSetWithIndex:",

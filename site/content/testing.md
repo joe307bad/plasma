@@ -80,6 +80,30 @@ Set these in the environment of a Mac app that a test starts, so somebody can go
 
 `screencapture -l WINDOW` photographs a window that others cover.
 
+## A day of use
+
+An app that stays open all day has to end it as small and as quick as it began. `PLASMA_PLAY=SCRIPT` plays what somebody would press, a move at a time, each drawn before the next:
+
+```sh
+PLASMA_BEHIND=1 PLASMA_PLAY="10* 1:0 1:2 2; 1:4 scroll; 500* 1:0 1:2 2; 1:4 scroll" target/tour-mac
+```
+
+| In a script | Means |
+|---|---|
+| `KIND` or `KIND:ARG` | A message, as a button would send it |
+| `scroll` | Goes through the page's list, from its first line to its last |
+| `pause:MS` | Waits |
+| `;` | Ends a scene |
+| `N*` | Plays its scene that many times |
+
+After each scene the app says on stderr what it has asked for in memory and not given back, and how long its longest answer took:
+
+```
+play: scene 3 over, 1531 messages, 25149 kB in 192265 pieces, longest 60 ms, work 41 ms
+```
+
+End the first and the last scene on the same page, and compare the two. The first rounds fill what macOS keeps for later, such as fonts and symbols, so play a few before you measure, and end the scene with `pause:5000`: AppKit takes a page down once there is nothing else to do. It keeps about 3 kB of notes of its own for each press, which nothing can clear. `.garden/tests/steady.robot` does this with the tour and two thousand presses.
+
 ## On a simulated iPhone
 
 ```sh

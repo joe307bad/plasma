@@ -11,7 +11,7 @@ namespace plasma.phone
     let cells = Calls.attached(table, Calls.sel(c"plasmaCells")) ?? return blank_cell()
     if i < 0 || i.to_u64() >= Calls.count(cells) { blank_cell() } else { Calls.at(cells, i.to_u64()) }
 }
-fn blank_cell() -> Obj needs { Calls } { Calls.init(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? Obj { raw: 0 })) }
+fn blank_cell() -> Obj needs { Calls } { Calls.autorelease(Calls.init(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? Obj { raw: 0 }))) }
 
 /// Another main view was chosen: from now on its screens are the ones on top.
 @c_fn("plasma_phone_tab") pub fn tab(this: Obj, _cmd: Sel, _tabs: Obj, chosen: Obj) needs { Calls } { Calls.attach(this, Calls.sel(c"plasmaNavigation"), .Some(chosen), 1) }
@@ -155,7 +155,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.set_active(Kit.pin(Kit.middle(middle), Kit.middle(b), 0.0), true)
         ripple(Kit.layer(middle), SMALLEST_TAP, l.on, Kit.still())
         if l.message is .Some(m) { note_press(b, m, p); Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64) } else { Kit.set_enabled(b, false) }
-        Kit.push(buttons, Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b))
+        Kit.push(buttons, ours(Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b)))
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
@@ -229,7 +229,7 @@ fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } 
     let style: i64 = if main { 2 } else { 0 }
     let action = Kit.sel(c"plasmaPress:")
     let empty = Kit.alloc(class(c"UIBarButtonItem"))
-    let i = if b.symbol() is .Some(s) { Kit.init_bar_image(empty, symbol(s), style, p.target, action) } else { Kit.init_bar_title(empty, str_of(b.title()), style, p.target, action) }
+    let i = ours(if b.symbol() is .Some(s) { Kit.init_bar_image(empty, symbol(s), style, p.target, action) } else { Kit.init_bar_title(empty, str_of(b.title()), style, p.target, action) })
     Kit.set_spoken(i, .Some(str_of(b.title())))
     note_press(i, b.message(), p)
     Kit.set_enabled(i, b.is_enabled() && b.confirmation() is .None)
@@ -255,7 +255,7 @@ fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } 
             Kit.push(cells, cell)
         }
         // Inset grouped.
-        let table = Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2)
+        let table = ours(Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2))
         // Each list has its own cells, as more than one main view may have places. It needs them before it asks.
         Kit.attach(table, Kit.sel(c"plasmaCells"), .Some(cells), 1)
         if s.tabs.len() > 0 { remember(table, s.tabs[s.tab].message) }
@@ -289,12 +289,12 @@ fn title_of(name: str, s: plasma.Screen) -> str { if s.tabs.is_empty() { name.cl
 fn first_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
     let first = make(c"UIViewController")
     fill_first(this, first, name, s)
-    let nav = Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first)
+    let nav = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first))
     Kit.set_large(Kit.bar(nav), true)
     if s.tabs.len() > 0 {
         let t = s.tabs[s.tab]
         remember(first, t.message)
-        Kit.set_tab_item(nav, Kit.init_tab(Kit.alloc(class(c"UITabBarItem")), str_of(t.title), symbol(t.symbol), s.tab.to_i64()))
+        Kit.set_tab_item(nav, ours(Kit.init_tab(Kit.alloc(class(c"UITabBarItem")), str_of(t.title), symbol(t.symbol), s.tab.to_i64())))
     }
     nav
 }
@@ -313,7 +313,7 @@ pub fn is_deep(this: Obj) -> bool needs { Kit } { Kit.count(Kit.roots(Kit.attach
 pub fn open(this: Obj, scene: Obj, name: str, screens: Vec<plasma.Screen>) needs { Kit } requires screens.len() > 0 {
     let roots = make(c"NSMutableArray")
     for s in screens { Kit.push(roots, first_screen(this, title_of(name, s), s)) }
-    let w = Kit.init_window(Kit.alloc(class(c"UIWindow")), scene)
+    let w = ours(Kit.init_window(Kit.alloc(class(c"UIWindow")), scene))
     if screens.len() == 1 { Kit.set_root(w, Kit.at(roots, 0)) } else {
         let tabs = make(c"UITabBarController")
         Kit.set_roots(tabs, roots)

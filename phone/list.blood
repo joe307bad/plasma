@@ -60,7 +60,7 @@ fn above(views: Vec<plasma.View>, p: Pressables) -> Obj needs { Kit } {
 
 fn new_list(c: Obj, page: Obj, label: str, hint: str) -> Obj needs { Kit } {
     // Inset grouped, as Settings and the app's first screen are.
-    let table = Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2)
+    let table = ours(Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2))
     let source = make(c"PlasmaList")
     Kit.attach(table, Kit.sel(c"plasmaSource"), .Some(source), 1)
     Kit.attach(source, Kit.sel(c"plasmaTable"), .Some(table), 0)
@@ -71,7 +71,7 @@ fn new_list(c: Obj, page: Obj, label: str, hint: str) -> Obj needs { Kit } {
     // Dragging the list puts the keyboard away.
     Kit.set_keyboard_away(table, 1)
     if hint != "" {
-        let search = Kit.init_search(Kit.alloc(class(c"UISearchController")), .None)
+        let search = ours(Kit.init_search(Kit.alloc(class(c"UISearchController")), .None))
         Kit.set_dims(search, false)
         Kit.set_hears(search, source)
         let bar = Kit.search_bar(search)
@@ -123,7 +123,7 @@ fn line_of(table: Obj, path: Obj) -> Option<u64> needs { Calls } {
     let notes = Calls.attached(table, Calls.sel(c"plasmaNotes")) ?? return blank_cell()
     if i >= Calls.count(titles) { return blank_cell() }
     let name = Calls.attached(table, Calls.sel(c"plasmaCell")) ?? return blank_cell()
-    let cell = Calls.used_cell(table, name) ?? Calls.init_cell(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? return blank_cell()), NOTED, name)
+    let cell = Calls.used_cell(table, name) ?? Calls.autorelease(Calls.init_cell(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? return blank_cell()), NOTED, name))
     let content = Calls.cell_content(cell)
     Calls.set_text(content, Calls.at(titles, i))
     let note = Calls.at(notes, i)
@@ -148,7 +148,7 @@ fn line_of(table: Obj, path: Obj) -> Option<u64> needs { Calls } {
     let titles = Calls.attached(table, Calls.sel(c"plasmaTitles")) ?? return
     let notes = Calls.attached(table, Calls.sel(c"plasmaNotes")) ?? return
     let number = Calls.class_named(c"NSNumber") ?? return
-    let found = Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return))
+    let found = Calls.autorelease(Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return)))
     let typed = Calls.text(Calls.search_bar(search))
     let all = if typed is .Some(t) { Calls.length(t) == 0 } else { true }
     for i in 0..Calls.count(titles) {

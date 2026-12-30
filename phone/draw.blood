@@ -116,7 +116,7 @@ fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
 fn segmented(label: str, titles: Vec<str>, chosen: u64, messages: Vec<plasma.Msg>, p: Pressables) -> Obj needs { Kit } {
     let items = make(c"NSMutableArray")
     for t in titles { Kit.push(items, str_of(t)) }
-    let c = Kit.init_segments(Kit.alloc(class(c"UISegmentedControl")), items)
+    let c = ours(Kit.init_segments(Kit.alloc(class(c"UISegmentedControl")), items))
     Kit.set_segment(c, chosen.to_i64())
     Kit.set_spoken(c, .Some(str_of(label)))
     let first = Kit.count(p.messages) + 1
@@ -192,7 +192,7 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_auto(end, false)
     Kit.set_is_spoken(end, false)
     for (tone, busy) in dots {
-        let d = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot))
+        let d = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot)))
         Kit.set_tint(d, color(tone))
         Kit.set_content_mode(d, 1)
         Kit.set_active(Kit.exactly(Kit.width(d), CELL_DOT), true)
@@ -207,7 +207,7 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
         }
         Kit.add_arranged(end, d)
     }
-    let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+    let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
     Kit.set_tint(on, color(.Secondary))
     Kit.add_arranged(end, on)
     Kit.add_view(v, end)
@@ -225,7 +225,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
     match v {
         .Text { text, style, color: tone } => words(text, style, tone)
         .Image { symbol: s, color: tone, spoken } => {
-            let i = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s))
+            let i = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s)))
             Kit.set_symbol_size(i, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Title3)))
             Kit.set_tint(i, color(tone))
             match spoken { .Says { text } => { Kit.set_is_spoken(i, true); Kit.set_spoken(i, .Some(str_of(text))) }, .Decorative => Kit.set_is_spoken(i, false) }
@@ -321,7 +321,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.set_insets(look, Insets { top: 6.0, leading: 0.0, bottom: 6.0, trailing: 28.0 })
             let v = Kit.button(class(c"UIButton"), look, .None)
             // Says that this leads somewhere, as a list's rows do.
-            let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+            let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
             Kit.set_tint(on, color(.Secondary))
             Kit.set_auto(on, false)
             Kit.add_view(v, on)
@@ -392,7 +392,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
             let image: Option<Obj> = if file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(file)) }
             let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary)
-            let view = Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i))
+            let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i)))
             // Scaled to fit, whole.
             Kit.set_content_mode(view, 1)
             Kit.set_is_spoken(view, true)
@@ -531,7 +531,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let head = line(false, 8.0)
             if part is .None {
                 // How far isn't known: a small spinner before the name.
-                let spinner = Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100)
+                let spinner = ours(Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100))
                 Kit.spin(spinner)
                 Kit.set_hug(spinner, 1000.0, 0)
                 Kit.add_arranged(head, spinner)
