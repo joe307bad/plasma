@@ -144,15 +144,18 @@ name = "An app passes App Store review"
 id = "package"
 name = "Another project can add Plasma, with a version and a licence"
 about = "A Blood project depends on github.com/joe307bad/plasma at a commit, and the MIT licence comes with it."
-verify = ["Garden builds with Plasma from this repository, pinned in its package.lock"]
+verify = ["sh tools/fetched.sh builds an app that fetches this commit, and finds the licence in each package", "The version the docs name is released", "Garden pins a released Plasma in its package.lock"]
 
 [[scenario.case]]
 id = "docs"
 name = "The docs are live at plasma.joebad.com"
+verify = ["Every page in the site's map is served, with a title", "Every link from one page to another leads somewhere"]
 
 [[scenario.case]]
 id = "newcomer"
 name = "Somebody new builds a first app from the docs alone"
+about = "Your first app is followed to the letter in an empty folder: its files, its commands and nothing else."
+verify = ["Every command on the page works, in the order it is written", "The app it makes opens a window, before and after the sidebar is added"]
 
 [[scenario.case]]
 id = "blog-post"

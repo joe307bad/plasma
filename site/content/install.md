@@ -42,10 +42,10 @@ sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour targ
 Plasma is an ordinary Blood package. Every commit to `main` that passes its tests is released with a tag, `v0.0.1`, `v0.0.2` and so on, and the [releases](https://github.com/joe307bad/plasma/releases) list what changed. Name the packages you use with a tag and the folder each lives in:
 
 ```blood
-Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
+Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
 ```
 
-`blood pkg lock` fetches it and records the commit and a hash of what it fetched in `package.lock`, so every build uses exactly that Plasma. To move to a newer one, change the tag and lock again.
+`blood pkg lock` fetches it and records the commit and a hash of what it fetched in `package.lock`, so every build uses exactly that Plasma. Until you run it, Blood refuses to build or test. To move to a newer one, change the tag and lock again.
 
 ## Split your app in two
 
@@ -56,7 +56,7 @@ Package {
     name: "myapp"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }]
 }
 ```
 
@@ -70,8 +70,8 @@ Package {
     caps: []
     deps: [
         Dep { name: "myapp" }
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "mac" } }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "mac" } }
     ]
 }
 ```

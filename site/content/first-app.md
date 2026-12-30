@@ -12,11 +12,11 @@ mkdir counter && cd counter && git init
 mkdir -p app mac
 ```
 
-`workspace.blood` names your two packages. Plasma is fetched, not copied in:
+`workspace.blood`, in the `counter` folder, names your packages. There is one so far. Plasma isn't in the list, because it is fetched, not copied in:
 
 ```blood
 Workspace {
-    members: ["app", "mac"]
+    members: ["app"]
     toolchain: "0.0.23"
 }
 ```
@@ -30,7 +30,7 @@ Package {
     name: "counter"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }]
 }
 ```
 
@@ -71,9 +71,11 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
 
 ## Test it
 
-Add a test to the same file. It runs anywhere, because the screen is only data:
+Put a test beside it, in `app/counter_test.blood`. It runs anywhere, because the screen is only data:
 
 ```blood
+namespace counter
+
 test "Add One counts, and the screen keeps Apple's guidelines" {
     let m = Model {}
     on(mut m, plasma.Msg { kind: ADD })
@@ -83,9 +85,14 @@ test "Add One counts, and the screen keeps Apple's guidelines" {
 }
 ```
 
+Fetch Plasma, then run the test:
+
 ```sh
+blood pkg lock
 blood test app
 ```
+
+`blood pkg lock` writes `package.lock`, which records exactly which Plasma you use. Commit it, and run the command again whenever you change a package's `deps`: Blood builds nothing until the two agree.
 
 `plasma.audit` returns what is wrong with a screen's words and structure. An empty list means nothing is.
 
@@ -101,8 +108,8 @@ Package {
     caps: []
     deps: [
         Dep { name: "counter" }
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.4", path: "mac" } }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "mac" } }
     ]
 }
 ```
@@ -124,7 +131,19 @@ pub fn main() {
 }
 ```
 
+Add the new package to `workspace.blood`:
+
+```blood
+Workspace {
+    members: ["app", "mac"]
+    toolchain: "0.0.23"
+}
+```
+
+It has a dependency of its own, `plasma.mac`, so lock again, then build:
+
 ```sh
+blood pkg lock
 blood build counter.mac.main -o target/counter
 target/counter
 ```
@@ -133,17 +152,57 @@ A window opens with a toolbar, the Add One button and the count. `run` returns w
 
 ## Add a sidebar
 
-Places are destinations in the sidebar. A place's message should select something, never do something:
+Places are destinations in the sidebar. A place's message should select something, never do something. Here the model remembers the chosen place, `on` changes it when a `GO` arrives, and `draw` chooses what the body holds by it. Replace what is in `app/counter.blood` with:
 
 ```blood
+namespace counter
+
+pub const NAME: str = "Counter"
+
+/// Everything the app remembers. Everything it shows comes from this.
+pub struct Model { pub count: u64 = 0, pub place: u64 = 0 }
+
+pub const ADD: u32 = 1
+pub const RESET: u32 = 2
 pub const GO: u32 = 3
 
-s.places.push(plasma.Place { title: "Count", symbol: .Leaf, message: plasma.Msg { kind: GO, arg: 0 } })
-s.places.push(plasma.Place { title: "About", symbol: .Info, message: plasma.Msg { kind: GO, arg: 1 } })
-s.selected = m.place
+pub fn draw(m: Model) -> plasma.Screen {
+    let add = plasma.Button.icon(.Play, "Add One", plasma.Msg { kind: ADD })
+    let s = plasma.Screen.new("Counter", plasma.Primary.action(add))
+    s.places.push(plasma.Place { title: "Count", symbol: .Leaf, message: plasma.Msg { kind: GO, arg: 0 } })
+    s.places.push(plasma.Place { title: "About", symbol: .Info, message: plasma.Msg { kind: GO, arg: 1 } })
+    s.selected = m.place
+    if m.place == 1 {
+        s.body.push(plasma.text("Counts how often you press Add One.", .Body))
+    } else {
+        s.subtitle = "Press Add One in the toolbar"
+        s.body.push(.Group { title: "Count", items: [
+            plasma.text("${m.count}", .LargeTitle)
+            .Press { button: plasma.Button.new("Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }
+        ] })
+    }
+    s
+}
+
+pub fn on(mut m: Model, msg: plasma.Msg) {
+    match msg.kind {
+        ADD => m.count += 1
+        RESET => m.count = 0
+        GO => m.place = msg.arg
+        _ => {}
+    }
+}
 ```
 
-Add `place: u64 = 0` to the model, set it in `on` when a `GO` arrives, and let `draw` choose what the body holds by `m.place`. That is the whole pattern: every change goes through `on`, and every screen comes from `draw`.
+The test still holds, and the window now has a sidebar:
+
+```sh
+blood test app
+blood build counter.mac.main -o target/counter
+target/counter
+```
+
+That is the whole pattern: every change goes through `on`, and every screen comes from `draw`.
 
 ## Make it an app
 
