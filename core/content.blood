@@ -1,0 +1,138 @@
+/// What goes into lists and drawings.
+namespace plasma
+
+/// One line of a `List`: what it is, a short note beside it, and what choosing it means.
+@derive(Eq, Show)
+pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
+
+/// A place in a `Drawing`: from 0 to 1 across, and from 0 at the top to 1 at the bottom, so a drawing
+/// fits whatever room it gets.
+@derive(Copy, Eq, Show)
+pub struct Point { pub x: f64, pub y: f64 }
+
+/// What a `Drawing` is made of, later ones over earlier ones. Colours are by meaning, as everywhere,
+/// so a drawing follows light and dark mode. Thickness and size are in points, and stay the same however
+/// wide the drawing is.
+@derive(Eq, Show)
+pub enum Shape {
+    /// Straight lines from each point to the next.
+    Line { points: Vec<Point>, thick: f64, color: Color }
+    /// What the points go round, filled faintly, such as what is under a line.
+    Area { points: Vec<Point>, color: Color }
+    /// A filled box from its top left corner, with its corners slightly rounded, such as a bar.
+    Box { at: Point, wide: f64, high: f64, color: Color }
+    /// A round dot with its middle at `at`.
+    Dot { at: Point, size: f64, color: Color }
+    /// A word or two with their middle at `at`, such as a name on an axis.
+    Words { text: str, at: Point, color: Color }
+}
+
+fn inside(p: Point) -> bool { p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0 }
+
+/// Whether a shape is whole, and inside its drawing.
+pub fn Shape.fits(s: Shape) -> bool {
+    match s {
+        .Line { points, thick, .. } => { for p in points { if !inside(p) { return false } }; points.len() >= 2 && thick > 0.0 }
+        .Area { points, .. } => { for p in points { if !inside(p) { return false } }; points.len() >= 3 }
+        // A little over the edge is only rounding.
+        .Box { at, wide, high, .. } => inside(at) && wide >= 0.0 && high >= 0.0 && at.x + wide <= 1.000001 && at.y + high <= 1.000001
+        .Dot { at, size, .. } => inside(at) && size > 0.0
+        .Words { text, at, .. } => inside(at) && text != ""
+    }
+}
+
+/// The screen's list, if it has one: its last view.
+pub fn Screen.list_at(s: Screen) -> Option<u64> { if s.body.len() > 0 && s.body[s.body.len() - 1] is .List { .. } { .Some(s.body.len() - 1) } else { .None } }
+
+fn gather(items: Vec<View>, mut out: Vec<View>) {
+    for v in items {
+        match v {
+            .Progress { .. } => out.push(v.clone())
+            .Row { items, .. } => gather(items, mut out)
+            .Column { items, .. } => gather(items, mut out)
+            .Group { items, .. } => gather(items, mut out)
+            .Fold { items, open, .. } => if open { gather(items, mut out) }
+            .Sections { body, .. } => gather(body, mut out)
+            _ => {}
+        }
+    }
+}
+/// Every `Progress` a screen shows, in the order they are drawn.
+pub fn Screen.progress(s: Screen) -> Vec<View> { let out: Vec<View> = []; gather(s.body, mut out); out }
+
+fn stilled(items: Vec<View>) -> Vec<View> {
+    [match v {
+        .Progress { label, part, .. } => View.Progress { label: label.clone(), part: if part is .Some(_) { .Some(0.0) } else { .None }, reads: "" }
+        .Row { items, space } => View.Row { items: stilled(items), space }
+        .Column { items, space } => View.Column { items: stilled(items), space }
+        .Group { title, items } => View.Group { title: title.clone(), items: stilled(items) }
+        .Fold { title, note, open, message, items } => View.Fold { title: title.clone(), note: note.clone(), open, message, items: stilled(items) }
+        .Sections { items, chosen, body } => View.Sections { items: items.clone(), chosen, body: stilled(body) }
+        _ => v.clone()
+    } for v in items]
+}
+/// The screen without how far its progress is. Two that are the same but for that are drawn by moving
+/// the bar: slow work tells how it goes many times a second, and drawing everything again would take
+/// away the button somebody is just pressing, and what they typed.
+pub fn Screen.still(s: Screen) -> Screen { let out = s.clone(); out.body = stilled(s.body); out }
+
+fn a_list(items: Vec<Item>, chosen: Option<u64>) -> Screen {
+    let s = Screen.new("Plants", Primary.none())
+    s.body.push(.List { label: "Plants", hint: "Search", items: items.clone(), chosen })
+    s
+}
+
+test "a list names itself and its lines, and fills the screen it is on" {
+    let fern = Item { title: "Fern", message: Msg { kind: 1 } }
+    assert audit(a_list([fern.clone()], .Some(0))) == [] && a_list([], .None).list_at() == .Some(0)
+    assert audit(a_list([Item { title: "", message: Msg { kind: 1 } }], .None)).len() == 1
+    assert audit(a_list([fern.clone()], .Some(1))).len() == 1
+    // Not above something else, and not inside something else.
+    let s = a_list([fern.clone()], .None)
+    s.body.push(note("Under it"))
+    assert audit(s)[0].rule == "a list is last on its screen, and fills it"
+    let g = Screen.new("Plants", Primary.none())
+    g.body.push(.Group { title: "All", items: [.List { label: "Plants", hint: "", items: [fern.clone()], chosen: .None }] })
+    assert audit(g).len() == 1
+}
+
+test "a drawing says what it shows, and stays inside its frame" {
+    let s = Screen.new("Chart", Primary.none())
+    let bar = Shape.Box { at: Point { x: 0.1, y: 0.2 }, wide: 0.1, high: 0.8, color: .Accent }
+    s.body.push(.Drawing { shapes: [bar.clone(), .Line { points: [Point { x: 0.0, y: 1.0 }, Point { x: 1.0, y: 1.0 }], thick: 1.0, color: .Secondary }], spoken: .Says { text: "One bar" } })
+    assert audit(s) == []
+    s.body = [.Drawing { shapes: [bar.clone()], spoken: .Decorative }]
+    assert audit(s).len() == 1
+    s.body = [.Drawing { shapes: [], spoken: .Says { text: "Nothing" } }]
+    assert audit(s).len() == 1
+    s.body = [.Drawing { shapes: [.Dot { at: Point { x: 1.2, y: 0.5 }, size: 4.0, color: .Good }, .Area { points: [], color: .Good }], spoken: .Says { text: "Out" } }]
+    assert audit(s).len() == 2
+}
+
+test "slow work shows that it goes on" {
+    let s = Screen.new("Primes", Primary.none())
+    s.work = .Some(Msg { kind: 1 })
+    assert audit(s)[0].rule == "slow work shows that it goes on"
+    s.body.push(.Progress { label: "Counting", part: .Some(0.5), reads: "Half" })
+    assert audit(s) == []
+    // Elsewhere in the app, a toast or the dot says it.
+    s.body = []
+    s.live = .Some(Live { title: "Counting" })
+    assert audit(s) == []
+    s.body = [.Progress { label: "", part: .Some(1.5), reads: "" }]
+    assert audit(s).len() == 2
+}
+
+fn counting(n: f64, words: str) -> Screen {
+    let s = Screen.new("Primes", Primary.none())
+    s.body.push(.Group { title: "Primes", items: [.Progress { label: "Counting", part: .Some(n), reads: words.clone() }] })
+    s
+}
+
+test "screens that differ only in how far their progress is are the same but for that" {
+    assert counting(0.1, "10%") != counting(0.2, "20%") && counting(0.1, "10%").still() == counting(0.2, "20%").still()
+    assert counting(0.2, "20%").progress() == [View.Progress { label: "Counting", part: .Some(0.2), reads: "20%" }]
+    let done = counting(1.0, "100%")
+    done.body.push(note("Done"))
+    assert done.still() != counting(1.0, "100%").still()
+}

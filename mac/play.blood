@@ -1,0 +1,87 @@
+/// For tests: a day of use in a few minutes. A script of what somebody would press is played while the app
+/// runs, to see whether it stays quick and small.
+namespace plasma.mac
+
+@derive(Copy, Eq, Show)
+enum Move { Press { message: plasma.Msg }, Pause { ms: u64 }, Scroll }
+@derive(Eq, Show)
+struct Scene { times: u64, moves: Vec<Move> }
+
+/// How long the app is left alone after each move, in seconds, as a person always does: AppKit takes down
+/// what was on the page before when there is nothing else to do.
+const BREATH: f64 = 0.01
+
+/// Where the script in `PLASMA_PLAY` has got to. One move is made each turn, and drawn before the next.
+/// After each scene it says on stderr how much memory the app has in use, and in how many pieces:
+/// `play: scene 2 over, 5000 messages, 41250 kB in 210345 pieces, longest 60 ms, work 41 ms`. The times are
+/// those of `Pace`, for this scene alone.
+struct Play { scenes: Vec<Scene>, scene: u64 = 0, round: u64 = 0, at: u64 = 0, due: u64 = 0, played: u64 = 0 }
+
+/// Scenes are separated by `;`, and `N*` in front of one plays it N times. In a scene `KIND` or
+/// `KIND:ARG` is a message, `pause:MS` waits, and `scroll` goes through the page's list from its first
+/// line to its last. Anything else is left out.
+fn scenes_of(script: str) -> Vec<Scene> {
+    let out: Vec<Scene> = []
+    for part in script.split(";") {
+        let scene = Scene { times: 1, moves: [] }
+        for word in part.trim().split(" ") {
+            if word.ends_with("*") { scene.times = std.num.parse_u64(word[..word.len() - 1]) ?? 1; continue }
+            if word == "scroll" { scene.moves.push(.Scroll); continue }
+            let colon = word.find(":") ?? word.len()
+            let arg: u64 = if colon < word.len() { std.num.parse_u64(word[colon + 1..]) ?? continue } else { 0 }
+            if word[..colon] == "pause" { scene.moves.push(.Pause { ms: arg }) } else { scene.moves.push(.Press { message: plasma.Msg { kind: std.num.parse_u32(word[..colon]) ?? continue, arg } }) }
+        }
+        if scene.moves.len() > 0 && scene.times > 0 { out.push(scene) }
+    }
+    out
+}
+fn asked_play() -> Play needs { Kit } { Play { scenes: scenes_of(told("PLASMA_PLAY") ?? "") } }
+
+/// Whether there is more to play.
+fn Play.goes_on(p: Play) -> bool { p.scene < p.scenes.len() }
+
+/// The next move, if it is due, and whether it is its scene's last.
+fn Play.next(mut p: Play) -> Option<(Move, bool)> {
+    if !p.goes_on() || seconds_until(p.due) > 0.0 { return .None }
+    let (now, times, moves) = (p.scenes[p.scene].moves[p.at], p.scenes[p.scene].times, p.scenes[p.scene].moves.len())
+    p.at += 1
+    if p.at == moves { p.at = 0; p.round += 1 }
+    let last = p.round == times
+    if last { p.round = 0; p.scene += 1 }
+    p.due = deadline(match now { .Pause { ms } => ms.to_f64() / 1000.0, _ => BREATH })
+    if now is .Press { .. } { p.played += 1 }
+    .Some((now, last))
+}
+
+/// What the app has asked for and not given back, as `malloc` counts it. The system's own caches for
+/// drawing aren't in it, which grow and shrink as macOS sees fit.
+@derive(Copy) @repr(C) pub struct Memory { total: u64, pieces: u64, used: u64, free_pieces: u64, free: u64 }
+
+/// A scene is over: says so, and measures the next by itself.
+fn scene_over(p: Play, mut t: Pace) needs { Kit } {
+    let m = Kit.memory()
+    say("play: scene ${p.scene} over, ${p.played} messages, ${m.used / 1024} kB in ${m.pieces} pieces, longest ${ms(t.longest)} ms, work ${ms(t.work)} ms")
+    t.longest = 0
+    t.work = 0
+}
+
+/// Goes back to the list's first line, to scroll from there.
+fn begin_scroll(mut t: Pace, p: Pressables) needs { Kit } {
+    if p.list is .Some(l) { let clip = Kit.content_view(l.scroll); Kit.scroll_clip(clip, Size { width: Kit.bounds(clip).x, height: 0.0 }); Kit.scrolled(l.scroll, clip) }
+    t.scrolls = true
+    t.afresh = true
+}
+
+test "a script is read as scenes, and each is played in order as often as it says" {
+    let p = Play { scenes: scenes_of("1:4 scroll; 2* 2 pause:0; nonsense x:1; 3") }
+    assert p.scenes.len() == 3 && p.scenes[1].times == 2 && p.scenes[0].moves == [.Press { message: plasma.Msg { kind: 1, arg: 4 } }, .Scroll]
+    let made: str = ""
+    while p.goes_on() {
+        p.due = 0
+        let (move_now, last) = p.next() ?? return assert false
+        match move_now { .Press { message } => made.push("${message.kind}"), .Pause { .. } => made.push("p"), .Scroll => made.push("s") }
+        if last { made.push(".") }
+    }
+    assert made == "1s.2p2p.3." && !p.goes_on() && p.played == 4
+    assert !(Play { scenes: scenes_of("") }).goes_on()
+}

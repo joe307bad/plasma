@@ -1,8 +1,10 @@
 #!/bin/sh
-# Runs an app in a simulated iPhone, photographs it, and checks the layout of every screen.
-# usage: [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
+# Runs an app in a simulated iPhone, or with DEVICE=ipad an iPad, photographs it, and checks the layout of every screen.
+# usage: [DEVICE=iphone|ipad] [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
 # Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
-# PATH is where it opens. Every screen is audited at the smallest, usual and largest text.
+# PATH is where it opens, and PATH?TEXT searches the list there for TEXT. Launch options may follow
+# a path instead, with | between, as in menu=guest|-PlasmaChoose|Role/1. An app that has ended by
+# then fails. Every screen is audited at the smallest, usual and largest text.
 set -eu
 app=$1 id=$2; mkdir -p "$3"
 # The simulator opens the log files itself, from another folder.
@@ -10,7 +12,7 @@ out=$(cd "$3" && pwd); shift 3; name=$(basename "$app" .app)
 # The newest iOS 26 or later, on an iPhone 17 Pro or, where that is gone, the newest Pro.
 runtime=$(xcrun simctl list runtimes ios | awk '/^iOS (2[6-9]|[3-9][0-9])/ && !/unavailable/{id=$NF} END{print id}')
 [ -n "$runtime" ] || { echo "photograph.sh: no iOS 26 or later simulator; install one with: xcodebuild -downloadPlatform iOS" >&2; exit 1; }
-model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone 17 Pro [(]/{m=$1} END{print m}')
+model=$(xcrun simctl list devicetypes | awk -F' [(]' -v on="${DEVICE:-iphone}" 'on == "ipad" && /^iPad Pro 13-inch/{m=$NF; sub(/[)]$/, "", m)} on == "iphone" && /^iPhone 17 Pro [(]/{m=$1} END{print m}')
 [ -n "$model" ] || model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone [0-9]+ Pro [(]/{m=$1} END{print m}')
 phone=$(xcrun simctl create Plasma "$model" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
@@ -26,10 +28,15 @@ open_app() {
   find "$HOME/Library/Logs/DiagnosticReports" -name "$name*" -exec head -c 7000 {} \;
   exit 1
 }
-shot() { name=$1; shift; xcrun simctl terminate "$phone" "$id" 2>/dev/null || true; open_app "$name" "$@"; sleep 4; xcrun simctl io "$phone" screenshot "$out/$name.png"; }
+shot() { name=$1; shift; xcrun simctl terminate "$phone" "$id" 2>/dev/null || true; open_app "$name" "$@"; sleep 4; xcrun simctl io "$phone" screenshot "$out/$name.png"; xcrun simctl spawn "$phone" launchctl list | grep "$id" >/dev/null || { echo "$name: the app has ended"; exit 1; }; }
 for want in "$@"; do
   n=${want%%=*} at=${want#*=}
-  if [ -z "$at" ]; then shot "$n"; else shot "$n" -PlasmaOpen "$at"; fi
+  case $at in
+    '') shot "$n" ;;
+    *\?*) shot "$n" -PlasmaOpen "${at%%\?*}" -PlasmaType "${at#*\?}" ;;
+    *\|*) (IFS="|"; set -f; set -- $at; unset IFS; shot "$n" -PlasmaOpen "$@") ;;
+    *) shot "$n" -PlasmaOpen "$at" ;;
+  esac
 done
 # The guidelines that depend on layout: every screen, at the smallest, usual and largest text.
 bad=0

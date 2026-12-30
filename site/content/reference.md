@@ -25,7 +25,11 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    pub draft: u64 = 0
     pub toast: Option<Toast> = .None
+    pub work: Option<Msg> = .None            // slow work, beside the screen
+    pub sheet: Option<Sheet> = .None
+    pub alert: Option<Alert> = .None
     pub live: Option<Live> = .None           // struct Live { title: str, message: Msg, on: bool = true }
 }
 ```
@@ -34,6 +38,9 @@ pub struct Screen {
 |---|---|
 | `Screen.new(title, move primary: Primary)` | A screen. `title` can't be empty |
 | `s.primary()` | The main action: none or one button |
+| `s.list_at()` | Where in the body its list is |
+| `s.progress()` | Every `Progress` it shows |
+| `s.still()` | The screen without how far its progress is |
 
 ### Primary
 
@@ -78,7 +85,7 @@ pub enum View {
     Group { title: str, items: Vec<View> }
     Meter { label: str, value: f64, most: f64, reads: str, color: Color }
     Press { button: Button }
-    Field { label: str, value: str, hint: str }
+    Field { label: str, value: str, hint: str, kind: Typing = .Web }
     Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
     Steps { items: Vec<Step> }
     Picture { file: str, spoken: Spoken }
@@ -88,14 +95,20 @@ pub enum View {
     Editor { label: str, value: str }
     Switch { label: str, on: bool, message: Msg }
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    Menu { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    Date { label: str, value: Day, message: Msg, least: Option<Day> = .None, most: Option<Day> = .None }
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Links { label: str, items: Vec<Toggle> }
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
+    List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
+    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    Progress { label: str, part: Option<f64>, reads: str }
     Divider
     Gap
 }
 pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .None, apart: bool = false }
+pub enum Typing { Words, Name, Email, Web, Secret }
 ```
 
 | Function | Returns |
@@ -103,6 +116,28 @@ pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .N
 | `plasma.text(words, style)` | `.Text` in the label colour |
 | `plasma.note(words)` | `.Text` in `.Callout` and `.Secondary` |
 | `plasma.markdown(md)` | Markdown as a column of views |
+
+### Sheet, Alert and Day
+
+| Function | Returns |
+|---|---|
+| `Sheet.new(title, move body, move confirm: Button, cancel: Msg)` | A sheet. `title` can't be empty |
+| `Alert.asks(question, detail, move confirm: Button, cancel: Msg)` | A question with a button that goes on, and Cancel |
+| `Alert.tells(what, detail, done: Msg)` | Something to know, with OK |
+| `Day.new(year, month, day)` | A day from 1600 to 9999. One that doesn't exist is refused |
+| `Day.from_number(n)`, `d.number()` | The day a `Date`'s message says, and back |
+| `Day.from_iso(text)`, `d.iso()` | From and to `2027-01-15` |
+| `d.parts()` | `(year, month, day)` |
+
+### Commands
+
+```blood
+pub fn commands(s: Screen) -> Vec<Command>
+pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
+pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+```
+
+A Mac's menus for a screen, which `plasma.mac` puts in the menu bar. See [Mac](/mac/#menus).
 
 ### The smaller types
 
@@ -116,8 +151,12 @@ pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, p
 pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, own: bool = false }, Words { text: str } }
-pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false, own: bool = false }, Words { text: str } }
+pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg, pub acts: Vec<Act> = [] }
+pub struct Act { pub title: str, pub message: Msg, pub on: bool = false }
+pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
+pub struct Point { pub x: f64, pub y: f64 }
+pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color }, Words { text: str, at: Point, color: Color } }
 pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
 ```
 
@@ -141,8 +180,10 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 
 | Function | Does |
 |---|---|
-| `run<S>(name, move state, draw, on, link = .None)` | Runs the app until its window closes |
-| `typed()` | What the screen's field or editor holds |
+| `run<S>(name, move state, draw, on, link = .None, work = .None)` | Runs the app until its window closes |
+| `typed_in(label)` | What the field or editor of that name holds |
+| `typed()` | What the screen's one field or editor holds |
+| `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
 | `opened_link()` | The link that opened the app, once |
 | `browse(page)` | Opens a web page |
 | `app_folder()` | The bundle's resources folder |
@@ -155,23 +196,26 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 |---|---|
 | `start(c: Callbacks) -> i32` | Starts UIKit with the app's callbacks. Never returns |
 | `open(this, scene, name, screens)` | Shows the first screen of each main view |
-| `enter(this, msg, screen, animated)` | Pushes a screen |
+| `enter(this, msg, screen, animated)` | Pushes a screen, or opens one of an iPad's sidebar's places beside it |
 | `update(this, msg, screen)` | Redraws the screen on top |
 | `showing_toast(this) -> Option<plasma.Toast>` | The toast on screen now, for an app that draws its screens again from what it stored |
 | `renew(this, i, name, screen)` | Redraws main view `i`'s first screen |
 | `turn(this, i)` | Changes main view |
+| `layout(this) -> Layout` | How big the window is, and how wide the sidebar beside the page: 0 without one |
+| `choose(this, i) -> bool` | For tests: does what tapping row `i` of the sidebar would |
 | `home(this)` | Goes back to the first screen |
-| `is_deep(this)` | Whether a screen is pushed |
+| `is_deep(this)` | Whether a screen is pushed, or shows beside a sidebar |
 | `here(this)` | The message the top screen was opened with |
 | `message_of(this, control)` | The message a pressed control carries |
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
-| `typed(this)` | What the screen's field holds |
+| `typed_in(this, label)`, `typed(this)` | What the field of that name holds, or the screen's one field |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
+| `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
 | `link_of(contexts)`, `first_link(options)` | A link that opened the app |
 | `browse(page)`, `app_folder()` | As on a Mac |
-| `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone](/iphone/#launch-options-for-tests) |
+| `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone and iPad](/iphone/#launch-options-for-tests) |
 
 ## plasma.window
 

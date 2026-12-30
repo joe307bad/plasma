@@ -1,0 +1,46 @@
+/// Slow work, beside the screen: see `plasma.Screen.work`.
+namespace plasma.mac
+
+/// What an app's `work` is: `@c_fn("NAME") pub fn work(this: plasma.mac.Obj, _cmd: plasma.mac.Sel, job: plasma.mac.Obj)`.
+/// It runs on a thread of its own, so it shares nothing with the app: `job_of` says what to do, `tell`
+/// tells the app how it goes, and `wanted` whether to go on. What it makes goes in a file or a database.
+@derive(Copy) pub struct Work { pub call: std.ffi.CFn<fn(Obj, Sel, Obj)> }
+
+/// The subtype of the events that carry a message from another thread.
+const TOLD: i16 = 1886
+
+fn packed(m: plasma.Msg) -> Obj needs { Kit } { Kit.whole(class(c"NSNumber"), m.kind.to_u64() << 32 | m.arg & 0xffffffff) }
+
+/// Which work this is: the message in the screen's `work`. Its `arg` keeps its lower 32 bits.
+pub fn job_of(job: Obj) -> plasma.Msg needs { Kit } { let n = Kit.whole_of(job); plasma.Msg { kind: (n >> 32).to_u32(), arg: n & 0xffffffff } }
+
+/// Whether the app still wants this work. Look now and then, and stop when it doesn't: the person
+/// pressed Stop, or closed the window.
+pub fn wanted(job: Obj) -> bool needs { Kit } {
+    let pool = Kit.pool_push()
+    let yes = if Kit.attached(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaWork")) is .Some(now) { Kit.whole_of(now) == Kit.whole_of(job) } else { false }
+    Kit.pool_pop(pool)
+    yes
+}
+
+/// Has the app told `m`, as if something had been pressed. From any thread.
+pub fn tell(m: plasma.Msg) needs { Kit } {
+    let pool = Kit.pool_push()
+    Kit.post(Kit.app(class(c"NSApplication")), Kit.own_event(class(c"NSEvent"), 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, TOLD, m.kind.to_i64(), m.arg.to_i64()), false)
+    Kit.pool_pop(pool)
+}
+
+/// The message an event carries, if it came from `tell`.
+fn told_by(e: Obj) -> Option<plasma.Msg> needs { Kit } {
+    if Kit.event_kind(e) != 15 || Kit.event_part(e) != TOLD { return .None }
+    .Some(plasma.Msg { kind: Kit.event_first(e).to_u32(), arg: Kit.event_second(e).to_u64() })
+}
+
+/// Starts the work a screen asks for, once, and has what isn't asked for any more stop.
+fn begin_work(delegate: Obj, before: Option<plasma.Msg>, now: Option<plasma.Msg>, able: bool) needs { Kit } {
+    if now == before { return }
+    let app = Kit.app(class(c"NSApplication"))
+    // Read from another thread, so this one association is atomic.
+    Kit.attach(app, Kit.sel(c"plasmaWork"), if now is .Some(m) { .Some(packed(m)) } else { .None }, 0x301)
+    if now is .Some(m) { if able { Kit.beside(delegate, Kit.sel(c"plasmaWork:"), packed(m)) } }
+}

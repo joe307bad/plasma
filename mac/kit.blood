@@ -1,8 +1,9 @@
 /// The AppKit calls Plasma makes, and the three small delegate methods AppKit calls back.
 namespace plasma.mac
 
-/// An Objective-C object. Views and windows live until the app quits; what each event creates is
-/// released with its autorelease pool.
+/// An Objective-C object. What is made belongs to what it is given to, such as a view to the one it is
+/// in, and goes with it. Nothing else keeps it past the event it was made in, when that event's
+/// autorelease pool is emptied. What is made before the first event, as the window is, stays until the app quits.
 @derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
@@ -12,6 +13,7 @@ namespace plasma.mac
 @target(os: "macos")
 pub extern service Kit {
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn memory() -> Memory = "mstats"
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
@@ -36,6 +38,7 @@ pub extern service Kit {
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
     @objc("count") fn count(a: Obj) -> u64
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
@@ -68,6 +71,9 @@ pub extern service Kit {
     @objc("setMainMenu:") fn set_menu(a: Obj, m: Obj)
     @objc("initWithTitle:") fn init_titled(o: Obj, t: Obj) -> Obj
     @objc("addItemWithTitle:action:keyEquivalent:") fn add_command(m: Obj, t: Obj, action: Option<Sel>, key: Obj) -> Obj
+    @objc("setMenu:") fn set_context(v: Obj, m: Obj)
+    @objc("initWithName:target:selector:") fn init_action(o: Obj, name: Obj, target: Obj, action: Sel) -> Obj
+    @objc("setAccessibilityCustomActions:") fn set_spoken_actions(v: Obj, all: Obj)
     @objc("addItem:") fn add_item_to(m: Obj, i: Obj)
     @objc("setSubmenu:") fn set_submenu(i: Obj, m: Obj)
     @objc("separatorItem") fn separator(c: Obj) -> Obj
@@ -135,7 +141,7 @@ pub extern service Kit {
     @objc("setContentHuggingPriority:forOrientation:") fn set_hug(v: Obj, priority: f32, way: i64)
     @objc("setContentCompressionResistancePriority:forOrientation:") fn set_resist(v: Obj, priority: f32, way: i64)
     @objc("setLineBreakMode:") fn set_break(o: Obj, mode: u64)
-    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, move at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
     @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
     @objc("attributedStringWithAttachment:") fn inline(c: Obj, attachment: Obj) -> Obj
     @objc("initWithAttributedString:") fn init_rich(o: Obj, from: Obj) -> Obj
@@ -204,6 +210,15 @@ pub extern service Kit {
     @objc("setRemovedOnCompletion:") fn set_ends(a: Obj, yes: bool)
     @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
+    fn ellipse(move r: Rect, change: Option<Obj>) -> Obj = "CGPathCreateWithEllipseInRect"
+    fn free_path(p: Obj) = "CGPathRelease"
+    @objc("setPath:") fn set_path(l: Obj, p: Obj)
+    @objc("setLineWidth:") fn set_stroke(l: Obj, points: f64)
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
+    @objc("setFillColor:") fn set_filling(l: Obj, c: Option<Obj>)
+    @objc("setStrokeEnd:") fn set_stroke_end(l: Obj, part: f64)
+    @objc("setLineCap:") fn set_cap(l: Obj, name: Obj)
+    @objc("setBeginTime:") fn set_begin(a: Obj, seconds: f64)
     @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj
     @objc("accessibilityDisplayShouldReduceMotion") fn still(workspace: Obj) -> bool
     @objc("setHoldingPriority:") fn set_holding(i: Obj, priority: f32)
@@ -264,7 +279,6 @@ pub extern service Kit {
     @objc("setInformativeText:") fn set_detail(a: Obj, t: Obj)
     @objc("addButtonWithTitle:") fn add_answer(a: Obj, t: Obj) -> Obj
     @objc("setHasDestructiveAction:") fn set_destructive(b: Obj, yes: bool)
-    @objc("runModal") fn ask(a: Obj) -> i64
     @objc("isKindOfClass:") fn is_kind(o: Obj, c: Obj) -> bool
     @objc("setState:") fn set_state(b: Obj, state: i64)
     @objc("state") fn state(b: Obj) -> i64
@@ -278,12 +292,93 @@ pub extern service Kit {
     @objc("setIncrement:") fn set_increment(s: Obj, by: f64)
     @objc("setValueWraps:") fn set_wraps(s: Obj, yes: bool)
     @objc("integerValue") fn integer_value(c: Obj) -> i64
+
+    fn write(to: i32, bytes: [u8]) -> i64 = "write"
+    fn clock(which: i32) -> u64 = "clock_gettime_nsec_np"
+    @c_symbol("plasma_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
+    @c_symbol("plasma_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>, i64) -> Option<Obj>>
+    @c_symbol("plasma_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    fn add_work(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
+    @objc("type") fn event_kind(e: Obj) -> u64
+    @objc("subtype") fn event_part(e: Obj) -> i16
+    @objc("data1") fn event_first(e: Obj) -> i64
+    @objc("data2") fn event_second(e: Obj) -> i64
+    @objc("numberWithUnsignedLongLong:") fn whole(c: Obj, n: u64) -> Obj
+    @objc("unsignedLongLongValue") fn whole_of(n: Obj) -> u64
+    @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    @objc("localizedStandardContainsString:") fn has_text(s: Obj, part: Obj) -> bool
+    @objc("setRowHeight:") fn set_row_height(t: Obj, points: f64)
+    @objc("setIntercellSpacing:") fn set_gaps(t: Obj, move s: Size)
+    @objc("setColumnAutoresizingStyle:") fn set_column_sizing(t: Obj, how: u64)
+    @objc("setWidth:") fn set_column_width(c: Obj, points: f64)
+    @objc("rectOfColumn:") fn column_at(t: Obj, i: i64) -> Rect
+    @objc("scrollRowToVisible:") fn scroll_row(t: Obj, row: i64)
+    @objc("scrollToPoint:") fn scroll_clip(c: Obj, move to: Size)
+    @objc("reflectScrolledClipView:") fn scrolled(s: Obj, clip: Obj)
+    @objc("currentEditor") fn editor_of(f: Obj) -> Option<Obj>
+    @objc("firstResponder") fn first_responder(w: Obj) -> Option<Obj>
+    @objc("makeFirstResponder:") fn focus(w: Obj, v: Obj) -> bool
+    @objc("isEqual:") fn same(a: Obj, b: Obj) -> bool
+    @objc("setSelectedRange:") fn select_text(e: Obj, move r: Span)
+    @objc("length") fn length(s: Obj) -> u64
+    @objc("setPriority:") fn set_priority(c: Obj, priority: f32)
+    @objc("constraintGreaterThanOrEqualToConstant:") fn at_least(a: Obj, points: f64) -> Obj
+    @objc("setAccessibilityRole:") fn set_role(v: Obj, role: Obj)
+    @objc("setIndeterminate:") fn set_endless(o: Obj, yes: bool)
+    @objc("scrollRectToVisible:") fn reveal(v: Obj, move r: Rect) -> bool
+    @objc("performClick:") fn click(b: Obj, sender: Option<Obj>)
+    @objc("mainMenu") fn menu_bar(a: Obj) -> Obj
+    @objc("setInitialFirstResponder:") fn set_first_focus(w: Obj, v: Obj)
+    @objc("setAutorecalculatesKeyViewLoop:") fn set_key_loop(w: Obj, yes: bool)
+    @objc("isFieldEditor") fn is_shared_editor(t: Obj) -> bool
+    @objc("delegate") fn delegate_of(t: Obj) -> Option<Obj>
+    @objc("selectedRange") fn selection(t: Obj) -> Span
+    @objc("scrollPoint:") fn scroll_to(v: Obj, move to: Size)
+    @objc("setContentType:") fn set_offers(f: Obj, kind: Obj)
+    @objc("setDatePickerStyle:") fn set_picker_style(d: Obj, style: u64)
+    @objc("setDatePickerElements:") fn set_picker_parts(d: Obj, parts: u64)
+    @objc("setPresentsCalendarOverlay:") fn set_picker_calendar(d: Obj, yes: bool)
+    @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
+    @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)
+    @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
+    @objc("dateWithTimeIntervalSince1970:") fn date_of(c: Obj, seconds: f64) -> Obj
+    @objc("timeIntervalSince1970") fn seconds_of(d: Obj) -> f64
+    @objc("setDateValue:") fn set_date(d: Obj, date: Obj)
+    @objc("dateValue") fn date(d: Obj) -> Obj
+    @objc("setMinDate:") fn set_first_date(d: Obj, date: Obj)
+    @objc("setMaxDate:") fn set_last_date(d: Obj, date: Obj)
+    @objc("sendAction:to:") fn send(c: Obj, action: Sel, target: Obj) -> bool
+    @objc("removeAllItems") fn empty_menu(m: Obj)
+    @objc("setAutoenablesItems:") fn set_autoenables(m: Obj, yes: bool)
+    @objc("removeItem:") fn remove_item(m: Obj, i: Obj)
+    @objc("insertItem:atIndex:") fn insert_item(m: Obj, i: Obj, at: i64)
+    @objc("numberOfItems") fn item_count(m: Obj) -> i64
+    @objc("submenu") fn submenu(i: Obj) -> Option<Obj>
+    @objc("title") fn title_of(o: Obj) -> Obj
+    @objc("isEnabled") fn is_enabled(o: Obj) -> bool
+    @objc("performActionForItemAtIndex:") fn perform_item(m: Obj, i: i64)
+    @objc("beginSheet:completionHandler:") fn begin_sheet(w: Obj, sheet: Obj, then: Option<Obj>)
+    @objc("endSheet:") fn end_sheet(w: Obj, sheet: Obj)
+    @objc("orderOut:") fn hide(w: Obj, sender: Option<Obj>)
+    @objc("window") fn window_of(a: Obj) -> Obj
+    @objc("layout") fn lay_out_alert(a: Obj)
+    @objc("fittingSize") fn fitting(v: Obj) -> Size
+    @objc("writeToFile:atomically:encoding:error:") fn write_file(s: Obj, path: Obj, whole: bool, encoding: u64, error: Option<Obj>) -> bool
 }
+/// An `NSRange`.
+@derive(Copy) @repr(C) pub struct Span { from: u64, count: u64 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
 
 /// The class called `name`. Every name used here ships with macOS 26.
 fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }
-fn make(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.init(Kit.alloc(class(name))) }
+fn make(name: std.ffi.CStr) -> Obj needs { Kit } { ours(Kit.init(Kit.alloc(class(name)))) }
+/// Lets go of what was just made with `alloc`, once this event is over: by then what it was given to keeps it.
+/// Everything from `alloc` goes through here, or it would stay in memory for good.
+fn ours(o: Obj) -> Obj needs { Kit } { Kit.autorelease(o) }
+/// The same for what can fail to be made, such as a picture from a file.
+fn kept(o: Option<Obj>) -> Option<Obj> needs { Kit } { .Some(ours(o ?? return .None)) }
 
 /// Text as an `NSString`. A NUL can't cross, so text after one is dropped.
 fn str_of(text: str) -> Obj needs { Kit } {
@@ -308,11 +403,38 @@ pub extern service Calls {
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
     @objc("absoluteString") fn address(u: Obj) -> Obj
-    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, move at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
     @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("pointingHandCursor") fn hand(c: Obj) -> Obj
     @objc("addCursorRect:cursor:") fn point_at(v: Obj, move r: Rect, cursor: Obj)
+    // A list's cells.
+    @objc("makeViewWithIdentifier:owner:") fn used_cell(t: Obj, name: Obj, owner: Option<Obj>) -> Option<Obj>
+    @objc("identifier") fn name_of(o: Obj) -> Obj
+    @objc("setIdentifier:") fn set_name(o: Obj, name: Obj)
+    @objc("labelWithString:") fn label(c: Obj, t: Obj) -> Obj
+    @objc("setStringValue:") fn set_words(o: Obj, t: Obj)
+    @objc("setLineBreakMode:") fn set_break(o: Obj, mode: u64)
+    @objc("setFont:") fn set_font(o: Obj, f: Obj)
+    @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
+    @objc("setAlignment:") fn set_text_side(o: Obj, side: i64)
+    @objc("unsignedLongLongValue") fn whole_of(n: Obj) -> u64
+    // A drawing's shapes.
+    @objc("doubleValue") fn decimal_of(n: Obj) -> f64
+    @objc("size") fn size_of(text: Obj) -> Size
+    @objc("drawAtPoint:") fn write_at(text: Obj, move at: Size)
+    @objc("set") fn use_color(c: Obj)
+    @objc("colorWithAlphaComponent:") fn faint(c: Obj, a: f64) -> Obj
+    @objc("bezierPath") fn new_path(c: Obj) -> Obj
+    @objc("bezierPathWithRoundedRect:xRadius:yRadius:") fn rounded(c: Obj, move r: Rect, x: f64, y: f64) -> Obj
+    @objc("bezierPathWithOvalInRect:") fn oval(c: Obj, move r: Rect) -> Obj
+    @objc("moveToPoint:") fn move_to(p: Obj, move to: Size)
+    @objc("lineToPoint:") fn line_to(p: Obj, move to: Size)
+    @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
+    @objc("setLineJoinStyle:") fn set_join(p: Obj, style: u64)
+    @objc("setLineCapStyle:") fn set_ends(p: Obj, style: u64)
+    @objc("fill") fn fill(p: Obj)
+    @objc("stroke") fn stroke(p: Obj)
 }
 @c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {
     match Calls.attached(this, Calls.sel(c"plasmaRows")) { .Some(rows) => Calls.count(rows).to_i64(), .None => 0 }
@@ -352,6 +474,17 @@ fn define_classes() needs { Kit } {
     }
     if Kit.new_class(class(c"NSView"), c"PlasmaPage", 0) is .Some(v) {
         let _ = Kit.add_flag(v, Kit.sel(c"isFlipped"), Kit.yes_cb(), c"B@:")
+        Kit.register(v)
+    }
+    if Kit.new_class(class(c"NSObject"), c"PlasmaList", 0) is .Some(l) {
+        let _ = Kit.add_count(l, Kit.sel(c"numberOfRowsInTableView:"), Kit.list_count_cb(), c"q@:@")
+        let _ = Kit.add_cell(l, Kit.sel(c"tableView:viewForTableColumn:row:"), Kit.list_cell_cb(), c"@@:@@q")
+        Kit.register(l)
+    }
+    if Kit.new_class(class(c"NSView"), c"PlasmaDrawing", 0) is .Some(v) {
+        let _ = Kit.add_flag(v, Kit.sel(c"isFlipped"), Kit.yes_cb(), c"B@:")
+        // It is given what to draw again, which is never less than all of it here.
+        let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
         Kit.register(v)
     }
     // What leads somewhere shows the pointing hand, as links do.

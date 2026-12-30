@@ -27,7 +27,7 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     let row = line(false, 10.0)
     match toast {
         .Working { start, .. } => {
-            let spinner = Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100)
+            let spinner = ours(Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100))
             Kit.spin(spinner)
             Kit.add_arranged(row, spinner)
             // Once it is on screen, the work it is about begins.
@@ -52,7 +52,7 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
         Kit.on_press(b, this, Kit.sel(c"plasmaPress:"), 64)
         Kit.add_arranged(row, b)
     }
-    let glass = Kit.init_effect(Kit.alloc(class(c"UIVisualEffectView")), make(c"UIGlassEffect"))
+    let glass = ours(Kit.init_effect(Kit.alloc(class(c"UIVisualEffectView")), make(c"UIGlassEffect")))
     Kit.set_radius(Kit.layer(glass), TOAST_HEIGHT / 2.0)
     Kit.set_clips(glass, true)
     let inside = Kit.cell_view(glass)
@@ -63,8 +63,9 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.add_view(w, glass)
     let safe = Kit.safe_area(w)
     // Above the tab bar, if there is one, wherever this iPhone has it: its height and its distance
-    // from the edge differ between models.
-    let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { Kit.top(Kit.tab_bar(tabs)) } else { Kit.bottom(safe) }
+    // from the edge differ between models. An iPad has it at the top, or at the bottom of a narrow
+    // window; UIKit's guide is what it leaves free.
+    let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { if on_pad() { Kit.bottom(Kit.content(tabs)) } else { Kit.top(Kit.tab_bar(tabs)) } } else { Kit.bottom(safe) }
     Kit.set_active(Kit.pin(Kit.bottom(glass), under, -12.0), true)
     Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(safe), 0.0), true)
     Kit.set_active(Kit.beyond(Kit.leading(glass), Kit.leading(safe), 16.0), true)
@@ -75,7 +76,7 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
 
 /// A symbol in a colour, said to VoiceOver as `spoken`.
 fn mark(s: plasma.Symbol, tone: plasma.Color, spoken: str) -> Obj needs { Kit } {
-    let v = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s))
+    let v = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s)))
     Kit.set_tint(v, color(tone))
     Kit.set_spoken(v, .Some(str_of(spoken)))
     // Its own shape, in a square beside the words.

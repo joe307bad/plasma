@@ -18,7 +18,7 @@ pub fn Space.points(s: Space) -> f64 { match s { .Tight => 4.0, .Snug => 8.0, .R
 
 /// The SF Symbols Plasma knows. A misspelt name doesn't compile.
 @derive(Copy, Eq, Show)
-pub enum Symbol { Play, Refresh, Trash, Seal, SealFill, Warning, Failed, Speedometer, List, Desktop, Clock, Container, Cube, Server, Check, Cycle, Drop, Leaf, Circle, Dashed, Forward, Back, Ticket, Checklist, People, Stethoscope, Up, Down, Dot, Info, Document, Link, Wrench, Results, Plus, Gear }
+pub enum Symbol { Play, Refresh, Trash, Seal, SealFill, Warning, Failed, Speedometer, List, Desktop, Clock, Container, Cube, Server, Check, Cycle, Drop, Leaf, Circle, Dashed, Forward, Back, Ticket, Checklist, People, Stethoscope, Up, Down, Dot, Info, Document, Link, Wrench, Results, Plus, Gear, Photo, Chart, Hourglass }
 
 pub fn Symbol.name(s: Symbol) -> str {
     match s {
@@ -29,6 +29,6 @@ pub fn Symbol.name(s: Symbol) -> str {
         .Cycle => "arrow.triangle.2.circlepath", .Drop => "drop.fill", .Leaf => "leaf.fill"
         .Circle => "circle", .Dashed => "circle.dashed", .Forward => "chevron.forward", .Back => "chevron.backward"
         .Ticket => "ticket", .Checklist => "checklist", .People => "person.2", .Stethoscope => "stethoscope"
-        .Up => "chevron.up", .Down => "chevron.down", .Dot => "circle.fill", .Info => "info.circle", .Document => "doc.text", .Link => "link", .Wrench => "wrench.and.screwdriver", .Results => "chart.bar.doc.horizontal", .Plus => "plus", .Gear => "gearshape"
+        .Up => "chevron.up", .Down => "chevron.down", .Dot => "circle.fill", .Info => "info.circle", .Document => "doc.text", .Link => "link", .Wrench => "wrench.and.screwdriver", .Results => "chart.bar.doc.horizontal", .Plus => "plus", .Gear => "gearshape", .Photo => "photo", .Chart => "chart.bar", .Hourglass => "hourglass"
     }
 }

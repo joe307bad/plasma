@@ -1,5 +1,5 @@
 #!/bin/sh
-# Links an iPhone app written in Blood and wraps it in a bundle. Nothing but Apple's linker and
+# Links an iPhone and iPad app written in Blood and wraps it in a bundle. Nothing but Apple's linker and
 # asset compiler touches it. Run on a Mac with Xcode 26. The last part of IDENTIFIER is also what
 # the app's links start with.
 # usage: bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD (sim|device) OUT_DIR ICON.png [FILE...]
@@ -18,7 +18,7 @@ sips -s format jpeg -s formatOptions 100 "$icon" --out "$work/icon.jpg" >/dev/nu
 sips -s format png "$work/icon.jpg" --out "$work/Assets.xcassets/AppIcon.appiconset/icon.png" >/dev/null
 echo '{"info":{"author":"xcode","version":1}}' > "$work/Assets.xcassets/Contents.json"
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$work/Assets.xcassets/AppIcon.appiconset/Contents.json"
-xcrun actool "$work/Assets.xcassets" --compile "$app" --platform "$sdk" --minimum-deployment-target 26.0 --target-device iphone \
+xcrun actool "$work/Assets.xcassets" --compile "$app" --platform "$sdk" --minimum-deployment-target 26.0 --target-device iphone --target-device ipad \
   --app-icon AppIcon --output-partial-info-plist "$work/icon.plist" >/dev/null
 sdk_version=$(xcrun --sdk "$sdk" --show-sdk-version); xcode=$(xcodebuild -version | awk '/Build version/{print $3}')
 sdk_build=$(xcrun --sdk "$sdk" --show-sdk-build-version); os_build=$(sw_vers -buildVersion)

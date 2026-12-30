@@ -43,6 +43,8 @@ A column's `title` can be short, a letter or two, so many fit. `about` says what
 
 A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and optionally a message, which makes it pressable. Colour is never the only way to tell: the audit reports a dot whose `spoken` is empty.
 
+A `busy` dot is being worked on: an outline turns around it, 2 points away, and the dot keeps its own colour. The outline takes no room, and stands still for people who reduce motion. Say it in `spoken` too, as in `"not yet, in progress"`.
+
 On a Mac every dot with a message is a button. On an iPhone a line is pressed as a whole, and its dots only show how things stand. A dot with `own: true` is pressed by itself there too, for one that leads somewhere else than its line. It takes 44 points, the room of a finger, so use it for few; the audit reports one without a message. The tour's Checked dots are like that.
 
 `.Pending` is the colour for what hasn't happened yet, between good and bad.
@@ -52,6 +54,23 @@ On a Mac every dot with a message is a button. On an iPhone a line is pressed as
 Pressing a line's title sends its `message`. Every line needs a cell for each column; the audit reports a line with too few or too many.
 
 An iPhone has no room for columns. It shows each line as a link, with its dots in a row under its title.
+
+### What else a line can do
+
+`acts` are up to three things to do with a line without going to it:
+
+```blood
+plasma.Line {
+    title: "Write the screen",
+    cells: [ ... ],
+    message: plasma.Msg { kind: OPEN, arg: 0 },
+    acts: [plasma.Act { title: "Done", on: true, message: plasma.Msg { kind: TOGGLE, arg: 0 } }],
+}
+```
+
+A Mac shows them in a menu when the line is clicked with the right button, or with Control and Return from the keyboard. They are in the Actions menu too. On an iPhone, dragging the line to the left uncovers them; letting go early, or tapping elsewhere, puts it back. VoiceOver offers them as the line's actions. One that is `on` has a check mark.
+
+They are out of sight, so say somewhere that they are there, or offer the same another way.
 
 ## Sections
 

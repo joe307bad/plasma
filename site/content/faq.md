@@ -9,15 +9,15 @@ SwiftUI is Swift, and Plasma exists so that an app can be written in one languag
 
 ## Is it a web view?
 
-No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript engine and no custom drawing.
+No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript engine. Only a `Drawing`, such as a chart, is made of shapes the app describes.
 
 ## Can I draw something of my own?
 
-Not yet. Plasma draws standard controls only, which is what lets it check them. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
+Yes, such as a chart: a [`Drawing`](/views/#drawings) is lines, areas, boxes, dots and words in the system's colours, with words for VoiceOver. It can't be pressed or animated, and there are no controls of your own: standard ones are what Plasma can check. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
 
 ## Does it work on iPad, watchOS or visionOS?
 
-An iPad runs the iPhone app, with the iPhone's layout. There is no iPad layout, and nothing for watchOS or visionOS.
+An iPad runs the iPhone app, filling the screen, with places in a sidebar: see [iPhone and iPad](/iphone/). There is nothing for watchOS or visionOS.
 
 ## Can I use it from Linux?
 
@@ -37,7 +37,7 @@ Not yet. Blood is pre-alpha and Plasma changes with what its apps need. Pin a co
 
 ## What is planned?
 
-The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: alerts other than confirmations, sheets, menus, date pickers, contrast checks and an iPad layout.
+The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: contrast checks, among others.
 
 ## Why "Plasma"?
 

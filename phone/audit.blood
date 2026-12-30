@@ -34,14 +34,15 @@ fn inspect(v: Obj, inside_of: str, width: f64, row: f64, mut a: Audit) needs { K
     if Kit.is_kind(v, class(c"UIControl")) && !Kit.is_kind(v, class(c"UIProgressView")) {
         a.controls += 1
         let name = told(Kit.spoken(v))
-        // UIKit fixes a switch's and a stepper's size below 44 points; as in Settings, the row they
+        // UIKit fixes a switch's, a stepper's and a date's size below 44 points; as in Settings, the row they
         // sit in must be tall enough instead.
-        let fixed = Kit.is_kind(v, class(c"UISwitch")) || Kit.is_kind(v, class(c"UIStepper"))
+        let dated = Kit.is_kind(v, class(c"UIDatePicker"))
+        let fixed = dated || Kit.is_kind(v, class(c"UISwitch")) || Kit.is_kind(v, class(c"UIStepper"))
         let high = if fixed { std.num.max(box.height, row) } else { box.height }
         if box.width < SMALLEST_TAP || high < SMALLEST_TAP { a.problems.push("\"$name\" is ${box.width.to_i64()} by ${box.height.to_i64()} points, too small to tap") }
         if name == "" { a.problems.push("a control has no name for VoiceOver") }
-        // A line that is typed in scrolls; its insides are UIKit's.
-        if Kit.is_kind(v, class(c"UITextField")) { return }
+        // A line that is typed in scrolls; its insides, and a date's, are UIKit's.
+        if dated || Kit.is_kind(v, class(c"UITextField")) { return }
     }
     // A line that slides sideways may be wider than the screen.
     let room = if Kit.is_kind(v, class(c"UIScrollView")) { 100000.0 } else { width }
@@ -67,7 +68,7 @@ pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return ["there is no screen"]
     let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return ["there is no window"]
     Kit.lay_out(w)
-    let top = Kit.top_controller(nav)
+    let top = on_top(this) ?? return ["there is no screen"]
     let page = Kit.view(top)
     Kit.lay_out(page)
     let a = Audit {}
@@ -80,6 +81,14 @@ pub fn audit(this: Obj) -> Vec<str> needs { Kit } {
             for i in 0..Kit.count(inside) { let v = Kit.at(inside, i); if Kit.is_kind(v, class(c"UIStackView")) { inspect(v, "", width, 0.0, mut a) } }
         }
     } else { inspect(page, "", width, 0.0, mut a) }
+    // The sidebar beside it, which must show which place is open.
+    if sidebar_of(nav) is .Some(list) {
+        Kit.lay_out(list)
+        inspect(list, "sidebar", Kit.bounds(list).width, 0.0, mut a)
+        let open = row_of(nav, here(this) ?? plasma.Msg { kind: 0 })
+        let marked: Option<u64> = if Kit.selected_path(list) is .Some(p) { .Some(std.num.max(Kit.row(p), 0).to_u64()) } else { .None }
+        if open is .Some(_) && open != marked { a.problems.push("the sidebar doesn't show which place is open") }
+    }
     if a.texts == 0 { a.problems.push("there was nothing to check in ${parts(page, 5)}") }
     a.problems
 }

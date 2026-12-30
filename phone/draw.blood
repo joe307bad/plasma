@@ -3,7 +3,22 @@
 namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
-struct Pressables { target: Obj, messages: Obj }
+/// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
+/// `fields` holds what can be typed in by its name, and `old` what was there before.
+/// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
+struct Pressables { target: Obj, messages: Obj, moving: Obj, fields: Obj, old: Option<Obj>, asks: Obj }
+
+/// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
+fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
+    let all = s.progress()
+    for i in 0..std.num.min(all.len(), Kit.count(moving) / 3) {
+        if all[i] is .Progress { label, part, reads } {
+            Kit.set_spoken(Kit.at(moving, i * 3), .Some(str_of("$label: $reads")))
+            Kit.set_text(Kit.at(moving, i * 3 + 1), str_of(reads))
+            if part is .Some(n) { Kit.set_progress(Kit.at(moving, i * 3 + 2), n.to_f32()) }
+        }
+    }
+}
 
 fn color(c: plasma.Color) -> Obj needs { Kit } {
     let k = class(c"UIColor")
@@ -53,17 +68,49 @@ fn note_press(control: Obj, m: plasma.Msg, p: Pressables) needs { Kit } {
     Kit.set_tag(control, Kit.count(p.messages).to_i64())
 }
 
-/// A button's look and message. A press that destroys something stays off until this renderer can
-/// ask first: an unasked question must not become a yes.
+/// Has a press of `control` ask first, when the button says so: see `message_of`.
+fn note_question(control: Obj, b: plasma.Button, p: Pressables) needs { Kit } {
+    if b.confirmation() is .Some(c) {
+        let (asks, detail, confirm) = c.parts()
+        let words = make(c"NSMutableArray")
+        for w in [asks, detail, confirm] { Kit.push(words, str_of(w)) }
+        Kit.attach(control, Kit.sel(c"plasmaAsks"), .Some(words), 1)
+        Kit.put(p.asks, control, str_of(b.title()))
+    }
+}
+
+/// Fills in what can be typed in and keeps it by its name. What somebody has typed stays when the
+/// screen is drawn again, until the app reads it or gives the field something else.
+fn typable(box: Obj, label: str, value: str, p: Pressables) needs { Kit } {
+    let shown = value.clone()
+    if p.old is .Some(old) { if Kit.get(old, str_of(label)) is .Some(was) {
+        if told(Kit.attached(was, Kit.sel(c"plasmaGiven"))) == value {
+            // Typed in again since it was read, it is somebody's typing once more.
+            let read = if Kit.attached(was, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == told(Kit.text(was)) } else { false }
+            if !read { shown = told(Kit.text(was)) }
+        }
+    } }
+    Kit.set_text(box, str_of(shown))
+    Kit.set_spoken(box, .Some(str_of(label)))
+    Kit.attach(box, Kit.sel(c"plasmaGiven"), .Some(str_of(value)), 1)
+    Kit.put(p.fields, box, str_of(label))
+    // Under no name, the last one: what `typed` reads.
+    Kit.put(p.fields, box, str_of(""))
+}
+
+fn date_for(d: plasma.Day) -> Obj needs { Kit } { Kit.date_of(class(c"NSDate"), d.seconds()) }
+
+/// A button's look and message.
 fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
     let look = Kit.glass(class(c"UIButtonConfiguration"))
     Kit.set_title(look, str_of(b.title()))
     if b.symbol() is .Some(s) { Kit.set_image(look, symbol(s)) }
     let v = Kit.button(class(c"UIButton"), look, .None)
     note_press(v, b.message(), p)
+    note_question(v, b, p)
     Kit.set_spoken(v, .Some(str_of(b.title())))
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-    Kit.set_enabled(v, b.is_enabled() && b.confirmation() is .None)
+    Kit.set_enabled(v, b.is_enabled())
     // Touch up inside.
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
     v
@@ -103,7 +150,7 @@ fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
 fn segmented(label: str, titles: Vec<str>, chosen: u64, messages: Vec<plasma.Msg>, p: Pressables) -> Obj needs { Kit } {
     let items = make(c"NSMutableArray")
     for t in titles { Kit.push(items, str_of(t)) }
-    let c = Kit.init_segments(Kit.alloc(class(c"UISegmentedControl")), items)
+    let c = ours(Kit.init_segments(Kit.alloc(class(c"UISegmentedControl")), items))
     Kit.set_segment(c, chosen.to_i64())
     Kit.set_spoken(c, .Some(str_of(label)))
     let first = Kit.count(p.messages) + 1
@@ -114,18 +161,57 @@ fn segmented(label: str, titles: Vec<str>, chosen: u64, messages: Vec<plasma.Msg
     c
 }
 
+/// How wide a table's dot is drawn.
+const CELL_DOT: f64 = 12.0
+/// How wide the circle in it is: the symbol leaves a little room around itself.
+const CELL_CIRCLE: f64 = 9.6
+/// How wide a `busy` dot's outline is drawn, and how far from the dot.
+const OUTLINE: f64 = 1.5
+const OUTLINE_GAP: f64 = 2.0
+/// The side of the square that a dot `across` points wide needs, with its outline.
+fn outlined(across: f64) -> f64 { across + (OUTLINE_GAP + OUTLINE) * 2.0 }
+
+/// The outline of a `busy` dot, in a square layer `side` points wide: most of a circle, turning
+/// round, or a whole one that stands still for people who reduce motion.
+fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
+    let ring = Kit.layer(class(c"CAShapeLayer"))
+    Kit.set_layer_frame(ring, Rect { x: 0.0, y: 0.0, width: side, height: side })
+    let inset = OUTLINE / 2.0
+    let path = Kit.ellipse(Rect { x: inset, y: inset, width: side - OUTLINE, height: side - OUTLINE }, .None)
+    Kit.set_path(ring, path)
+    Kit.free_path(path)
+    Kit.set_stroke(ring, OUTLINE)
+    Kit.set_stroke_color(ring, Kit.cg_color(color(.Accent)))
+    Kit.set_filling(ring, .None)
+    if !still {
+        Kit.set_stroke_end(ring, 0.7)
+        Kit.set_cap(ring, str_of("round"))
+        let a = Kit.animation(class(c"CABasicAnimation"), str_of("transform.rotation.z"))
+        Kit.set_from(a, Kit.decimal(class(c"NSNumber"), 0.0))
+        Kit.set_to(a, Kit.decimal(class(c"NSNumber"), 6.283185307179586))
+        Kit.set_duration(a, 1.2)
+        Kit.set_repeats(a, 1.0e9)
+        // Counted from when the device started, not from now, so a screen that is drawn again goes
+        // on where the last one was.
+        Kit.set_begin(a, 0.001)
+        Kit.set_ends(a, false)
+        Kit.animate(ring, a, str_of("turn"))
+    }
+    Kit.add_layer(all, ring)
+}
+
 /// One line of a table on an iPhone: a row of a list, with its name and note, its dots at the end
 /// and an arrow, the whole row pressed at once. Only an `own` dot is a button beside that one, over it.
 fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj needs { Kit } {
     let note: str = l.note.clone()
     let said: str = l.title.clone()
     if l.note != "" { said.push(", ${l.note}") }
-    let dots: Vec<(plasma.Color, Option<Obj>)> = []
+    let dots: Vec<(plasma.Color, bool, Option<Obj>)> = []
     let wide: f64 = 0.0
     for i in 0..std.num.min(l.cells.len(), columns.len()) {
         let name = if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }
         match l.cells[i] {
-            .Dot { color: tone, spoken, message, own, .. } => {
+            .Dot { color: tone, spoken, message, busy, own } => {
                 let alone: Option<Obj> = .None
                 if own { if message is .Some(m) {
                     let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
@@ -135,7 +221,7 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
                     alone = .Some(b)
                 } }
                 // Four at most, but never without the one that is pressed by itself.
-                if dots.len() < 4 || alone is .Some(_) { dots.push((tone, alone)); wide += if alone is .Some(_) { SMALLEST_TAP + 8.0 } else { 20.0 } }
+                if dots.len() < 4 || alone is .Some(_) { dots.push((tone, busy, alone)); wide += if alone is .Some(_) { SMALLEST_TAP + 8.0 } else { 20.0 } }
                 said.push(", $name: $spoken")
             }
             .Words { text } => if text != "" { note.push(if note == "" { text.clone() } else { " · $text" }); said.push(", $name: $text") }
@@ -153,29 +239,37 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_auto(end, false)
     Kit.set_is_spoken(end, false)
     let alone: Vec<(Obj, Obj)> = []
-    for (tone, own) in dots {
-        let d = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot))
+    for (tone, busy, own) in dots {
+        let d = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot)))
         Kit.set_tint(d, color(tone))
         Kit.set_content_mode(d, 1)
-        Kit.set_active(Kit.exactly(Kit.width(d), 12.0), true)
-        Kit.set_active(Kit.exactly(Kit.height(d), 12.0), true)
+        Kit.set_active(Kit.exactly(Kit.width(d), CELL_DOT), true)
+        Kit.set_active(Kit.exactly(Kit.height(d), CELL_DOT), true)
+        if busy {
+            // Around the dot and past its edges, so it takes no room.
+            let around = Kit.layer(class(c"CALayer"))
+            let side = outlined(CELL_CIRCLE)
+            Kit.set_layer_frame(around, Rect { x: (CELL_DOT - side) / 2.0, y: (CELL_DOT - side) / 2.0, width: side, height: side })
+            outline(around, side, Kit.still())
+            Kit.add_layer(Kit.layer(d), around)
+        }
         match own {
             .None => Kit.add_arranged(end, d)
             .Some(b) => {
                 // As wide as a finger, with the dot in the middle.
                 let room = make(c"UIView")
                 Kit.set_active(Kit.exactly(Kit.width(room), SMALLEST_TAP), true)
-                Kit.set_active(Kit.exactly(Kit.height(room), 12.0), true)
+                Kit.set_active(Kit.exactly(Kit.height(room), CELL_DOT), true)
                 Kit.set_auto(d, false)
                 Kit.add_view(room, d)
-                Kit.set_active(Kit.pin(Kit.trailing(d), Kit.trailing(room), 0.0 - (SMALLEST_TAP - 12.0) / 2.0), true)
+                Kit.set_active(Kit.pin(Kit.trailing(d), Kit.trailing(room), 0.0 - (SMALLEST_TAP - CELL_DOT) / 2.0), true)
                 Kit.set_active(Kit.pin(Kit.middle(d), Kit.middle(room), 0.0), true)
                 Kit.add_arranged(end, room)
                 alone.push((b, room))
             }
         }
     }
-    let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+    let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
     Kit.set_tint(on, color(.Secondary))
     Kit.add_arranged(end, on)
     Kit.add_view(v, end)
@@ -186,28 +280,74 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_spoken(v, .Some(str_of(said)))
     note_press(v, l.message, p)
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
-    if alone.is_empty() { return v }
-    // Beside the line's button and not in it, so a finger and VoiceOver find both.
-    let both = make(c"UIView")
-    Kit.set_auto(v, false)
-    Kit.add_view(both, v)
-    edges(v, both)
-    for (b, room) in alone {
-        Kit.set_auto(b, false)
-        Kit.add_view(both, b)
-        Kit.set_active(Kit.pin(Kit.trailing(b), Kit.trailing(room), 0.0), true)
-        Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP), true)
-        Kit.set_active(Kit.pin(Kit.height(b), Kit.height(both), 0.0), true)
-        Kit.set_active(Kit.pin(Kit.middle(b), Kit.middle(both), 0.0), true)
+    let all = v
+    if !alone.is_empty() {
+        // Beside the line's button and not in it, so a finger and VoiceOver find both.
+        let both = make(c"UIView")
+        Kit.set_auto(v, false)
+        Kit.add_view(both, v)
+        edges(v, both)
+        for (b, room) in alone {
+            Kit.set_auto(b, false)
+            Kit.add_view(both, b)
+            Kit.set_active(Kit.pin(Kit.trailing(b), Kit.trailing(room), 0.0), true)
+            Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP), true)
+            Kit.set_active(Kit.pin(Kit.height(b), Kit.height(both), 0.0), true)
+            Kit.set_active(Kit.pin(Kit.middle(b), Kit.middle(both), 0.0), true)
+        }
+        all = both
     }
-    both
+    if l.acts.is_empty() { all } else { slides(all, v, l.acts, p) }
+}
+
+/// A line that slides to the left, over what can be done with it. UIKit's own swipes belong to a list
+/// that scrolls by itself, and give their answer to a block; this is a scroll view as high as the line,
+/// which `drop` and `rest` leave open or closed. `pressed` is the line's own button, in `v` or all of it:
+/// VoiceOver finds the actions there.
+fn slides(v: Obj, pressed: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj needs { Kit } {
+    let scroll = make(c"PlasmaSlide")
+    Kit.set_bar_shown(scroll, false)
+    Kit.set_bounces(scroll, false)
+    Kit.set_delegate(scroll, p.target)
+    let row = line(false, 8.0)
+    // Fill: the buttons are as high as the line.
+    Kit.set_alignment(row, 0)
+    Kit.set_auto(row, false)
+    Kit.add_view(scroll, row)
+    Kit.add_arranged(row, v)
+    Kit.set_active(Kit.pin(Kit.width(v), Kit.width(Kit.frame(scroll)), 0.0), true)
+    let spoken = make(c"NSMutableArray")
+    for a in acts {
+        let look = Kit.filled(class(c"UIButtonConfiguration"))
+        Kit.set_title(look, str_of(a.title))
+        if a.on { Kit.set_image(look, symbol(.Check)); Kit.set_image_gap(look, 6.0) }
+        let b = Kit.button(class(c"UIButton"), look, .None)
+        Kit.set_resist(b, 1000.0, 0)
+        Kit.set_hug(b, 1000.0, 0)
+        Kit.set_active(Kit.at_least(Kit.width(b), SMALLEST_TAP), true)
+        Kit.set_active(Kit.at_least(Kit.height(b), SMALLEST_TAP), true)
+        Kit.set_spoken(b, .Some(str_of(a.said())))
+        // Out of sight at first, so VoiceOver finds it among the line's actions instead.
+        Kit.set_is_spoken(b, false)
+        note_press(b, a.message, p)
+        Kit.attach(b, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
+        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        Kit.add_arranged(row, b)
+        let said = ours(Kit.init_action(Kit.alloc(class(c"UIAccessibilityCustomAction")), str_of(a.said()), p.target, Kit.sel(c"plasmaPress:")))
+        Kit.attach(said, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
+        Kit.push(spoken, said)
+    }
+    Kit.set_spoken_actions(pressed, spoken)
+    edges(row, Kit.content(scroll))
+    Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
+    scroll
 }
 
 fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
     match v {
         .Text { text, style, color: tone } => words(text, style, tone)
         .Image { symbol: s, color: tone, spoken } => {
-            let i = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s))
+            let i = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s)))
             Kit.set_symbol_size(i, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Title3)))
             Kit.set_tint(i, color(tone))
             match spoken { .Says { text } => { Kit.set_is_spoken(i, true); Kit.set_spoken(i, .Some(str_of(text))) }, .Decorative => Kit.set_is_spoken(i, false) }
@@ -274,21 +414,23 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             all
         }
         .Press { button } => press(button, p)
-        .Field { label, value, hint } => {
+        .Field { label, value, hint, kind } => {
             let all = line(true, 6.0)
             Kit.add_arranged(all, words(label, .Callout, .Secondary))
             let box = make(c"UITextField")
             Kit.set_border(box, 3)
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_text(box, str_of(value))
             Kit.set_hint(box, str_of(hint))
-            // For addresses and the like: no capitals, no corrections, the keyboard with slashes.
-            Kit.set_keyboard(box, 3)
-            Kit.set_capitals(box, 0)
-            Kit.set_correction(box, 1)
-            Kit.set_spoken(box, .Some(str_of(label)))
+            // The keyboard: the usual one, with slashes, or with an @. Capitals: none, words, sentences.
+            Kit.set_keyboard(box, match kind { .Web => 3, .Email => 7, _ => 0 })
+            Kit.set_capitals(box, match kind { .Words => 2, .Name => 1, _ => 0 })
+            Kit.set_correction(box, if kind == .Words { 0 } else { 1 })
+            Kit.set_secret(box, kind == .Secret)
+            // UITextContentType's names.
+            let offers = match kind { .Name => "name", .Email => "email", .Secret => "password", .Words | .Web => "" }
+            if offers != "" { Kit.set_offers(box, str_of(offers)) }
+            typable(box, label, value, p)
             Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
-            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
             Kit.add_arranged(all, box)
             all
         }
@@ -303,7 +445,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.set_insets(look, Insets { top: 6.0, leading: 0.0, bottom: 6.0, trailing: 28.0 })
             let v = Kit.button(class(c"UIButton"), look, .None)
             // Says that this leads somewhere, as a list's rows do.
-            let on = Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward))
+            let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
             Kit.set_tint(on, color(.Secondary))
             Kit.set_auto(on, false)
             Kit.add_view(v, on)
@@ -340,10 +482,13 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.add_arranged(all, words(label, .Callout, .Secondary))
             let box = make(c"UITextView")
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_text(box, str_of(value))
-            Kit.set_spoken(box, .Some(str_of(label)))
+            typable(box, label, value, p)
+            Kit.set_scales(box, true)
+            // An edge like a field's: without it nothing says where to type.
+            Kit.set_line(Kit.layer(box), 1.0)
+            Kit.set_line_color(Kit.layer(box), Kit.cg_color(Kit.color_line(class(c"UIColor"))))
+            Kit.set_radius(Kit.layer(box), 6.0)
             Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
-            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
             Kit.add_arranged(all, box)
             all
         }
@@ -374,7 +519,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
             let image: Option<Obj> = if file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(file)) }
             let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary)
-            let view = Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i))
+            let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i)))
             // Scaled to fit, whole.
             Kit.set_content_mode(view, 1)
             Kit.set_is_spoken(view, true)
@@ -469,6 +614,45 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             for i in 0..options.len() { messages.push(plasma.Msg { kind: message.kind, arg: i }) }
             segmented(label, options, chosen, messages, p)
         }
+        .Menu { label, options, chosen, message } => {
+            let items = make(c"NSMutableArray")
+            for i in 0..options.len() {
+                let item = Kit.menu_item(class(c"UIAction"), str_of(options[i]), .None, .None, on_answer())
+                Kit.set_state(item, if i == chosen { 1 } else { 0 })
+                means(item, plasma.Msg { kind: message.kind, arg: i }, p.target)
+                Kit.push(items, item)
+            }
+            let now = if chosen < options.len() { options[chosen].clone() } else { "" }
+            let look = Kit.plain(class(c"UIButtonConfiguration"))
+            Kit.set_title(look, str_of(now))
+            Kit.set_image(look, symbol(.Down))
+            Kit.set_image_side(look, 8)
+            Kit.set_image_gap(look, 6.0)
+            small_arrow(look)
+            Kit.set_insets(look, Insets { top: 10.0, leading: 8.0, bottom: 10.0, trailing: 0.0 })
+            let v = Kit.button(class(c"UIButton"), look, .None)
+            Kit.set_menu(v, Kit.menu(class(c"UIMenu"), str_of(""), items))
+            Kit.set_menu_opens(v, true)
+            Kit.put(p.asks, items, str_of(label))
+            Kit.set_spoken(v, .Some(str_of("$label: $now")))
+            Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+            setting(label, v, .None)
+        }
+        .Date { label, value, message, least, most } => {
+            let d = make(c"UIDatePicker")
+            // A day, as a compact button that opens a calendar.
+            Kit.set_picker_mode(d, 1)
+            Kit.set_picker_style(d, 2)
+            Kit.set_calendar(d, Kit.calendar(class(c"NSCalendar"), str_of("gregorian")))
+            Kit.set_zone(d, Kit.zone(class(c"NSTimeZone"), 0))
+            if least is .Some(l) { Kit.set_first_date(d, date_for(l)) }
+            if most is .Some(m) { Kit.set_last_date(d, date_for(m)) }
+            Kit.set_date(d, date_for(value))
+            Kit.set_spoken(d, .Some(str_of(label)))
+            note_press(d, message, p)
+            Kit.on_press(d, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+            setting(label, d, .None)
+        }
         .Slider { label, value, least, most, reads, message } => {
             let all = line(true, 6.0)
             let head = line(false, 8.0)
@@ -504,6 +688,38 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             note_press(s, message, p)
             Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
             setting(label, s, .Some(words(reads, .Body, .Secondary)))
+        }
+        // `fill` shows a list as the page itself. The audit refuses one anywhere else, where it couldn't scroll.
+        .List { label, items, .. } => words("$label: ${counted(items.len())}", .Callout, .Secondary)
+        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Progress { label, part, reads } => {
+            let all = line(true, 8.0)
+            let head = line(false, 8.0)
+            if part is .None {
+                // How far isn't known: a small spinner before the name.
+                let spinner = ours(Kit.init_spinner(Kit.alloc(class(c"UIActivityIndicatorView")), 100))
+                Kit.spin(spinner)
+                Kit.set_hug(spinner, 1000.0, 0)
+                Kit.add_arranged(head, spinner)
+            }
+            // Below each other: at large sizes there is no room beside.
+            let texts = line(true, 2.0)
+            Kit.add_arranged(texts, words(label, .Body, .Label))
+            let said = words(reads, .Callout, .Secondary)
+            Kit.add_arranged(texts, said)
+            Kit.add_arranged(head, texts)
+            Kit.add_arranged(all, head)
+            let bar = make(c"UIProgressView")
+            if part is .Some(n) {
+                Kit.set_progress(bar, n.to_f32())
+                Kit.add_arranged(all, bar)
+            }
+            for v in [all, said, bar] { Kit.push(p.moving, v) }
+            // One thing to VoiceOver, and one that changes.
+            Kit.set_is_spoken(all, true)
+            Kit.set_traits(all, 512)
+            Kit.set_spoken(all, .Some(str_of("$label: $reads")))
+            all
         }
         .Divider => { let d = make(c"UIView"); Kit.set_background(d, Kit.color_line(class(c"UIColor"))); Kit.set_active(Kit.exactly(Kit.height(d), 0.5), true); d }
         .Gap => { let g = make(c"UIView"); Kit.set_hug(g, 1.0, 0); g }

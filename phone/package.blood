@@ -1,4 +1,4 @@
-/// `plasma.phone`: draws a `plasma.Screen` on iPhone with UIKit's own controls, straight from Blood.
+/// `plasma.phone`: draws a `plasma.Screen` on iPhone and iPad with UIKit's own controls, straight from Blood.
 /// The navigation bar and buttons are Apple's, so Liquid Glass, Dynamic Type, dark mode and
 /// VoiceOver come with them.
 Package {
@@ -7,13 +7,27 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
+            "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "displayMode", "isCollapsed", "showColumn:",
+            "sidebarCellConfiguration", "listSidebarCellConfiguration", "setBackgroundConfiguration:", "setSeparatorStyle:", "clearColor", "readableContentGuide",
+            "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
+            "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setFillColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:",
             "setContentOffset:",
+            "setContentOffset:animated:", "contentSize", "window", "setShowsHorizontalScrollIndicator:", "setBounces:",
+            "initWithTarget:action:", "setCancelsTouchesInView:", "addGestureRecognizer:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "filledButtonConfiguration",
+            "allKeys", "performWithSender:target:", "isFirstResponder", "becomeFirstResponder", "setSecureTextEntry:", "setTextContentType:", "setKeyboardDismissMode:",
+            "keyboardLayoutGuide", "setUsesBottomSafeArea:", "setObject:forKey:", "setDatePickerMode:", "setPreferredDatePickerStyle:",
+            "timeZoneForSecondsFromGMT:", "setTimeZone:", "calendarWithIdentifier:", "setCalendar:", "dateWithTimeIntervalSince1970:",
+            "timeIntervalSince1970", "setDate:", "date", "setMinimumDate:", "setMaximumDate:",
+            "setMenu:", "setShowsMenuAsPrimaryAction:", "menuWithTitle:children:", "actionWithTitle:image:identifier:handler:", "setState:",
+            "alertControllerWithTitle:message:preferredStyle:", "actionWithTitle:style:handler:", "addAction:", "setPreferredAction:", "presentViewController:animated:completion:",
+            "dismissViewControllerAnimated:completion:", "setModalInPresentation:", "setLeftBarButtonItem:", "rootViewController", "dataWithBytes:length:",
+            "bytes", "_Block_copy",
             "contentOffset",
             "setUserInteractionEnabled:",
             "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",
             "objc_*", "class_addMethod", "class_addProtocol", "sel_registerName", "UIApplicationMain", "UTF8String", "mainBundle", "bundlePath", "plasma_phone_*", "@indirect",
             "addArrangedSubview:", "addObject:", "addSubview:", "addTarget:action:forControlEvents:",
-            "alloc", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
+            "alloc", "autorelease", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
             "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentLayoutGuide", "count",
             "defaultContentConfiguration", "deselectRowAtIndexPath:animated:", "frameLayoutGuide", "glassButtonConfiguration",
             "heightAnchor", "init", "initWithFrame:style:", "initWithImage:",
@@ -46,6 +60,7 @@ Package {
             "setValue:animated:", "value", "setContinuous:", "setValue:", "setStepValue:",
             "initWithEffect:", "initWithActivityIndicatorStyle:", "startAnimating", "setClipsToBounds:", "safeAreaLayoutGuide", "centerXAnchor", "constraintLessThanOrEqualToAnchor:constant:", "constraintGreaterThanOrEqualToAnchor:constant:",
             "layoutIfNeeded", "sizeThatFits:", "subviews", "text", "imageWithContentsOfFile:", "setContentMode:",
+            "addLineToPoint:", "bezierPath", "bezierPathWithOvalInRect:", "bezierPathWithRoundedRect:cornerRadius:", "clearColor", "colorWithAlphaComponent:", "dataSource", "dequeueReusableCellWithIdentifier:", "doubleValue", "drawAtPoint:", "fill", "initWithSearchResultsController:", "initWithString:attributes:", "initWithStyle:reuseIdentifier:", "length", "localizedStandardContainsString:", "localizedStringFromNumber:numberStyle:", "moveToPoint:", "performSelectorInBackground:withObject:", "performSelectorOnMainThread:withObject:waitUntilDone:", "preferredContentSizeCategory", "preferredFontForTextStyle:compatibleWithTraitCollection:", "reloadData", "respondsToSelector:", "searchBar", "section", "set", "setHidesSearchBarWhenScrolling:", "setKeyboardDismissMode:", "setLineCapStyle:", "setLineJoinStyle:", "setLineWidth:", "setObject:forKey:", "setObscuresBackgroundDuringPresentation:", "setSearchController:", "setSearchResultsUpdater:", "setSecondaryText:", "setSelectionStyle:", "size", "stringByAppendingString:", "stroke", "traitCollectionWithPreferredContentSizeCategory:", "updateSearchResultsForSearchController:",
         ]
     }
     deps: [Dep { name: "plasma" }]

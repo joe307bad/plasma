@@ -25,6 +25,8 @@ sh refusals/check.sh
 | give a screen two main actions | `two_primaries` | neither would stand out |
 | leave open whether a screen has a main action | `no_primary` | it has to be a decision |
 | put Liquid Glass in the content | `glass` | it belongs to controls and navigation |
+| make a sheet without a way out | `sheet` | people would be stuck in it |
+| ask a question without a Cancel | `alert` | it wouldn't be a question |
 | build a button around its constructors | `forged` | every rule above could be avoided |
 
 This is the whole program for the confirmation rule:
@@ -52,13 +54,22 @@ fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kin
 | No empty text and no empty groups | text, groups |
 | Pictures and videos say what they show | images, pictures, video, links |
 | Bars are never colour and length alone, and stay inside their scale | meters |
-| Every field and control has a name | fields, editors, switches, segments, sliders, steppers |
+| Every field and control has a name | fields, editors, switches, menus, dates, segments, sliders, steppers |
+| Fields on one screen or sheet have different names | fields, editors, dates |
+| A menu has two options or more, with names, one of them chosen | menus |
+| A sheet asks for something | `sheet` |
+| An alert asks one short question | `alert` |
 | Two to five segments, with short names, one of them chosen | segments |
-| A value is said in words, and stays inside its scale | sliders, steppers |
+| A value is said in words, and stays inside its scale | sliders, steppers, dates |
 | One to eight steps, each with a name and state | steps |
 | A table names its columns, and its lines have a name and a cell for each | tables |
 | Dots are never colour alone | table cells |
 | Sections show which one is open | sections |
+| A list has a name, comes last on its screen, and every line of it has a name | lists |
+| A list's chosen line is one of its lines | lists |
+| A drawing says what it shows, isn't empty, and keeps its shapes inside its frame | drawings |
+| Progress says what is going on and how far it is, from nothing to all of it | progress |
+| Slow work shows that it goes on: progress, a live dot or a toast | `work` |
 | Screens stay shallow: at most 6 levels | the body |
 | A toast says what is happening, in one short sentence | `toast` |
 
@@ -66,14 +77,15 @@ Audit every screen your app can show, not only the first. [Testing](/testing/) s
 
 ## Checked on a real screen
 
-`phone/photograph.sh` opens every screen of an app in a simulated iPhone, at the smallest, usual and largest text sizes, and checks that:
+`phone/photograph.sh` opens every screen of an app in a simulated iPhone, or with `DEVICE=ipad` an iPad, at the smallest, usual and largest text sizes, and checks that:
 
 - no text is cut off or outside the screen
-- every control is at least 44 by 44 points. UIKit fixes the size of a switch and a stepper below that, so for those two the line they sit on must be 44 points high, as in Settings
+- every control is at least 44 by 44 points. UIKit fixes the size of a switch, a stepper and a date below that, so for those the line they sit on must be 44 points high, as in Settings
 - every control has a name for VoiceOver
+- an iPad's sidebar shows which place is open
 
 A toast can't break the rest of its rules, because they are types: a failed one always has a Dismiss button, and a done one always goes away.
 
 ## Not checked
 
-Contrast ratios, whether the words make sense, whether an app asks before collecting data, and everything about iPad. Passing every check isn't the same as passing App Store review.
+Contrast ratios, whether the words make sense, whether an app asks before collecting data, and how an app looks in an iPad's smaller windows. Passing every check isn't the same as passing App Store review.

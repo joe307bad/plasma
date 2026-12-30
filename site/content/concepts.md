@@ -66,7 +66,7 @@ On a Mac, `plasma.mac.run` opens one window with a sidebar, a toolbar and a scro
 3. It calls `on` with each message, then `draw`, and changes the window to match.
 4. While a screen has a `follow` message, it sends that every two seconds, for things that change by themselves.
 
-An iPhone works the other way round: UIKit owns the loop and calls the app. [iPhone](/iphone/) covers the callbacks.
+An iPhone works the other way round: UIKit owns the loop and calls the app. [iPhone and iPad](/iphone/) covers the callbacks.
 
 ## Tokens instead of numbers
 

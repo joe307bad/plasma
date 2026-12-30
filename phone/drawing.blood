@@ -1,0 +1,102 @@
+/// `plasma.View.Drawing`: the one view Plasma draws itself, with UIKit's own paths and colours.
+namespace plasma.phone
+
+/// How high a drawing is, and how round a box's corners are.
+const DRAWING_HEIGHT: f64 = 240.0
+const ROUND: f64 = 3.0
+
+/// What words in a drawing are written in: a caption, which grows with the reader's text size up to the
+/// largest ordinary one. The sizes for accessibility would run into each other; `spoken` says it all.
+fn drawn_font() -> Obj needs { Kit } {
+    let most = Kit.traits_at(class(c"UITraitCollection"), str_of("UICTContentSizeCategoryXXXL"))
+    let now = Kit.text_size(Kit.running(class(c"UIApplication")))
+    if (Kit.utf8(now).to_str() ?? "").contains("Accessibility") { Kit.font_at(class(c"UIFont"), style_name(.Caption), most) } else { Kit.font(class(c"UIFont"), style_name(.Caption)) }
+}
+
+/// A shape as the callback reads it: its kind, colour and size, then its points, or its words.
+fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { Kit } {
+    let all = make(c"NSMutableArray")
+    for s in shapes {
+        let one = make(c"NSMutableArray")
+        let (kind, tone, size, points): (f64, plasma.Color, f64, Vec<plasma.Point>) = match s {
+            .Line { points, thick, color } => (0.0f64, color, thick, points.clone())
+            .Area { points, color } => (1.0f64, color, 0.0f64, points.clone())
+            .Box { at, wide, high, color } => (2.0f64, color, 0.0f64, [at, plasma.Point { x: wide, y: high }])
+            .Dot { at, size, color } => (3.0f64, color, size, [at])
+            .Words { at, color, .. } => (4.0f64, color, 0.0f64, [at])
+        }
+        let number = class(c"NSNumber")
+        Kit.push(one, Kit.decimal(number, kind))
+        Kit.push(one, color(tone))
+        Kit.push(one, Kit.decimal(number, size))
+        if s is .Words { text, .. } {
+            let how = make(c"NSMutableDictionary")
+            Kit.put(how, drawn_font(), str_of("NSFont"))
+            Kit.put(how, color(tone), str_of("NSColor"))
+            Kit.push(one, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(text), how)))
+        }
+        for p in points { Kit.push(one, Kit.decimal(number, p.x)); Kit.push(one, Kit.decimal(number, p.y)) }
+        Kit.push(all, one)
+    }
+    let v = make(c"PlasmaDrawing")
+    Kit.attach(v, Kit.sel(c"plasmaShapes"), .Some(all), 1)
+    let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+    Kit.set_is_spoken(v, said != "")
+    // An image, to VoiceOver.
+    Kit.set_traits(v, 4)
+    Kit.set_background(v, Kit.color_clear(class(c"UIColor")))
+    // Drawn again at another size, not stretched.
+    Kit.set_content_mode(v, 3)
+    Kit.set_spoken(v, .Some(str_of(said)))
+    Kit.set_active(Kit.exactly(Kit.height(v), DRAWING_HEIGHT), true)
+    v
+}
+
+/// UIKit wants the view drawn: at first, at another size, or in another appearance.
+@c_fn("plasma_phone_draw") pub fn paint(this: Obj, _cmd: Sel) needs { Calls } {
+    let all = Calls.attached(this, Calls.sel(c"plasmaShapes")) ?? return
+    let path = Calls.class_named(c"UIBezierPath") ?? return
+    let box = Calls.bounds(this)
+    for i in 0..Calls.count(all) {
+        let s = Calls.at(all, i)
+        let kind = Calls.decimal_of(Calls.at(s, 0))
+        let tone = Calls.at(s, 1)
+        let size = Calls.decimal_of(Calls.at(s, 2))
+        let n = Calls.count(s)
+        if kind == 4.0 {
+            let text = Calls.at(s, 3)
+            let room = Calls.size_of(text)
+            // Kept whole at the edges.
+            let x = Calls.decimal_of(Calls.at(s, 4)) * box.width - room.width / 2.0
+            let y = Calls.decimal_of(Calls.at(s, 5)) * box.height - room.height / 2.0
+            Calls.write_at(text, Size { width: std.num.max(std.num.min(x, box.width - room.width), 0.0), height: std.num.max(std.num.min(y, box.height - room.height), 0.0) })
+            continue
+        }
+        let (x, y) = (Calls.decimal_of(Calls.at(s, 3)) * box.width, Calls.decimal_of(Calls.at(s, 4)) * box.height)
+        if kind == 2.0 {
+            Calls.use_color(tone)
+            Calls.fill(Calls.rounded(path, Rect { x, y, width: Calls.decimal_of(Calls.at(s, 5)) * box.width, height: Calls.decimal_of(Calls.at(s, 6)) * box.height }, ROUND))
+            continue
+        }
+        if kind == 3.0 {
+            Calls.use_color(tone)
+            Calls.fill(Calls.oval(path, Rect { x: x - size / 2.0, y: y - size / 2.0, width: size, height: size }))
+            continue
+        }
+        let line = Calls.new_path(path)
+        Calls.move_to(line, Size { width: x, height: y })
+        let at: u64 = 5
+        while at + 1 < n {
+            Calls.line_to(line, Size { width: Calls.decimal_of(Calls.at(s, at)) * box.width, height: Calls.decimal_of(Calls.at(s, at + 1)) * box.height })
+            at += 2
+        }
+        if kind == 1.0 { Calls.use_color(Calls.faint(tone, 0.2)); Calls.fill(line) } else {
+            Calls.use_color(tone)
+            Calls.set_thick(line, size)
+            // Round joins and ends.
+            Calls.set_join(line, 1)
+            Calls.set_ends(line, 1)
+            Calls.stroke(line)
+        }
+    }
+}

@@ -6,7 +6,7 @@ description: Running an app with plasma.mac.run, reading fields, menus, links in
 ## run
 
 ```blood
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None)
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None)
 ```
 
 | Argument | What it is |
@@ -16,6 +16,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
 | `draw` | Turns the model into a screen |
 | `on` | Changes the model when a message arrives |
 | `link` | What `on` hears when a link to the app is opened |
+| `work` | Does the slow work a screen asks for: see [below](#slow-work) |
 
 `run` needs the `plasma.mac.Kit` service and returns when the window is closed:
 
@@ -41,9 +42,21 @@ Everything in it is an AppKit control, so it takes Liquid Glass, Dark Mode, acce
 
 Every app gets the standard menus: the app menu with About, Hide and Quit; Edit with Undo, Cut, Copy, Paste and Select All; and Window with Close and Minimize, each with its usual shortcut.
 
+Between Edit and Window are three menus made from the screen, so everything on it can be used from the keyboard whatever System Settings says about moving with Tab:
+
+- **View** has the app's main views, with Command-1, Command-2 and so on. One called Settings has Command-comma.
+- **Go** has Back (Command-[) and Forward (Command-]), the choices above the sidebar, and its places.
+- **Actions** has the main action (Command-Return), the tools, and an item for every control in the body. A switch has a check mark, a menu and segments have their options, a slider and a stepper have Increase and Decrease, and a field or a date is where the keyboard goes.
+
+While a sheet is up, Actions has the sheet's controls, and the rest is dimmed. There is nothing to write: `plasma.commands(screen)` makes them, and your tests can call it too.
+
 ## Fields
 
-`plasma.mac.typed()` returns what the screen's field or editor holds now. Read it in `on`, when the button that uses it is pressed. Fields aren't sent on every keystroke, so typing never redraws the screen under the cursor.
+`plasma.mac.typed_in("Title")` returns what the field or editor of that name holds now, in the sheet if there is one. `plasma.mac.typed()` is for a screen with only one. Read it in `on`, when the button that uses it is pressed. Fields aren't sent on every keystroke, so typing never redraws the screen under the cursor. When something else changes the screen, what was typed, the keyboard's place and the scrolling stay: see [Fields and editors](/views/#fields-and-editors).
+
+## Sheets and alerts
+
+A sheet, an alert and the question before a destructive button all hang from the window, and none stops the app: a timer or a toast goes on behind them. Return goes on, and Escape cancels.
 
 ## Links into the app
 
@@ -56,12 +69,40 @@ plasma.mac.run<Model>(NAME, Model {}, draw_it, on_it, .Some(plasma.Msg { kind: L
 if msg.kind == LINKED { if plasma.mac.opened_link() is .Some(l) { m.join(l) } }
 ```
 
+## Slow work
+
+When a screen's [`work`](/views/#progress-and-slow-work) asks for something, `run` calls the function in `work` on another thread. It is an exported function, so that nothing of the model can be shared with that thread by accident:
+
+```blood
+@c_fn("myapp_work") pub fn work(_this: plasma.mac.Obj, _cmd: plasma.mac.Sel, job: plasma.mac.Obj) {
+    provide { plasma.mac.Kit } {
+        for i in 0..100 {
+            if !plasma.mac.wanted(job) { return }
+            do_a_part(i)
+            plasma.mac.tell(plasma.Msg { kind: DONE_SO_FAR, arg: i + 1 })
+        }
+    }
+}
+```
+
+`tell` sends a message to `on`, as if something had been pressed. `wanted` turns false when the screen no longer asks for the work, and `job_of(job)` is the message that asked. The package names the symbol, `ffi: Ffi { symbols: ["myapp_work"] }`, and an `extern service` hands it to `run`, as in the tour's [`examples/tour/mac/main.blood`](https://github.com/joe307bad/plasma/blob/main/examples/tour/mac/main.blood).
+
 ## Other helpers
 
 | Function | Does |
 |---|---|
 | `plasma.mac.browse(page)` | Opens a web page in the default browser |
 | `plasma.mac.app_folder()` | The app bundle's resources folder, for files bundled with it |
+
+## Tests without the keyboard
+
+With `PLASMA_BEHIND=1` in the environment the window opens behind all others and never takes the keyboard. `PLASMA_DO` then uses the app's own controls and menus, one step after another:
+
+```sh
+PLASMA_BEHIND=1 PLASMA_DO='type Title=Launch; choose Actions/Repeat/Every Week; date Starts=2027-03-01; choose Actions/Save; answer; say /tmp/shown.txt' target/tour-mac --show form
+```
+
+`type` fills in a field, `date` sets a date, `choose` takes a menu item, `answer` and `cancel` press an alert's buttons, and `say` writes what the screen is, what was typed, where the keyboard is and every menu item to a file. A step that can't be taken, such as a dimmed item, ends the app.
 
 ## Without a bundle
 

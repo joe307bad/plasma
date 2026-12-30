@@ -1,5 +1,7 @@
 /// A tour of Plasma: one screen description, drawn by Apple's own controls. Each place in the
-/// sidebar shows one part: words, controls, a table and a page in sections. A second main view,
+/// sidebar shows one part: words, controls, a table, a page in sections, a form, and those in
+/// `content.blood`:
+/// a long list, pictures, a drawing and slow work. A second main view,
 /// Settings, is a form of switches, a stepper and a slider.
 namespace tour
 
@@ -31,7 +33,45 @@ pub struct Model {
     /// Whether the table's tasks run from last to first, and whether they are folded away.
     pub turned: bool = false
     pub folded: bool = false
+    /// The plant chosen in the list, counted from 1; 0 is none.
+    pub plant: u64 = 0
+    /// The slow work: whether it goes on, which run of it this is, and how far it came.
+    pub working: bool = false
+    pub runs: u64 = 0
+    pub parts: u64 = 0
+    pub primes: u64 = 0
+    /// The folder the tour's pictures are in, which only the app that draws it knows.
+    pub files: str = ""
+    /// The form's event, and who is invited.
+    pub event: Event = Event {}
+    pub guests: Vec<str> = []
+    /// Whether the sheet for a guest is up, and as what they come.
+    pub inviting: bool = false
+    pub guest: str = ""
+    pub role: u64 = 0
+    /// What the form asks or tells: 0 nothing, 1 the event needs a title, 2 nobody is invited yet,
+    /// 3 the guest needs a name.
+    pub alert: u64 = 0
+    pub saved_event: bool = false
+    /// Goes up when the form is cleared, which empties what was typed too.
+    pub draft: u64 = 0
 }
+
+/// What the form is about.
+@derive(Eq, Show)
+pub struct Event {
+    pub title: str = ""
+    pub place: str = ""
+    pub notes: str = ""
+    pub all_day: bool = false
+    /// Days, by number.
+    pub starts: u64 = day(15)
+    pub ends: u64 = day(16)
+    pub repeat: u64 = 0
+}
+
+/// A day in January 2027, by number, for the form to begin with.
+fn day(n: u64) -> u64 { plasma.Day.new(2027, 1, std.num.min(std.num.max(n, 1), 31)).number() }
 
 /// What can happen. `arg` says which, where there are several.
 pub const GO: u32 = 1
@@ -56,8 +96,31 @@ pub const SYNCED: u32 = 16
 pub const HIDE: u32 = 17
 pub const TURN: u32 = 18
 pub const FOLD: u32 = 19
+pub const PLANT: u32 = 20
+/// The slow work: started, how far it came, and stopped. `WORK` is what the work itself is asked with.
+pub const START: u32 = 21
+pub const COUNTED: u32 = 22
+pub const STOP: u32 = 23
+pub const WORK: u32 = 24
+/// The form: its choices, then saving it, and the sheet that invites somebody.
+pub const ALL_DAY: u32 = 25
+pub const STARTS: u32 = 26
+pub const ENDS: u32 = 27
+pub const REPEAT: u32 = 28
+pub const SAVE: u32 = 29
+pub const SAVE_ANYWAY: u32 = 30
+pub const CLEAR: u32 = 31
+pub const INVITE: u32 = 32
+pub const ROLE: u32 = 33
+pub const INVITED: u32 = 34
+pub const NOT_NOW: u32 = 35
+pub const UNDERSTOOD: u32 = 36
 
-const PLACES: [str; 4] = ["Welcome", "Controls", "Table", "Sections"]
+const PLACES: [str; 9] = ["Welcome", "Controls", "Table", "Sections", "List", "Pictures", "Drawing", "Waiting", "Form"]
+/// Where the form is among them.
+const FORM: u64 = 8
+const REPEATS: [str; 5] = ["Never", "Every Day", "Every Week", "Every Month", "Every Year"]
+const ROLES: [str; 3] = ["Guest", "Speaker", "Host"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
 const STEPS: [str; 2] = ["Written", "Checked"]
 const FILTERS: [str; 3] = ["All", "Left", "Done"]
@@ -67,6 +130,9 @@ pub fn everywhere() -> Vec<plasma.Msg> {
     let out: Vec<plasma.Msg> = []
     for i in 0..PLACES.len() { out.push(plasma.Msg { kind: GO, arg: i }) }
     out.push(plasma.Msg { kind: TAB, arg: 1 })
+    // The form with its sheet, which has to be last: it stays over what follows.
+    out.push(plasma.Msg { kind: GO, arg: FORM })
+    out.push(plasma.Msg { kind: INVITE })
     out
 }
 
@@ -74,23 +140,39 @@ pub fn everywhere() -> Vec<plasma.Msg> {
 /// second main view, and `sync` and `sync-failed` the table with its pretend sync begun.
 pub fn Model.go(mut m: Model, path: str) {
     if path.lower() == "settings" { m.tab = 1; return }
+    // The form with its sheet up, and with an alert.
+    if path.lower() == "guest" { m.place = FORM; m.tab = 0; m.inviting = true; return }
+    if path.lower() == "untitled" { m.place = FORM; m.tab = 0; m.alert = 1; return }
     // The table while a count goes on elsewhere, which a pulsing dot says.
     if path.lower() == "counting" { m.place = 2; m.tab = 0; m.count = 3; return }
     // The table with its pretend sync begun, which goes well or, the second time, fails.
     if path.lower() == "sync" || path.lower() == "sync-failed" { m.place = 2; m.tab = 0; m.syncs = if path.lower() == "sync" { 0 } else { 1 }; m.toast = 1; return }
+    // The slow work, begun.
+    if path.lower() == "working" { m.place = 7; m.tab = 0; on(mut m, plasma.Msg { kind: START }); return }
     for i in 0..PLACES.len() { if PLACES[i].lower() == path.lower() { m.place = i; m.tab = 0 } }
 }
 
 /// The model as one line, for an iPhone, where UIKit calls the app back and nothing is kept
 /// between calls: place, count, part, which tasks are done, the tab, filter, goal, the reminders,
-/// the toast and how many syncs there were, then the name.
+/// the toast and how many syncs there were, the table's order and fold, the plant and the slow work,
+/// the form, then the name.
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.name}"
 }
 
-const SAVED_WORDS: u64 = 14
+const SAVED_WORDS: u64 = 32
+
+/// The form as thirteen words. Text that people typed is written without spaces or new lines.
+fn Model.form_saved(m: Model) -> str {
+    let e = m.event.clone()
+    let guests: str = ""
+    for g in m.guests { guests.push("/${one_word(g)}") }
+    "${one_word(e.title)} ${one_word(e.place)} ${one_word(e.notes)} ${if e.all_day { "1" } else { "0" }} ${e.starts} ${e.ends} ${e.repeat} $guests ${if m.inviting { "1" } else { "0" }} ${m.role} ${m.alert} ${if m.saved_event { "1" } else { "0" }} ${m.draft}"
+}
+fn one_word(t: str) -> str { t.replace("%", "%25").replace(" ", "%20").replace("\n", "%0A").replace("\r", "").replace("/", "%2F") }
+fn as_typed(t: str) -> str { t.replace("%2F", "/").replace("%0A", "\n").replace("%20", " ").replace("%25", "%") }
 
 /// A model from `saved`. Anything it can't read is left as it starts.
 pub fn Model.from_saved(line: str) -> Model {
@@ -112,6 +194,20 @@ pub fn Model.from_saved(line: str) -> Model {
     m.syncs = std.num.parse_u64(words[11]) ?? 0
     m.turned = words[12] == "1"
     m.folded = words[13] == "1"
+    m.plant = std.num.min(std.num.parse_u64(words[14]) ?? 0, PLANTS)
+    m.working = words[15] == "1"
+    m.runs = std.num.parse_u64(words[16]) ?? 0
+    m.parts = std.num.min(std.num.parse_u64(words[17]) ?? 0, PARTS)
+    m.primes = std.num.parse_u64(words[18]) ?? 0
+    m.event = Event { title: as_typed(words[19]), place: as_typed(words[20]), notes: as_typed(words[21]), all_day: words[22] == "1", repeat: std.num.min(std.num.parse_u64(words[25]) ?? 0, REPEATS.len() - 1) }
+    set_starts(mut m, std.num.parse_u64(words[23]) ?? m.event.starts)
+    set_ends(mut m, std.num.parse_u64(words[24]) ?? m.event.ends)
+    for g in words[26].split("/") { if g != "" { m.guests.push(as_typed(g)) } }
+    m.inviting = words[27] == "1"
+    m.role = std.num.min(std.num.parse_u64(words[28]) ?? 0, ROLES.len() - 1)
+    m.alert = std.num.min(std.num.parse_u64(words[29]) ?? 0, 3)
+    m.saved_event = words[30] == "1"
+    m.draft = std.num.parse_u64(words[31]) ?? 0
     m.count = std.num.min(m.count, m.goal)
     let used: u64 = SAVED_WORDS
     for i in 0..SAVED_WORDS { used += words[i].len() }
@@ -119,7 +215,13 @@ pub fn Model.from_saved(line: str) -> Model {
     m
 }
 
+/// An event can't end before it starts.
+fn set_starts(mut m: Model, day: u64) { m.event.starts = plasma.Day.from_number(day).number(); m.event.ends = std.num.max(m.event.ends, m.event.starts) }
+fn set_ends(mut m: Model, day: u64) { m.event.ends = std.num.max(plasma.Day.from_number(day).number(), m.event.starts) }
+
 pub fn on(mut m: Model, msg: plasma.Msg) {
+    // Changed again, it isn't saved as it is.
+    if msg.kind >= ALL_DAY && msg.kind <= INVITE { m.saved_event = false }
     match msg.kind {
         GO => if msg.arg < PLACES.len() { m.place = msg.arg }
         ADD => if m.count < m.goal { m.count += 1 }
@@ -139,12 +241,44 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         HIDE => m.toast = 0
         TURN => m.turned = msg.arg == 1
         FOLD => m.folded = msg.arg == 1
+        PLANT => if msg.arg < PLANTS { m.plant = msg.arg + 1 }
+        START => if !m.working { m.working = true; m.runs += 1; m.parts = 0; m.primes = 0 }
+        COUNTED => if m.working { m.parts = std.num.min(msg.arg >> 24, PARTS); m.primes = msg.arg & 0xffffff; m.working = m.parts < PARTS }
+        STOP => m.working = false
+        ALL_DAY => m.event.all_day = msg.arg == 1
+        STARTS => set_starts(mut m, msg.arg)
+        ENDS => set_ends(mut m, msg.arg)
+        REPEAT => if msg.arg < REPEATS.len() { m.event.repeat = msg.arg }
+        SAVE => if m.event.title == "" { m.alert = 1 } else if m.guests.is_empty() { m.alert = 2 } else { m.saved_event = true }
+        SAVE_ANYWAY => { m.alert = 0; m.saved_event = true }
+        CLEAR => { m.event = Event {}; m.guests = []; m.draft += 1 }
+        INVITE => { m.inviting = true; m.role = 0; m.guest = "" }
+        ROLE => if msg.arg < ROLES.len() { m.role = msg.arg }
+        INVITED => if m.guest == "" { m.alert = 3 } else {
+            m.guests.push("${m.guest}, ${ROLES[m.role].lower()}")
+            m.inviting = false
+        }
+        NOT_NOW => m.inviting = false
+        UNDERSTOOD => m.alert = 0
         _ => {}
     }
 }
 
 /// What was typed in, once Greet is pressed.
 pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
+
+/// The fields to read when `msg` arrives, by name. Reading them is the work of where the app is
+/// drawn, which hands each to `give`.
+pub fn reads(msg: plasma.Msg) -> Vec<str> { match msg.kind { SAVE => ["Title", "Place", "Notes"], INVITED => ["Name"], _ => [] } }
+pub fn give(mut m: Model, field: str, typed: str) {
+    match field {
+        "Title" => m.event.title = typed.trim().clone()
+        "Place" => m.event.place = typed.trim().clone()
+        "Notes" => m.event.notes = typed.clone()
+        "Name" => m.guest = typed.trim().clone()
+        _ => {}
+    }
+}
 
 /// The app's two main views: a tab bar on an iPhone, a switch in the toolbar on a Mac.
 fn tabs(mut s: plasma.Screen, tab: u64) {
@@ -158,6 +292,12 @@ pub fn draw(m: Model) -> plasma.Screen {
     s.toast = toast(m)
     // A count that has begun and isn't done goes on wherever the person is.
     let counting = m.count > 0 && m.count < m.goal
+    // The same on every screen, or going somewhere else would stop it.
+    if m.working {
+        s.work = .Some(plasma.Msg { kind: WORK, arg: m.runs })
+        s.live = .Some(plasma.Live { title: "Counting Primes", message: if s.title == "Waiting" { .None } else { .Some(plasma.Msg { kind: GO, arg: 7 }) } })
+        return s
+    }
     s.live = .Some(plasma.Live { title: if counting { "Counting" } else { "Not Counting" }, message: if s.title == "Controls" { .None } else { .Some(plasma.Msg { kind: GO, arg: 1 }) }, on: counting })
     s
 }
@@ -175,17 +315,22 @@ fn toast(m: Model) -> Option<plasma.Toast> {
 fn screen(m: Model) -> plasma.Screen {
     if m.tab == 1 { return settings(m) }
     // The one primary action belongs to the screen where it matters.
-    let primary = if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
+    let primary = if m.place == FORM { plasma.Primary.action(plasma.Button.icon(.Check, "Save", plasma.Msg { kind: SAVE })) } else if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
     let s = plasma.Screen.new(PLACES[m.place], primary)
     tabs(mut s, 0)
-    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document]
+    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket]
     for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
     match m.place {
         0 => welcome(mut s)
         1 => controls(m, mut s)
         2 => table(m, mut s)
-        _ => sections(m, mut s)
+        3 => sections(m, mut s)
+        4 => list(m, mut s)
+        5 => pictures(m, mut s)
+        6 => drawing(mut s)
+        7 => waiting(m, mut s)
+        _ => form(m, mut s)
     }
     s
 }
@@ -223,6 +368,8 @@ fn table(m: Model, mut s: plasma.Screen) {
         plasma.Toggle { title: "Number", on: true, caret: .Some(!m.turned), lead: "Sort by", message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
         plasma.Toggle { title: "Hide Tasks", on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
     ] })
+    let next = TASKS.len()
+    for i in 0..TASKS.len() { if !m.done[i] { next = i; break } }
     let lines: Vec<plasma.Line> = []
     for n in 0..TASKS.len() {
         let i = if m.turned { TASKS.len() - 1 - n } else { n }
@@ -230,13 +377,15 @@ fn table(m: Model, mut s: plasma.Screen) {
         let cells: Vec<plasma.Cell> = []
         for j in 0..STEPS.len() {
             let yes = m.done[i] || j == 0
-            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else { "not yet" }, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }), own: j == 1 })
+            // The first task that isn't done is being worked on.
+            let busy = !yes && next == i
+            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else if busy { "not yet, in progress" } else { "not yet" }, busy, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }), own: j == 1 })
         }
         cells.push(.Words { text: if m.done[i] { "Done" } else { "" } })
-        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i } })
+        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i }, acts: [plasma.Act { title: "Done", on: m.done[i], message: plasma.Msg { kind: TOGGLE, arg: i } }] })
     }
     s.body.push(.Fold { title: "Tasks", note: "$left left", open: !m.folded, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } }, items: [.Table { first: "Task", columns: [plasma.Column { title: "W", about: "Written" }, plasma.Column { title: "C", about: "Checked" }, plasma.Column { title: "State" }], lines }] })
-    s.body.push(plasma.note("Press a task to mark it done."))
+    s.body.push(plasma.note("Press a task to mark it done, or click it with the right button. On an iPhone, drag it to the left."))
 }
 
 fn sections(m: Model, mut s: plasma.Screen) {
@@ -251,6 +400,47 @@ fn sections(m: Model, mut s: plasma.Screen) {
     }
     s.body.push(.Sections { items: parts, chosen: m.part, body })
 }
+
+/// An event: several fields with room for notes, a switch, days and a menu, a sheet that invites
+/// somebody, and alerts for what is missing.
+fn form(m: Model, mut s: plasma.Screen) {
+    let e = m.event.clone()
+    s.subtitle = if m.saved_event { "Saved" } else { "Not saved yet" }
+    s.draft = m.draft
+    s.tools.push(plasma.Button.destructive("Clear", plasma.Msg { kind: CLEAR }, plasma.Confirmation.new("Clear the whole form?", "What you typed and chose is lost.", "Clear")))
+    s.body.push(.Group { title: "Event", items: [
+        .Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
+        .Field { label: "Place", value: e.place.clone(), hint: "The roof", kind: .Words }
+    ] })
+    let starts = plasma.Day.from_number(e.starts)
+    s.body.push(.Group { title: "When", items: [
+        .Switch { label: "All day", on: e.all_day, message: plasma.Msg { kind: ALL_DAY } }
+        .Date { label: "Starts", value: starts, message: plasma.Msg { kind: STARTS } }
+        .Date { label: "Ends", value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
+        .Menu { label: "Repeat", options: names(REPEATS[..]), chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
+    ] })
+    s.body.push(.Group { title: "Details", items: [.Editor { label: "Notes", value: e.notes.clone() }] })
+    let who: Vec<plasma.View> = []
+    for g in m.guests { who.push(plasma.text(g, .Body)) }
+    if who.is_empty() { who.push(plasma.note("Nobody invited yet")) }
+    who.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new("Add Guest", plasma.Msg { kind: INVITE }) }] })
+    s.body.push(.Group { title: "Guests", items: who })
+    if m.inviting {
+        s.sheet = .Some(plasma.Sheet.new("Add Guest", [
+            plasma.View.Field { label: "Name", value: "", hint: "Ada Lovelace", kind: .Name }
+            plasma.View.Field { label: "Email", value: "", hint: "ada@example.com", kind: .Email }
+            plasma.View.Menu { label: "Comes as", options: names(ROLES[..]), chosen: m.role, message: plasma.Msg { kind: ROLE } }
+        ], plasma.Button.new("Add", plasma.Msg { kind: INVITED }), plasma.Msg { kind: NOT_NOW }))
+    }
+    let understood = plasma.Msg { kind: UNDERSTOOD }
+    s.alert = match m.alert {
+        1 => .Some(plasma.Alert.tells("The event needs a title", "Everyone who is invited sees it.", understood))
+        2 => .Some(plasma.Alert.asks("Save without guests?", "Nobody is invited yet. You can add guests later.", plasma.Button.new("Save", plasma.Msg { kind: SAVE_ANYWAY }), understood))
+        3 => .Some(plasma.Alert.tells("The guest needs a name", "", understood))
+        _ => .None
+    }
+}
+fn names(all: [str]) -> Vec<str> { let out: Vec<str> = []; for n in all { out.push(n.clone()) }; out }
 
 fn settings(m: Model) -> plasma.Screen {
     let s = plasma.Screen.new("Settings", plasma.Primary.none())
@@ -276,7 +466,7 @@ test "every screen of the tour keeps Plasma's rules" {
     let m = Model {}
     for msg in everywhere() {
         on(mut m, msg)
-        for p in 0..3 { on(mut m, plasma.Msg { kind: PART, arg: p }); assert plasma.audit(draw(m)) == [] }
+        for p in 0..3 { if msg.kind != GO || msg.arg == 3 { on(mut m, plasma.Msg { kind: PART, arg: p }) }; assert plasma.audit(draw(m)) == [] }
     }
 }
 
@@ -313,6 +503,48 @@ test "the counter, the greeting, the table and the sections change what is shown
     assert m.goal == 7 && !m.remind && m.every == 12
 }
 
+test "the form asks for what is missing, and remembers what was typed" {
+    let m = Model {}
+    m.go("form")
+    assert reads(plasma.Msg { kind: SAVE }) == ["Title", "Place", "Notes"]
+    on(mut m, plasma.Msg { kind: SAVE })
+    assert (draw(m).alert ?? return assert false).question() == "The event needs a title" && plasma.audit(draw(m)) == []
+    on(mut m, plasma.Msg { kind: UNDERSTOOD })
+    give(mut m, "Title", " Launch ")
+    give(mut m, "Notes", "Bring cake\nand 100% juice / water")
+    on(mut m, plasma.Msg { kind: SAVE })
+    assert (draw(m).alert ?? return assert false).cancel() is .Some(_) && !m.saved_event && Model.from_saved(m.saved()) == m
+    on(mut m, plasma.Msg { kind: SAVE_ANYWAY })
+    assert draw(m).subtitle == "Saved" && draw(m).alert is .None && m.event.title == "Launch"
+}
+
+test "a sheet invites a guest, who needs a name" {
+    let m = Model {}
+    m.go("guest")
+    assert (draw(m).sheet ?? return assert false).title() == "Add Guest" && plasma.audit(draw(m)) == []
+    on(mut m, plasma.Msg { kind: INVITED })
+    // The alert stands over the sheet, which stays.
+    assert draw(m).alert is .Some(_) && draw(m).sheet is .Some(_) && plasma.audit(draw(m)) == []
+    on(mut m, plasma.Msg { kind: UNDERSTOOD })
+    give(mut m, "Name", "Ada Lovelace")
+    on(mut m, plasma.Msg { kind: ROLE, arg: 1 })
+    on(mut m, plasma.Msg { kind: INVITED })
+    assert m.guests == ["Ada Lovelace, speaker"] && draw(m).sheet is .None
+    m.guest = ""
+    assert Model.from_saved(m.saved()) == m
+    on(mut m, plasma.Msg { kind: CLEAR })
+    assert m.guests.is_empty()
+}
+
+test "an event can't end before it starts" {
+    let m = Model {}
+    m.go("form")
+    on(mut m, plasma.Msg { kind: STARTS, arg: plasma.Day.new(2027, 3, 1).number() })
+    assert m.event.ends == m.event.starts
+    on(mut m, plasma.Msg { kind: ENDS, arg: 0 })
+    assert plasma.Day.from_number(m.event.ends).iso() == "2027-03-01" && plasma.audit(draw(m)) == []
+}
+
 test "a count that goes on says so everywhere, and leads to itself" {
     let m = Model {}
     assert !(draw(m).live ?? return assert false).on
@@ -325,6 +557,18 @@ test "a count that goes on says so everywhere, and leads to itself" {
     assert m.place == 1 && plasma.audit(draw(m)) == []
     m.count = m.goal
     assert !(draw(m).live ?? return assert false).on
+}
+
+fn task(m: Model, i: u64) -> plasma.Line {
+    for v in draw(m).body { if v is .Fold { items, .. } { if items[0] is .Table { lines, .. } { return lines[i].clone() } } }
+    plasma.Line { title: "", cells: [], message: plasma.Msg { kind: 0 } }
+}
+test "each task can be done from its line's menu" {
+    let m = Model {}
+    m.place = 2
+    assert task(m, 0).acts[0].on && !task(m, 1).acts[0].on
+    on(mut m, task(m, 1).acts[0].message)
+    assert task(m, 1).acts[0].on && m.done[1]
 }
 
 test "the tasks turn round and fold away" {
@@ -351,8 +595,11 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: FILTER, arg: 2 })
     on(mut m, plasma.Msg { kind: TURN, arg: 1 })
     on(mut m, plasma.Msg { kind: FOLD, arg: 1 })
-    assert Model.from_saved(m.saved()) == m
-    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0 0 0 0 0").place == 3
+    on(mut m, plasma.Msg { kind: PLANT, arg: 99 })
+    on(mut m, plasma.Msg { kind: START })
+    on(mut m, plasma.Msg { kind: COUNTED, arg: 3 << 24 | 21336 })
+    assert Model.from_saved(m.saved()) == m && m.parts == 3 && m.primes == 21336
+    assert Model.from_saved("") == Model {} && Model.from_saved("9 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0").place == 8
 }
 
 test "a sync shows a working toast, then done or failed, until it is taken away" {
