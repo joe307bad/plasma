@@ -254,6 +254,8 @@ fn take_key(mut e: Editor, chars: str, code: u16, mods: u64) -> bool needs { Kit
     if code == 53 && e.full { use_tool(mut e, .Full); return true }
     if command && !control {
         let key = chars.lower()
+        // Not left to the menu bar, whose Undo doesn't know where one step ends while keys wait in line.
+        if key == "z" && !option { use_tool(mut e, if shift { .Redo } else { .Undo }); return true }
         let all = plasma.more_tools()
         for group in plasma.toolbar() { for t in group { all.push(t.clone()) } }
         for t in all { if t.key == key && t.key != "" && (t.mods & 1 != 0) == shift && (t.mods & 2 != 0) == option { use_tool(mut e, t.act); return true } }
@@ -465,6 +467,14 @@ fn edit_steps() -> Vec<str> needs { Kit } {
     out
 }
 
+/// What a test reads of the editors: what is selected in each, in bytes, and whether it fills the window.
+fn editor_lines(p: Pressables, mut out: str) needs { Kit } {
+    for e in p.editors {
+        let now = now_in(e)
+        out.push("editor ${e.label}: selected ${now.from} ${now.to}${if e.cover is .Some(_) { ", full screen" } else { "" }}\n")
+    }
+}
+
 /// One of a test's steps, through the same code as a hand on the keyboard and the mouse:
 /// `type WORDS` (`\n` is Return), `key cmd+shift+l`, `press Bold`, `select FROM TO` in bytes,
 /// `end`, and `message KIND ARG`, which is what the page's own buttons send.
@@ -492,7 +502,7 @@ fn edit_step(step: str, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
             let (mods, key): (u64, str) = (0, "")
             for x in rest.split("+") { match x { "cmd" => mods |= CMD, "shift" => mods |= SHIFT, "alt" => mods |= OPTION, "ctrl" => mods |= CONTROL, _ => key = x.clone() } }
             let code: u16 = match key { "return" => 36, "tab" => 48, "esc" => 53, "F9" => 101, "F11" => 103, _ => 0 }
-            if key == "z" && mods & CMD != 0 { use_tool(mut e, if mods & SHIFT != 0 { .Redo } else { .Undo }) } else { let _ = take_key(mut e, key, code, mods) }
+            let _ = take_key(mut e, key, code, mods)
         }
         "press" => {
             for b in e.buttons { if (Kit.utf8(Kit.spoken_of(b.1)).to_str() ?? "") == rest { Kit.click(b.1, .None) } }

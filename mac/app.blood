@@ -742,7 +742,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 if !taken { Kit.send_event(app, e) }
             }
         } else if !steps.is_empty() && seconds_until(next_step) <= 0.0 {
-            take_step(mut w, s, steps.remove(0) ?? "", p, q)
+            take_step(mut w, s, steps.remove(0) ?? "", mut p, mut q)
             next_step = deadline(STEP)
         } else if edit < edits.len() && !hurry {
             edit += 1

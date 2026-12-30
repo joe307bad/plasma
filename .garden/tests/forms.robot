@@ -73,6 +73,69 @@ Words written in an editor below the window's end are kept and saved
     Should Contain    ${saved}    label: Notes, value: # Bring\n- **cake**
     Should Contain    ${saved}    typed Notes: # Bring\n- **cake**
 
+Each tool of the editor is one step to undo
+    [Documentation]    Bold is pressed on the toolbar. Then Italic and Heading, or two Undos, arrive together, as keys do
+    ...                that waited while the app was busy. Two Undos take back exactly two tools, and Redo brings one back.
+    [Tags]    case:plasma/production/fields
+    ${bold}=    Said File    undo-bold
+    ${kept}=    Said File    undo-kept
+    ${again}=    Said File    undo-again
+    ${last}=    Use The Tour    writing    undo
+    ...    edit type plain words; edit select 6 11; edit press Bold; say ${bold}; edit key cmd+i & key cmd+h & key cmd+z & key cmd+z; say ${kept}; edit key cmd+shift+z; say ${again}; edit key cmd+z & key cmd+z
+    Notes Should Be    ${bold}    plain **words**
+    Notes Should Be    ${kept}    plain **words**
+    Notes Should Be    ${again}    plain ***words***
+    Should Match Regexp    ${last}    (?m)^typed Notes: plain words$
+
+The editor stays as it was when its page is drawn again
+    [Documentation]    A word is made bold and the editor fills the window. A switch elsewhere on the form changes the page, and
+    ...                the same word is still selected, the window still filled, and Undo still takes back the bold. In
+    ...                Writing, choosing the place that shows draws its page again too.
+    [Tags]    case:plasma/production/fields
+    ${before}=    Said File    redraw-before
+    ${after}=    Said File    redraw-after
+    ${undone}=    Use The Tour    form    redraw
+    ...    edit type one two; edit select 4 7; edit press Bold; edit key F11; say ${before}; choose Actions/All day; say ${after}; edit key cmd+z
+    FOR    ${file}    ${all_day}    IN    ${before}    false    ${after}    true
+        ${said}=    Get File    ${file}
+        Should Contain    ${said}    label: All day, on: ${all_day}
+        Notes Should Be    ${file}    one **two**
+        Should Match Regexp    ${said}    (?m)^editor Notes: selected 6 9, full screen$
+        Should Match Regexp    ${said}    (?m)^sidebar: away$
+        Should Match Regexp    ${said}    (?m)^keyboard: Notes$
+    END
+    Should Match Regexp    ${undone}    (?m)^typed Notes: one two$
+    Should Match Regexp    ${undone}    (?m)^editor Notes: selected \\d+ \\d+, full screen$
+    ${drawn}=    Said File    redraw-writing
+    ${undone}=    Use The Tour    writing    redraw-writing-undone
+    ...    edit type one two; edit select 4 7; edit press Bold; edit key F11; choose Go/Writing; say ${drawn}; edit key cmd+z
+    ${said}=    Get File    ${drawn}
+    # The app was given the words while they were typed, but the page only has them once it is drawn again.
+    Should Contain    ${said}    label: Notes, value: one **two**
+    Should Match Regexp    ${said}    (?m)^editor Notes: selected 6 9, full screen$
+    Should Match Regexp    ${undone}    (?m)^typed Notes: one two$
+
+A page left while its editor fills the window gives the window back
+    [Documentation]    The window is low, so scrolling to the editor's old place would show: the page that comes next has to
+    ...                begin at its top, with the sidebar beside it. Back in Writing the words are there, in the page.
+    [Tags]    case:plasma/production/fields
+    ${full}=    Said File    left-full
+    ${left}=    Said File    left-welcome
+    ${back}=    Use The Tour    writing    left-back
+    ...    size 720x200; edit type A thought; edit key F11; say ${full}; choose Go/Welcome; say ${left}; choose Go/Writing
+    ${said}=    Get File    ${full}
+    Should Match Regexp    ${said}    (?m)^editor Notes: selected 9 9, full screen$
+    Should Match Regexp    ${said}    (?m)^sidebar: away$
+    ${said}=    Get File    ${left}
+    Should Contain    ${said}    title: Welcome, subtitle:
+    Should Not Contain    ${said}    editor Notes:
+    Should Match Regexp    ${said}    (?m)^sidebar: shown$
+    Should Match Regexp    ${said}    (?m)^scrolled: 0$
+    Should Contain    ${back}    title: Writing, subtitle:
+    Should Match Regexp    ${back}    (?m)^typed Notes: A thought$
+    Should Match Regexp    ${back}    (?m)^editor Notes: selected \\d+ \\d+$
+    Should Match Regexp    ${back}    (?m)^sidebar: shown$
+
 Switches, menus and dates can be chosen
     [Documentation]    A switch is turned, a menu chosen from and two dates set, and an event can't end before it starts.
     [Tags]    case:plasma/production/choices
@@ -116,12 +179,20 @@ Sheets and alerts ask for what's needed
 
 Everything on a Mac has a menu item or a key
     [Documentation]    Plasma's tests check that every kind of control has a menu item. Here the menu bar of
-    ...                each screen has one for its controls, and choosing them does what the controls do.
+    ...                each screen has one for its controls, and choosing them does what the controls do. Two of Plasma's own
+    ...                tests are about menu items: one for the controls, and one for the links in what somebody wrote.
     [Tags]    case:plasma/production/keyboard
     ${r}=    Run Process    blood    test    core    -k    menu item    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0
-    Should Contain    ${r.stdout}    picked=1
+    Should Contain    ${r.stdout}    picked=2
+    FOR    ${name}    IN
+    ...    every kind of control has a menu item
+    ...    a link in what somebody wrote has a menu item that opens it
+        ${one}=    Run Process    blood    test    core    -k    ${name}    cwd=${ROOT}    stderr=STDOUT
+        Should Be Equal As Integers    ${one.rc}    0    ${one.stdout}
+        Should Contain    ${one.stdout}    picked=1
+    END
     ${form}=    Use The Tour    form    keyboard-form    choose Actions/Edit Notes
     Should Contain    ${form}    keyboard: Notes
     FOR    ${item}    IN    View/Settings    Go/Back    Go/Welcome    Actions/Save    Actions/Clear    Actions/Edit Title    Actions/Edit Place    Actions/Edit Notes
@@ -172,6 +243,20 @@ Prepare
     Create Directory    ${SHOTS}
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+
+Said File
+    [Documentation]    Where a `say` in the middle of the steps writes, with nothing there from an earlier run.
+    [Arguments]    ${name}
+    ${file}=    Set Variable    ${SHOTS}/${name}.txt
+    Remove File    ${file}
+    RETURN    ${file}
+
+Notes Should Be
+    [Documentation]    What the editor held when the tour wrote this file: exactly these words.
+    [Arguments]    ${file}    ${words}
+    ${said}=    Get File    ${file}
+    ${exact}=    Regexp Escape    ${words}
+    Should Match Regexp    ${said}    (?m)^typed Notes: ${exact}$
 
 Use The Tour
     [Documentation]    Opens the tour at a place, takes the steps, photographs it and gives what it says it shows.

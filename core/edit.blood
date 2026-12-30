@@ -577,6 +577,9 @@ test "bold, italic and crossed out go on and off again" {
         assert say(act(on, p.0)) == "say «this» now"
     }
     assert say(act(at("a |b"), .Bold)) == "a **|**b"
+    // What the Mac's app test for Undo and Redo goes through.
+    assert say(act(at("plain «words»"), .Bold)) == "plain **«words»**"
+    assert say(act(at("plain **«words»**"), .Italic)) == "plain ***«words»***"
     // Bold inside italic comes off alone.
     assert say(act(at("*so **ve|ry** much*"), .Bold)) == "*so ve|ry much*"
     assert say(act(at("*so **very** mu|ch*"), .Italic)) == "so **very** mu|ch"

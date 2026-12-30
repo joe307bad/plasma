@@ -102,7 +102,11 @@ With `PLASMA_BEHIND=1` in the environment the window opens behind all others and
 PLASMA_BEHIND=1 PLASMA_DO='type Title=Launch; choose Actions/Repeat/Every Week; date Starts=2027-03-01; choose Actions/Save; answer; say /tmp/shown.txt' target/tour-mac --show form
 ```
 
-`type` fills in a field, `date` sets a date, `choose` takes a menu item, `answer` and `cancel` press an alert's buttons, `size 720x200` makes the window that big, and `say` writes what the screen is, what was typed, where the keyboard is and every menu item to a file. A step that can't be taken, such as a dimmed item, ends the app.
+`type` fills in a field, `date` sets a date, `choose` takes a menu item, `answer` and `cancel` press an alert's buttons, `size 720x200` makes the window that big, and `edit` uses the editor, as in `edit press Bold`, with the steps of [`PLASMA_EDIT`](/testing/#without-taking-over-the-mac) but for `message`. With ` & ` between them, as in `edit key cmd+b & key cmd+z`, several are done at once, like keys that waited while the app was busy.
+
+`say` writes to a file what the screen is, what was typed, where the keyboard is, and every menu item. A line such as `editor Notes: selected 6 11, full screen` says what is selected in an editor, in bytes, and whether it fills the window. `sidebar: shown` or `away`, and `scrolled: 0`, say whether the sidebar is there and how far the page is scrolled.
+
+A step that can't be taken, such as a dimmed item, ends the app.
 
 ## Without a bundle
 
