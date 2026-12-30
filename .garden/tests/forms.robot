@@ -12,6 +12,7 @@ Test Teardown     Terminate All Processes
 ${ROOT}           ${CURDIR}/../..
 ${TOUR}           ${ROOT}/target/tour-mac
 ${SHOTS}          ${ROOT}/target/shots
+${PHONE_ID}       com.joebad.plasmatour
 
 *** Test Cases ***
 A form has several fields, and room for long text
@@ -93,6 +94,28 @@ Everything on a Mac has a menu item or a key
     ${settings}=    Use The Tour    welcome    keyboard-settings    choose View/Settings; choose Actions/Remind me; choose Actions/Goal/Decrease
     Should Contain    ${settings}    label: Remind me, on: false
     Should Contain    ${settings}    label: Goal, value: 9
+
+An iPhone asks with the same forms, choices and sheets
+    [Documentation]    The Form in an iOS 26 simulator: its fields, an option chosen from a menu, the sheet, what it
+    ...                says when the name is missing, and the questions before saving and clearing. The app must still
+    ...                run after each, and every screen is audited at three text sizes. Needs Xcode 26 or later.
+    [Tags]    case:plasma/production/fields    case:plasma/production/choices    case:plasma/production/sheets
+    ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
+    Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
+    ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
+    ...    cwd=${ROOT}    stderr=STDOUT
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
+    ${r}=    Run Process    sh    phone/photograph.sh    target/phone/Plasma Tour.app    ${PHONE_ID}    ${SHOTS}
+    ...    tour-iphone-form\=form    tour-iphone-sheet\=guest    tour-iphone-alert\=untitled
+    ...    tour-iphone-chosen\=guest|-PlasmaChoose|Comes as/1    tour-iphone-missing\=guest|-PlasmaPress|34    tour-iphone-clear\=form|-PlasmaChoose|Clear
+    ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    0    the app ended, or its layout breaks a guideline
+    FOR    ${name}    IN    form    sheet    alert    chosen    missing    clear
+        File Should Exist    ${SHOTS}/tour-iphone-${name}.png
+        Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
+    END
 
 *** Keywords ***
 Prepare

@@ -75,7 +75,6 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     ...                text for clipped text, small controls and missing VoiceOver names. Needs Xcode 26 or later.
     [Tags]    case:plasma/production/phone    case:plasma/production/second-app    case:plasma/production/markdown
     ...    case:plasma/production/lists    case:plasma/production/images    case:plasma/production/custom    case:plasma/production/waiting
-    ...    case:plasma/production/fields    case:plasma/production/choices    case:plasma/production/sheets
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
@@ -86,12 +85,10 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     ${r}=    Run Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}
     ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
     ...    tour-iphone-list\=list    tour-iphone-search\=list?silver alpine    tour-iphone-pictures\=pictures    tour-iphone-drawing\=drawing    tour-iphone-waiting\=working
-    ...    tour-iphone-form\=form    tour-iphone-sheet\=guest    tour-iphone-alert\=untitled
-    ...    tour-iphone-chosen\=guest|-PlasmaChoose|Comes as/1    tour-iphone-missing\=guest|-PlasmaPress|34    tour-iphone-clear\=form|-PlasmaChoose|Clear
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
-    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings    list    search    pictures    drawing    waiting    form    sheet    alert    chosen    missing    clear
+    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings    list    search    pictures    drawing    waiting
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
