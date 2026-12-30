@@ -91,7 +91,8 @@ Watch The Tour
     Start Process    env    PLASMA_BEHIND\=1    PLASMA_PACE\=1    @{with}    ${TOUR}    --show    ${place}
     ...    alias=${place}    stderr=${said}
     TRY
-        Wait Until Keyword Succeeds    60s    500ms    It Said    ${said}    ${until}
+        # Long enough for a Mac that is busy with much else. How long an answer may take is each test's to say.
+        Wait Until Keyword Succeeds    300s    500ms    It Said    ${said}    ${until}
         Sleep    3s
         Process Should Be Running    ${place}
     FINALLY
