@@ -97,8 +97,9 @@ Everything on a Mac has a menu item or a key
 
 An iPhone asks with the same forms, choices and sheets
     [Documentation]    The Form in an iOS 26 simulator: its fields, an option chosen from a menu, the sheet, what it
-    ...                says when the name is missing, and the questions before saving and clearing. The app must still
-    ...                run after each, and every screen is audited at three text sizes. Needs Xcode 26 or later.
+    ...                says when the name is missing, and the questions before saving and clearing. A name that is
+    ...                typed reaches the app. The app must still run after each, and every screen is audited at
+    ...                three text sizes. Needs Xcode 26 or later.
     [Tags]    case:plasma/production/fields    case:plasma/production/choices    case:plasma/production/sheets
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
@@ -109,10 +110,14 @@ An iPhone asks with the same forms, choices and sheets
     ${r}=    Run Process    sh    phone/photograph.sh    target/phone/Plasma Tour.app    ${PHONE_ID}    ${SHOTS}
     ...    tour-iphone-form\=form    tour-iphone-sheet\=guest    tour-iphone-alert\=untitled
     ...    tour-iphone-chosen\=guest|-PlasmaChoose|Comes as/1    tour-iphone-missing\=guest|-PlasmaPress|34    tour-iphone-clear\=form|-PlasmaChoose|Clear
+    ...    tour-iphone-typed\=controls|-PlasmaType|Ada Byron|-PlasmaPress|4
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the app ended, or its layout breaks a guideline
-    FOR    ${name}    IN    form    sheet    alert    chosen    missing    clear
+    # What was typed has to reach the app, not only the picture: it says who it greets.
+    ${said}=    Get File    ${SHOTS}/tour-iphone-typed.log
+    Should Contain    ${said}    greets: Ada Byron    the name typed in the field didn't reach the app: ${said}
+    FOR    ${name}    IN    form    sheet    alert    chosen    missing    clear    typed
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
