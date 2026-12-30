@@ -50,13 +50,6 @@ fn close_editors(c: Obj) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaEditors"), .None, 1)
 }
 
-/// For tests: puts `text` in the last field or editor there is.
-fn fill_last(this: Obj, text: Obj) needs { Kit } {
-    let box = Kit.get(Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaFields")) ?? return, str_of("")) ?? return
-    Kit.set_text(box, text)
-    if Kit.attached(box, Kit.sel(c"plasmaOf")) is .Some(e) { let _ = look_after(e) }
-}
-
 /// Every tool in one line that slides sideways: first those of the toolbar, then what a Mac has in a menu.
 fn all_tools() -> Vec<Vec<plasma.Tool>> {
     let out: Vec<Vec<plasma.Tool>> = []

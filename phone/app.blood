@@ -505,13 +505,23 @@ pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNav
 /// What to open at once, for tests and screenshots: `-PlasmaOpen WHAT` when launching.
 pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaOpen")) ?? return .None).to_str() ?? return .None).clone()) }
 
+/// Fills in the field that `typed` reads, on the sheet if there is one, or else on the screen on top.
+fn type_as_asked(this: Obj, text: Obj) needs { Kit } {
+    let fields = Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaFields")) ?? return
+    if Kit.get(fields, str_of("")) is .Some(box) {
+        Kit.set_text(box, text)
+        // UIKit tells an editor only of what a person types: its look and its counts follow here.
+        if Kit.attached(box, Kit.sel(c"plasmaOf")) is .Some(e) { let _ = look_after(e) }
+    }
+}
+
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the
 /// screen's field, or searches its list, and does what a button with a message of that kind would. `-PlasmaChoose
 /// LABEL/NUMBER` chooses that option, from 0, of the menu called LABEL, as a tap on it would, and
 /// `-PlasmaChoose TITLE` presses that button, if it is one that asks first.
 pub fn act_as_asked(this: Obj) needs { Kit } {
     let all = Kit.defaults(class(c"NSUserDefaults"))
-    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { search_for(this, text); fill_last(this, text) }
+    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { search_for(this, text); type_as_asked(this, text) }
     if Kit.get(all, str_of("PlasmaChoose")) is .Some(path) {
         let words = told(.Some(path)).split("/")
         let found: Option<Obj> = if on_top(this) is .Some(c) { if Kit.attached(c, Kit.sel(c"plasmaChoices")) is .Some(f) { Kit.get(f, str_of(words[0])) } else { .None } } else { .None }
