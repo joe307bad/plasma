@@ -1,0 +1,205 @@
+/// The menus of a Mac's menu bar for a screen: every control on it has an item, so all of it can be
+/// used from the keyboard, whatever System Settings says about moving with Tab.
+namespace plasma
+
+/// What choosing a menu item does: it sends a control's message, asking first if the control would;
+/// moves the keyboard to what is typed in or set, named by its label; or opens more items.
+@derive(Eq, Show)
+pub enum Act { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
+
+/// One menu item, or a menu with those `inside` it. `key` is pressed with Command; `on` shows a check mark.
+@derive(Eq, Show)
+pub struct Command { pub title: str, pub act: Act, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+
+fn sends(title: str, message: Msg) -> Command { Command { title: title.clone(), act: .Sends { message, confirm: .None } } }
+fn opens(title: str, move inside: Vec<Command>) -> Command { let any = !inside.is_empty(); Command { title: title.clone(), act: .Opens, inside, enabled: any } }
+fn presses(b: Button) -> Command { Command { title: b.title.clone(), act: .Sends { message: b.message, confirm: b.confirm.clone() }, enabled: b.enabled } }
+fn with(m: Msg, arg: u64) -> Msg { Msg { kind: m.kind, arg } }
+
+fn one_of(label: str, options: Vec<str>, chosen: u64, message: Msg) -> Command {
+    let all: Vec<Command> = []
+    for i in 0..options.len() { let c = sends(options[i], with(message, i)); c.on = i == chosen; all.push(c) }
+    opens(label, all)
+}
+fn up_and_down(label: str, value: u64, least: u64, most: u64, message: Msg) -> Command {
+    let up = sends("Increase", with(message, value + 1))
+    up.enabled = value < most
+    let down = sends("Decrease", with(message, if value > 0 { value - 1 } else { 0 }))
+    down.enabled = value > least
+    opens(label, [up, down])
+}
+fn choice(c: Choice) -> Command {
+    let all: Vec<Command> = []
+    for i in 0..c.picks.len() { let k = sends(c.picks[i].title, c.picks[i].message); k.on = i == c.chosen; all.push(k) }
+    if c.open is .Some(m) { all.push(sends("Show This ${c.label}", m)) }
+    opens(c.label, all)
+}
+
+/// The links in what somebody wrote. One that changes its look halfway is still one link.
+fn addresses(all: Vec<Words>, mut out: Vec<Command>) {
+    let i: u64 = 0
+    while i < all.len() {
+        let (address, said) = (all[i].link.clone(), "")
+        while i < all.len() && all[i].link == address { said.push(all[i].text); i += 1 }
+        if address != "" { out.push(Command { title: "Open $said", act: .Browses { address } }) }
+    }
+}
+
+/// Adds an item for each control in `v`. Every case is here by name, so a new view can't be forgotten.
+fn controls(v: View, mut out: Vec<Command>) {
+    match v {
+        .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Drawing { .. } | .Progress { .. } | .Divider | .Gap | .Code { .. } => {}
+        .Rich { words, .. } => addresses(words, mut out)
+        .Item { words, .. } => addresses(words, mut out)
+        .Quoted { items } => for i in items { controls(i, mut out) }
+        .Grid { head, rows } => { for c in head { addresses(c, mut out) }; for r in rows { for c in r { addresses(c, mut out) } } }
+        // Apple's player has keys of its own.
+        .Video { .. } => {}
+        .Row { items, .. } => for i in items { controls(i, mut out) }
+        .Column { items, .. } => for i in items { controls(i, mut out) }
+        .Group { items, .. } => for i in items { controls(i, mut out) }
+        .Press { button } => out.push(presses(button))
+        .Field { label, .. } => out.push(Command { title: "Edit $label", act: .Goes { label: label.clone() } })
+        .Editor { label, .. } => out.push(Command { title: "Edit $label", act: .Goes { label: label.clone() } })
+        .Date { label, .. } => out.push(Command { title: "Change $label", act: .Goes { label: label.clone() } })
+        .Link { title, message, .. } => out.push(sends(title, message))
+        // Not an item for each line: there may be thousands. The keyboard goes to the list, or to what searches it.
+        .List { label, hint, .. } => out.push(if hint == "" { Command { title: "Go to $label", act: .Goes { label: label.clone() } } } else { Command { title: hint.clone(), act: .Goes { label: label.clone() }, key: "f" } })
+        .Table { first, columns, lines } => {
+            let all: Vec<Command> = []
+            for l in lines {
+                all.push(sends(l.title, l.message))
+                for i in 0..std.num.min(l.cells.len(), columns.len()) {
+                    if l.cells[i] is .Dot { message, .. } { if message is .Some(m) { if m != l.message { all.push(sends("${l.title}: ${if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }}", m)) } } }
+                }
+            }
+            out.push(opens(first, all))
+        }
+        .Sections { items, chosen, body } => {
+            let all: Vec<Command> = []
+            for i in 0..items.len() { let c = sends(items[i].title, items[i].message); c.on = i == chosen; all.push(c) }
+            out.push(opens("Sections", all))
+            for i in body { controls(i, mut out) }
+        }
+        .Switch { label, on, message } => { let c = sends(label, with(message, if on { 0 } else { 1 })); c.on = on; out.push(c) }
+        .Segments { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
+        .Menu { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
+        .Slider { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message))
+        .Stepper { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message))
+        .Links { label, items } => {
+            let all: Vec<Command> = []
+            for t in items { let c = sends(t.title, t.message); c.on = t.on; all.push(c) }
+            out.push(opens(label, all))
+        }
+        .Fold { title, open, message, items, .. } => {
+            out.push(sends("${if open { "Hide" } else { "Show" }} $title", message))
+            if open { for i in items { controls(i, mut out) } }
+        }
+    }
+}
+
+/// The menus between Edit and Window: View for the app's main views, Go for everywhere the screen
+/// leads, and Actions for its buttons and the controls on it. While a sheet is up, Actions has the
+/// sheet's controls and the others wait; an alert makes all of them wait.
+pub fn commands(s: Screen) -> Vec<Command> {
+    let out: Vec<Command> = []
+    let free = s.sheet is .None && s.alert is .None
+    if s.tabs.len() > 0 {
+        let all: Vec<Command> = []
+        for i in 0..s.tabs.len() {
+            let c = sends(s.tabs[i].title, s.tabs[i].message)
+            // Command-comma opens settings in every Mac app.
+            c.key = if s.tabs[i].title == "Settings" { "," } else { "${i + 1}" }
+            c.on = i == s.tab
+            c.enabled = free
+            all.push(c)
+        }
+        out.push(opens("View", all))
+    }
+    let go: Vec<Command> = []
+    for (title, where, key) in [("Back", s.back, "["), ("Forward", s.forward, "]")] {
+        let c = sends(title, where ?? Msg { kind: 0 })
+        c.key = key.clone()
+        c.enabled = where is .Some(_)
+        go.push(c)
+    }
+    if s.live is .Some(l) { if l.message is .Some(m) { go.push(sends(l.title, m)) } }
+    for c in s.choices { go.push(choice(c)) }
+    if s.order is .Some(o) { let c = choice(o.by); c.inside.push(sends("Reverse Order", o.flip)); go.push(c) }
+    for i in 0..s.places.len() { let c = sends(s.places[i].title, s.places[i].message); c.on = i == s.selected; go.push(c) }
+    for i in 0..go.len() { if !free { go[i].enabled = false } }
+    out.push(opens("Go", go))
+    let act: Vec<Command> = []
+    if s.sheet is .Some(sheet) {
+        let c = presses(sheet.confirm)
+        c.key = "\r"
+        act.push(c)
+        act.push(sends("Cancel", sheet.cancel))
+        for v in sheet.body { controls(v, mut act) }
+    } else {
+        for b in s.primary { let c = presses(b); c.key = "\r"; act.push(c) }
+        for b in s.tools { act.push(presses(b)) }
+        for v in s.body { controls(v, mut act) }
+        if s.toast is .Some(.Failed { dismiss, .. }) { act.push(sends("Dismiss Message", dismiss)) }
+    }
+    if s.alert is .Some(_) { for i in 0..act.len() { act[i].enabled = false } }
+    out.push(opens("Actions", act))
+    out
+}
+
+/// The titles of the items in `all`, each below its menu's.
+fn paths(all: Vec<Command>, before: str) -> str {
+    let out: str = ""
+    for c in all {
+        out.push("$before${c.title}${if c.on { "*" } else { "" }}${if c.enabled { "" } else { "-" }}\n")
+        out.push(paths(c.inside, "$before${c.title}/"))
+    }
+    out
+}
+
+test "every kind of control has a menu item" {
+    let s = Screen.new("Form", Primary.action(Button.new("Save", Msg { kind: 1 })))
+    s.tools.push(Button.destructive("Clear", Msg { kind: 2 }, Confirmation.new("Clear it?", "", "Clear")))
+    s.tabs = [Tab { title: "Form", symbol: .List, message: Msg { kind: 3 } }, Tab { title: "Settings", symbol: .Gear, message: Msg { kind: 3, arg: 1 } }]
+    s.places.push(Place { title: "Here", symbol: .Leaf, message: Msg { kind: 4 } })
+    s.back = .Some(Msg { kind: 5 })
+    let line = Line { title: "Write", cells: [.Dot { color: .Good, spoken: "done", message: .Some(Msg { kind: 7 }) }], message: Msg { kind: 6 } }
+    s.body.push(.Group { title: "All", items: [
+        .Row { space: .Snug, items: [.Press { button: Button.new("Greet", Msg { kind: 8 }) }] }
+        .Field { label: "Name", value: "", hint: "" }
+        .Editor { label: "Notes", value: "" }
+        .Date { label: "Starts", value: Day.new(2026, 1, 1), message: Msg { kind: 9 } }
+        .Link { title: "More", note: "", symbol: .Leaf, color: .Label, spoken: .Decorative, message: Msg { kind: 10 } }
+        .Table { first: "Task", columns: [Column { title: "D", about: "Done" }], lines: [line] }
+        .Switch { label: "Remind me", on: true, message: Msg { kind: 11 } }
+        .Segments { label: "Show", options: ["All", "Left"], chosen: 1, message: Msg { kind: 12 } }
+        .Menu { label: "Repeat", options: ["Never", "Daily"], chosen: 0, message: Msg { kind: 13 } }
+        .Slider { label: "Goal", value: 5, least: 5, most: 20, reads: "5", message: Msg { kind: 14 } }
+        .Stepper { label: "Every", value: 3, least: 1, most: 3, reads: "3", message: Msg { kind: 15 } }
+        .Links { label: "Sort", items: [Toggle { title: "Added", on: true, message: Msg { kind: 16 } }] }
+        .Fold { title: "Rest", note: "", open: true, message: Msg { kind: 17 }, items: [.Press { button: Button.new("Inside", Msg { kind: 18 }).enabled_if(false) }] }
+        .Sections { items: [Part { title: "One", message: Msg { kind: 19 } }], chosen: 0, body: [.Press { button: Button.new("Open", Msg { kind: 20 }) }] }
+    ] })
+    s.body.push(.List { label: "Plants", hint: "Search Plants", items: [], chosen: .None })
+    let menus = commands(s)
+    assert paths(menus, "") == "View\nView/Form*\nView/Settings\nGo\nGo/Back\nGo/Forward-\nGo/Here*\nActions\nActions/Save\nActions/Clear\nActions/Greet\nActions/Edit Name\nActions/Edit Notes\nActions/Change Starts\nActions/More\nActions/Task\nActions/Task/Write\nActions/Task/Write: Done\nActions/Remind me*\nActions/Show\nActions/Show/All\nActions/Show/Left*\nActions/Repeat\nActions/Repeat/Never*\nActions/Repeat/Daily\nActions/Goal\nActions/Goal/Increase\nActions/Goal/Decrease-\nActions/Every\nActions/Every/Increase-\nActions/Every/Decrease\nActions/Sort\nActions/Sort/Added*\nActions/Hide Rest\nActions/Inside-\nActions/Sections\nActions/Sections/One*\nActions/Open\nActions/Search Plants\n"
+    // A switch turns to what it isn't, and a menu item still asks what its button would.
+    assert "$menus".contains("kind: 11, arg: 0") && "$menus".contains("Clear it?")
+    assert menus[0].inside[1].key == "," && menus[0].inside[0].key == "1" && menus[2].inside[0].key == "\r"
+}
+
+test "a sheet's controls take the place of the screen's, and an alert waits for its answer" {
+    let s = Screen.new("Form", Primary.action(Button.new("Save", Msg { kind: 1 })))
+    s.sheet = .Some(Sheet.new("Add Guest", [View.Field { label: "Guest", value: "", hint: "" }], Button.new("Add", Msg { kind: 2 }), Msg { kind: 3 }))
+    assert paths(commands(s), "") == "Go\nGo/Back-\nGo/Forward-\nActions\nActions/Add\nActions/Cancel\nActions/Edit Guest\n"
+    s.alert = .Some(Alert.tells("No name", "", Msg { kind: 4 }))
+    assert paths(commands(s), "").contains("Actions/Add-")
+}
+
+test "a link in what somebody wrote has a menu item that opens it" {
+    let out: Vec<Command> = []
+    controls(markdown("See [the **whole** guide](https://example.com/a), but not `code`.\n\n- [One](https://example.com/b)\n\n> [Two](https://example.com/c)"), mut out)
+    let said: Vec<str> = []
+    for c in out { if c.act is .Browses { address } { said.push("${c.title}: $address") } }
+    assert said == ["Open the whole guide: https://example.com/a", "Open One: https://example.com/b", "Open Two: https://example.com/c"]
+}

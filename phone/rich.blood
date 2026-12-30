@@ -18,7 +18,7 @@ fn points_of(style: plasma.TextStyle) -> f64 needs { Kit } { Kit.points(Kit.font
 fn styled(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { Kit } {
     let points = points_of(style)
     let heavy = style == .Headline || style == .Title || style == .Title2 || style == .Title3
-    let out = Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), Kit.nothing(class(c"NSDictionary")))
+    let out = ours(Kit.init_styled(Kit.alloc(class(c"NSMutableAttributedString")), str_of(""), Kit.nothing(class(c"NSDictionary"))))
     for w in all {
         let how = make(c"NSMutableDictionary")
         Kit.put(how, face(points, if w.bold { BOLD } else if heavy { SEMIBOLD } else { 0.0 }, w.italic, w.code), str_of("NSFont"))
@@ -26,7 +26,7 @@ fn styled(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -
         if w.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
         if w.code { Kit.put(how, Kit.color_fill(class(c"UIColor")), str_of("NSBackgroundColor")) }
         if w.link != "" { if Kit.url_of(class(c"NSURL"), str_of(w.link)) is .Some(u) { Kit.put(how, u, str_of("NSLink")) } }
-        Kit.append(out, Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(w.text), how))
+        Kit.append(out, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(w.text), how)))
     }
     out
 }
@@ -60,7 +60,7 @@ fn item(level: u64, mark: plasma.Sign, all: Vec<plasma.Words>) -> Obj needs { Ki
     Kit.set_margins(row, Insets { top: 0.0, leading: 18.0 * std.num.min(level, 4).to_f64(), bottom: 0.0, trailing: 0.0 })
     let sign = match mark {
         .Box { done } => {
-            let i = Kit.init_image(Kit.alloc(class(c"UIImageView")), Kit.symbol(class(c"UIImage"), str_of(if done { "checkmark.square.fill" } else { "square" })))
+            let i = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), Kit.symbol(class(c"UIImage"), str_of(if done { "checkmark.square.fill" } else { "square" }))))
             Kit.set_symbol_size(i, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Body)))
             Kit.set_tint(i, color(if done { .Accent } else { .Secondary }))
             Kit.set_is_spoken(i, true)

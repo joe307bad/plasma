@@ -4,5 +4,6 @@ Package {
     src: "."
     entry: "tour.mac.main"
     caps: [.Env, .Stdio]
+    ffi: Ffi { symbols: ["tour_*"] }
     deps: [Dep { name: "tour" }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
 }

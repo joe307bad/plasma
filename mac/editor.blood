@@ -2,11 +2,11 @@
 /// What the buttons do to text, and how it looks, is in `plasma`; this only passes it on.
 namespace plasma.mac
 
-/// The editor on the page. `slot` is its place there; `body` is what fills the window in full screen,
-/// inside `cover`.
+/// An editor. `slot` is its place on the page; `body` is what fills the window in full screen, inside
+/// `cover`. `held` keeps what has to outlive a page that is drawn again. In a sheet it can't fill the window.
 struct Editor {
-    name: str, outer: Obj, slot: Obj, body: Obj, cover: Option<Obj>, area: Obj, scroll: Obj, view: Obj, preview: Obj, between: Obj, page: Obj, shown: Option<Obj>
-    status: Obj, buttons: Vec<(plasma.Act, Obj)>, more: Obj, queue: Obj
+    label: str, name: str, in_sheet: bool, held: Obj, outer: Obj, slot: Obj, body: Obj, cover: Option<Obj>, area: Obj, scroll: Obj, view: Obj, preview: Obj, between: Obj, page: Obj, shown: Option<Obj>
+    status: Obj, buttons: Vec<(plasma.Edit, Obj)>, more: Obj, queue: Obj
     draft: Option<plasma.Msg>, pictures: Vec<(str, str)>
     // What it was when it was last looked at.
     text: str, from: u64, to: u64, saved: str, rendered: Option<str>, fresh: bool, focus: bool
@@ -23,7 +23,7 @@ const TOOL: f64 = 30.0
 const SHIFT: u64 = 0x20000
 const CONTROL: u64 = 0x40000
 const OPTION: u64 = 0x80000
-const COMMAND: u64 = 0x100000
+const CMD: u64 = 0x100000
 
 fn tool_button(t: plasma.Tool, tag: i64, queue: Obj) -> Obj needs { Kit } {
     let b = Kit.button(class(c"NSButton"), str_of(if t.symbol == "" { "H" } else { "" }), .Some(queue), .Some(Kit.sel(c"addObject:")))
@@ -45,7 +45,7 @@ fn tool_button(t: plasma.Tool, tag: i64, queue: Obj) -> Obj needs { Kit } {
 
 /// The rest of the tools, in a menu.
 fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
-    let b = Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true)
+    let b = ours(Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true))
     let menu = Kit.menu_of(b)
     let first = Kit.add_command(menu, str_of(""), .None, str_of(""))
     Kit.set_image(first, Kit.symbol(class(c"NSImage"), str_of(t.symbol), .Some(str_of(t.name))))
@@ -55,7 +55,7 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
         Kit.set_target(one, .Some(queue))
         Kit.set_tag(one, MORE + i.to_i64())
         Kit.set_image(one, Kit.symbol(class(c"NSImage"), str_of(all[i].symbol), .None))
-        if all[i].key != "" { Kit.set_key_mods(one, COMMAND | (if all[i].mods & 1 != 0 { SHIFT } else { 0 }) | (if all[i].mods & 2 != 0 { OPTION } else { 0 })) }
+        if all[i].key != "" { Kit.set_key_mods(one, CMD | (if all[i].mods & 1 != 0 { SHIFT } else { 0 }) | (if all[i].mods & 2 != 0 { OPTION } else { 0 })) }
     }
     Kit.set_bordered(b, false)
     Kit.set_arrow(Kit.cell_of(b), 0)
@@ -67,23 +67,35 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
 
 fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, mut p: Pressables) -> Obj needs { Kit } {
     // The page is drawn again around the same editor: its text, its cursor and what can be undone stay.
-    let old = p.editor.clone()
-    if old is .Some(o) { if o.name == name {
-        let kept = o.clone()
+    for i in 0..p.editors.len() {
+        if p.editors[i].name != name || p.editors[i].label != label { continue }
+        // One without a name of its own is another page's, unless this page keeps what was typed.
+        if name == "" && p.old is .None { continue }
+        let kept = p.editors[i].clone()
         kept.draft = draft
         kept.pictures = pictures.clone()
         kept.rendered = .None
         kept.fresh = true
-        p.editor = .Some(kept)
-        return o.outer
-    } }
+        // Without a name of its own, what the app gives it counts as for any other field.
+        if name == "" && value != text_of(kept) {
+            let given = (Kit.utf8(Kit.attached(kept.view, Kit.sel(c"plasmaGiven")) ?? str_of("")).to_str() ?? "").clone()
+            let read = if Kit.attached(kept.view, Kit.sel(c"plasmaRead")) is .Some(t) { (Kit.utf8(t).to_str() ?? "") == text_of(kept) } else { false }
+            if given != value || read { put_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }) }
+        }
+        known_as(kept.view, label, value, mut p)
+        p.editors[i] = kept
+        return p.editors[i].outer
+    }
+    // It opens ready to type in, unless there is a field before it to begin with.
+    let first_field = true
+    for n in p.named { if Kit.is_kind(n.control, class(c"NSTextField")) || Kit.is_kind(n.control, class(c"NSTextView")) { first_field = false } }
     let queue = make(c"NSMutableArray")
     let bar = make(c"NSStackView")
     Kit.set_way(bar, 0)
     Kit.set_alignment(bar, 10)
     Kit.set_spacing(bar, 2.0)
     Kit.set_insets(bar, Insets { top: 6.0, left: 8.0, bottom: 6.0, right: 8.0 })
-    let buttons: Vec<(plasma.Act, Obj)> = []
+    let buttons: Vec<(plasma.Edit, Obj)> = []
     let more = make(c"NSView")
     let first = true
     for group in plasma.toolbar() {
@@ -121,8 +133,8 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.set_replacing(view, false)
     Kit.set_spelling(view, true)
     Kit.set_string(view, str_of(value))
-    Kit.select(view, Stretch { at: 0, len: 0 })
-    Kit.set_spoken(view, .Some(str_of(label)))
+    Kit.select(view, Span { from: 0, count: 0 })
+    known_as(view, label, value, mut p)
     let page = make(c"PlasmaPage")
     Kit.set_auto(page, false)
     let preview = scroller(page)
@@ -169,48 +181,50 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     if label != "" { Kit.add_arranged(outer, words(label, .Headline, .Label, false)) }
     Kit.add_arranged(outer, slot)
     Kit.set_active(Kit.pin(Kit.width(slot), Kit.width(outer), 0.0), true)
-    Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaField"), .Some(view), 1)
-    p.editor = .Some(Editor {
-        name: name.clone(), outer, slot, body, cover: .None, area, scroll, view, preview, between, page, shown: .None, status, buttons, more, queue, draft, pictures: pictures.clone()
-        text: value.clone(), from: 0, to: 0, saved: "", rendered: .None, fresh: true, focus: true, previewing: false, side: false, full: false, sided: false
+    let held = make(c"NSMutableArray")
+    for v in [outer, body, queue] { Kit.push(held, v) }
+    Kit.push(p.held, held)
+    p.editors.push(Editor {
+        label: label.clone(), name: name.clone(), in_sheet: p.base == SHEET, held, outer, slot, body, cover: .None, area, scroll, view, preview, between, page, shown: .None, status, buttons, more, queue, draft, pictures: pictures.clone()
+        text: value.clone(), from: 0, to: 0, saved: "", rendered: .None, fresh: true, focus: first_field, previewing: false, side: false, full: false, sided: false
     })
     outer
 }
 
 fn text_of(e: Editor) -> str needs { Kit } { (Kit.utf8(Kit.string_of(e.view)).to_str() ?? "").clone() }
 /// The text and what is selected in it, now.
-fn now_in(e: Editor) -> plasma.Typing needs { Kit } {
+fn now_in(e: Editor) -> plasma.Written needs { Kit } {
     let (text, at) = (text_of(e), Kit.selected(e.view))
-    let (from, to) = (plasma.byte_at(text, at.at), plasma.byte_at(text, at.at + at.len))
-    plasma.Typing { text, from, to }
+    let (from, to) = (plasma.byte_at(text, at.from), plasma.byte_at(text, at.from + at.count))
+    plasma.Written { text, from, to }
 }
 
 /// Makes the text what it should be now, as one step that can be undone.
-fn put_in(e: Editor, next: plasma.Typing) needs { Kit } {
+fn put_in(e: Editor, next: plasma.Written) needs { Kit } {
     let was = text_of(e)
     if was != next.text {
         let (from, to, with) = plasma.difference(was, next.text)
         let at = plasma.units(was, from)
         let (len, said) = (plasma.units(was, to) - at, str_of(with))
         Kit.break_undo(e.view)
-        if !Kit.may_change(e.view, Stretch { at, len }, said) { return }
-        Kit.replace(Kit.storage(e.view), Stretch { at, len }, said)
+        if !Kit.may_change(e.view, Span { from: at, count: len }, said) { return }
+        Kit.replace(Kit.storage(e.view), Span { from: at, count: len }, said)
         Kit.changed(e.view)
         Kit.break_undo(e.view)
     }
     let at = plasma.units(next.text, next.from)
     let len = plasma.units(next.text, next.to) - at
-    Kit.select(e.view, Stretch { at, len })
-    Kit.reveal(e.view, Stretch { at, len })
+    Kit.select(e.view, Span { from: at, count: len })
+    Kit.reveal_text(e.view, Span { from: at, count: len })
 }
 
 /// Does what a tool is for, whether it was pressed or its keys were.
-fn use_tool(mut e: Editor, a: plasma.Act) needs { Kit } {
+fn use_tool(mut e: Editor, a: plasma.Edit) needs { Kit } {
     e.fresh = true
     match a {
         .Preview => { e.previewing = !e.previewing; e.side = false; e.focus = !e.previewing }
-        .Side => { e.side = !e.side; e.previewing = false; if e.side { e.full = true }; e.focus = true }
-        .Full => { e.full = !e.full; if !e.full { e.side = false }; e.focus = !e.previewing }
+        .Side => { e.side = !e.side; e.previewing = false; if e.side && !e.in_sheet { e.full = true }; e.focus = true }
+        .Full => if !e.in_sheet { e.full = !e.full; if !e.full { e.side = false }; e.focus = !e.previewing }
         .Guide => browse(plasma.GUIDE)
         .More => {}
         .Undo => if !e.previewing { if Kit.undoer(e.view) is .Some(u) { if Kit.can_undo(u) { Kit.undo(u) } } }
@@ -219,16 +233,15 @@ fn use_tool(mut e: Editor, a: plasma.Act) needs { Kit } {
     }
 }
 
-fn has_focus(e: Editor) -> bool needs { Kit } {
-    let w = Kit.window_of(e.view) ?? return false
-    match Kit.focus(w) { .Some(f) => f.raw == e.view.raw, .None => false }
+fn is_typed_in(e: Editor) -> bool needs { Kit } {
+    match focused(Kit.window_under(e.view) ?? return false) { .Some(f) => Kit.same(f, e.view), .None => false }
 }
 
 /// A key on its way to the text. True when it was for the editor, and is done.
 fn take_key(mut e: Editor, chars: str, code: u16, mods: u64) -> bool needs { Kit } {
-    let here = has_focus(e)
+    let here = is_typed_in(e)
     if !here && !e.previewing && !e.full || Kit.composing(e.view) { return false }
-    let (shift, option, control, command) = (mods & SHIFT != 0, mods & OPTION != 0, mods & CONTROL != 0, mods & COMMAND != 0)
+    let (shift, option, control, command) = (mods & SHIFT != 0, mods & OPTION != 0, mods & CONTROL != 0, mods & CMD != 0)
     if code == 101 { use_tool(mut e, .Side); return true }
     if code == 103 { use_tool(mut e, .Full); return true }
     if code == 53 && e.full { use_tool(mut e, .Full); return true }
@@ -250,11 +263,21 @@ fn take_key(mut e: Editor, chars: str, code: u16, mods: u64) -> bool needs { Kit
     false
 }
 fn key_for(mut p: Pressables, event: Obj) -> bool needs { Kit } {
-    if Kit.kind_of(event) != 10 { return false }
-    let e = (p.editor ?? return false).clone()
-    let done = take_key(mut e, Kit.utf8(Kit.plain_chars(event)).to_str() ?? "", Kit.key_code(event), Kit.mods(event))
-    if done { p.editor = .Some(e) }
-    done
+    if Kit.event_kind(event) != 10 { return false }
+    // The one that is typed in comes first. One that shows its preview or fills the window has keys too,
+    // but not while somebody types elsewhere.
+    for typed_in in [true, false] {
+        for i in 0..p.editors.len() {
+            let e = p.editors[i].clone()
+            if is_typed_in(e) != typed_in || !typed_in && !e.full && types_elsewhere(e) { continue }
+            if take_key(mut e, Kit.utf8(Kit.plain_chars(event)).to_str() ?? "", Kit.key_code(event), Kit.mods(event)) { p.editors[i] = e; return true }
+        }
+    }
+    false
+}
+fn types_elsewhere(e: Editor) -> bool needs { Kit } {
+    let f = focused(Kit.window_under(e.view) ?? return true) ?? return false
+    Kit.is_kind(f, class(c"NSTextField")) || Kit.is_kind(f, class(c"NSTextView")) && !Kit.same(f, e.view)
 }
 
 /// How a stretch of the text is drawn while it is written.
@@ -280,7 +303,7 @@ fn restyle(e: Editor) needs { Kit } {
         for k in known { if k.0 == r.look { how = .Some(k.1) } }
         let look = how ?? attributes(r.look)
         if how is .None { known.push((r.look, look)) }
-        Kit.set_look(s, look, Stretch { at: unit, len })
+        Kit.set_look(s, look, Span { from: unit, count: len })
         byte = r.to
         unit += len
     }
@@ -291,7 +314,7 @@ fn restyle(e: Editor) needs { Kit } {
 
 /// Says that the text is kept, with the time, below the editor.
 pub fn autosaved() needs { Kit } {
-    let at = Kit.clock(class(c"NSDateFormatter"), Kit.now(class(c"NSDate")), 0, 1)
+    let at = Kit.clock_text(class(c"NSDateFormatter"), Kit.now(class(c"NSDate")), 0, 1)
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaSaved"), .Some(at), 1)
 }
 
@@ -319,21 +342,49 @@ fn fit(mut w: Window, mut e: Editor) needs { Kit } {
         if e.sided && !w.has_side { Kit.insert_split(w.split, w.side, 0); w.has_side = true }
         e.sided = false
         Kit.lay_out(w.pane)
-        let _ = Kit.scroll_to_see(e.slot, Kit.bounds(e.slot))
+        let _ = Kit.reveal(e.slot, Kit.bounds(e.slot))
     } }
 }
 
-/// Once for each turn of the event loop: does what was pressed, and makes the editor look like its
-/// text. Answers the message to send when there is something new to keep.
-fn tend(mut w: Window, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
-    let e = (p.editor ?? return .None).clone()
-    let window = Kit.window_of(e.slot)
-    if window is .None {
-        // Its page is gone.
-        if e.cover is .Some(c) { Kit.remove_view(c); Kit.set_hidden(Kit.at(Kit.children(w.pane), 0), false) }
-        p.editor = .None
-        return .None
+/// Once for each turn of the event loop: does what was pressed in the editors of the page and the
+/// sheet, and makes each look like its text. Answers what to send where there is something new to keep.
+fn tend_all(mut w: Window, mut p: Pressables, mut q: Pressables) -> Vec<plasma.Msg> needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let saved: Option<str> = .None
+    if Kit.attached(app, Kit.sel(c"plasmaSaved")) is .Some(t) { saved = .Some((Kit.utf8(t).to_str() ?? "").clone()); Kit.attach(app, Kit.sel(c"plasmaSaved"), .None, 1) }
+    let out: Vec<plasma.Msg> = []
+    tend_these(mut w, mut p, saved, mut out)
+    tend_these(mut w, mut q, saved, mut out)
+    out
+}
+fn tend_these(mut w: Window, mut p: Pressables, saved: Option<str>, mut out: Vec<plasma.Msg>) needs { Kit } {
+    let i: u64 = 0
+    while i < p.editors.len() {
+        let e = p.editors[i].clone()
+        if Kit.window_under(e.slot) is .None {
+            // Its page is gone.
+            let _ = p.editors.remove(i) ?? e.clone()
+            let_go(mut w, mut e, p)
+            continue
+        }
+        if tend(mut w, mut e, if e.draft is .Some(_) { saved.clone() } else { .None }) is .Some(m) { out.push(m) }
+        p.editors[i] = e
+        i += 1
     }
+}
+
+/// Gives an editor back, and the window if it was filling it.
+fn let_go(mut w: Window, mut e: Editor, p: Pressables) needs { Kit } {
+    e.full = false
+    fit(mut w, mut e)
+    Kit.drop_same(p.held, e.held)
+}
+fn forget_editors(mut w: Window, mut p: Pressables) needs { Kit } {
+    for one in p.editors { let e = one.clone(); let_go(mut w, mut e, p) }
+    p.editors.clear()
+}
+
+fn tend(mut w: Window, mut e: Editor, saved: Option<str>) -> Option<plasma.Msg> needs { Kit } {
     for i in 0..Kit.count(e.queue) {
         let tag = Kit.tag(Kit.at(e.queue, i))
         let all = plasma.more_tools()
@@ -345,11 +396,10 @@ fn tend(mut w: Window, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
     Kit.set_hidden(e.scroll, e.previewing || e.side && !two)
     Kit.set_hidden(e.preview, !e.previewing && !e.side)
     Kit.set_hidden(e.between, !two)
-    if e.focus { e.focus = false; if window is .Some(v) { let _ = Kit.set_focus(v, .Some(e.view)) } }
+    if e.focus { e.focus = false; if Kit.window_under(e.view) is .Some(v) { let _ = Kit.focus(v, e.view) } }
 
-    let app = Kit.app(class(c"NSApplication"))
-    let stamped = false
-    if Kit.attached(app, Kit.sel(c"plasmaSaved")) is .Some(t) { e.saved = (Kit.utf8(t).to_str() ?? "").clone(); Kit.attach(app, Kit.sel(c"plasmaSaved"), .None, 1); stamped = true }
+    let stamped = saved is .Some(_)
+    if saved is .Some(t) { e.saved = t.clone() }
     let news: Option<plasma.Msg> = .None
     // While an accent or a character is still being put together, its look is the system's.
     if !Kit.composing(e.view) {
@@ -365,7 +415,7 @@ fn tend(mut w: Window, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
             for b in e.buttons {
                 let yes = match b.0 { .Preview => e.previewing, .Side => e.side, .Full => e.full, _ => on.contains(b.0) && !e.previewing }
                 Kit.set_state(b.1, if yes { 1 } else { 0 })
-                Kit.set_enabled(b.1, !e.previewing || b.0 == .Preview || b.0 == .Side || b.0 == .Full || b.0 == .Guide)
+                Kit.set_enabled(b.1, !(e.in_sheet && b.0 == .Full) && (!e.previewing || b.0 == .Preview || b.0 == .Side || b.0 == .Full || b.0 == .Guide))
             }
             Kit.set_enabled(e.more, !e.previewing)
             let all = plasma.more_tools()
@@ -376,7 +426,6 @@ fn tend(mut w: Window, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
         }
     }
     if e.previewing || e.side { render(mut e) }
-    p.editor = .Some(e)
     news
 }
 
@@ -384,7 +433,7 @@ fn tend(mut w: Window, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 fn render(mut e: Editor) needs { Kit } {
     if e.rendered is .Some(r) { if r == e.text { return } }
     if e.shown is .Some(old) { Kit.remove_view(old) }
-    let none = Pressables { queue: e.queue, buttons: [] }
+    let none = pressables(e.queue, 0)
     let body = stack([plasma.markdown_with(e.text, e.pictures)], true, 0.0, 16.0, mut none)
     hold(e.page, body, 0.0)
     e.shown = .Some(body)
@@ -402,36 +451,40 @@ fn edit_steps() -> Vec<str> needs { Kit } {
 /// One of a test's steps, through the same code as a hand on the keyboard and the mouse:
 /// `type WORDS` (`\n` is Return), `key cmd+shift+l`, `press Bold`, `select FROM TO` in bytes,
 /// `end`, and `message KIND ARG`, which is what the page's own buttons send.
-fn take_step(step: str, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
+fn edit_step(step: str, mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
     let cut = step.find(" ") ?? step.len()
     let (what, rest) = (step[..cut].clone(), if cut < step.len() { step[cut + 1..].clone() } else { "" })
     let parts: Vec<str> = []
     for x in rest.split(" ") { parts.push(x.clone()) }
     if what == "message" { return .Some(plasma.Msg { kind: std.num.parse_u32(parts[0]) ?? 0, arg: if parts.len() > 1 { std.num.parse_u64(parts[1]) ?? 0 } else { 0 } }) }
-    let e = (p.editor ?? return .None).clone()
+    // The one that is typed in, or else the first.
+    let at: u64 = 0
+    for i in 0..p.editors.len() { if is_typed_in(p.editors[i]) { at = i } }
+    if at >= p.editors.len() { return .None }
+    let e = p.editors[at].clone()
     match what {
         "type" => {
             let first = true
             for line in rest.split("\\n") {
                 if !first { let _ = take_key(mut e, "\r", 36, 0) }
                 first = false
-                if line != "" { Kit.insert(e.view, str_of(line), Stretch { at: 0x7fffffffffffffff, len: 0 }) }
+                if line != "" { Kit.insert(e.view, str_of(line), Span { from: 0x7fffffffffffffff, count: 0 }) }
             }
         }
         "key" => {
             let (mods, key): (u64, str) = (0, "")
-            for x in rest.split("+") { match x { "cmd" => mods |= COMMAND, "shift" => mods |= SHIFT, "alt" => mods |= OPTION, "ctrl" => mods |= CONTROL, _ => key = x.clone() } }
+            for x in rest.split("+") { match x { "cmd" => mods |= CMD, "shift" => mods |= SHIFT, "alt" => mods |= OPTION, "ctrl" => mods |= CONTROL, _ => key = x.clone() } }
             let code: u16 = match key { "return" => 36, "tab" => 48, "esc" => 53, "F9" => 101, "F11" => 103, _ => 0 }
-            if key == "z" && mods & COMMAND != 0 { use_tool(mut e, if mods & SHIFT != 0 { .Redo } else { .Undo }) } else { let _ = take_key(mut e, key, code, mods) }
+            if key == "z" && mods & CMD != 0 { use_tool(mut e, if mods & SHIFT != 0 { .Redo } else { .Undo }) } else { let _ = take_key(mut e, key, code, mods) }
         }
         "press" => {
             for b in e.buttons { if (Kit.utf8(Kit.spoken_of(b.1)).to_str() ?? "") == rest { Kit.click(b.1, .None) } }
             for t in plasma.more_tools() { if t.name == rest { use_tool(mut e, t.act) } }
         }
-        "select" => if parts.len() > 1 { put_in(e, plasma.Typing { text: text_of(e), from: std.num.parse_u64(parts[0]) ?? 0, to: std.num.parse_u64(parts[1]) ?? 0 }) }
-        "end" => { let t = text_of(e); put_in(e, plasma.Typing { text: t.clone(), from: t.len(), to: t.len() }) }
+        "select" => if parts.len() > 1 { put_in(e, plasma.Written { text: text_of(e), from: std.num.parse_u64(parts[0]) ?? 0, to: std.num.parse_u64(parts[1]) ?? 0 }) }
+        "end" => { let t = text_of(e); put_in(e, plasma.Written { text: t.clone(), from: t.len(), to: t.len() }) }
         _ => {}
     }
-    p.editor = .Some(e)
+    p.editors[at] = e
     .None
 }

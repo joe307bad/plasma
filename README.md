@@ -52,7 +52,7 @@ A guideline that can be checked while compiling is a compile error: a button wit
 ## Why Plasma
 
 - **Apple's controls, not look-alikes.** Every button, sidebar, toolbar and table is the system's own, so the app keeps up with each new macOS and iOS without being redrawn.
-- **One description, two systems.** A screen is a value of type `plasma.Screen`. `plasma.mac` and `plasma.phone` each draw it the way their platform expects: a sidebar beside the content on a Mac, a navigation stack on an iPhone.
+- **One description, two systems.** A screen is a value of type `plasma.Screen`. `plasma.mac` and `plasma.phone` each draw it the way their platform expects: a sidebar beside the content on a Mac and an iPad, a navigation stack on an iPhone.
 - **Guidelines you can't forget.** Semantic colours, text styles, spacing tokens, labelled images and one primary action per screen are in the types. What depends on layout or real text is checked by an audit that runs in `blood test`.
 - **Small and fast.** No runtime beyond Blood's. An app built with it opens faster than TextEdit and uses less memory ([Performance](#performance)).
 - **Testable anywhere.** Screens are data, so an app's whole interface can be tested on Linux, without a simulator.
@@ -79,7 +79,7 @@ target/tour-mac                            # or: target/tour-mac --show table
 The same tour on an iPhone simulator, with Xcode 26:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots table=table
 ```
 
@@ -112,7 +112,7 @@ Package {
 }
 ```
 
-`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
+`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
 
 ## A screen in Plasma
 
@@ -145,7 +145,7 @@ pub fn main() {
 }
 ```
 
-A screen can hold text and markdown, groups, rows and columns, buttons, fields and a markdown editor, links, meters, steps, pictures, video, tables with coloured dots, and pages in sections. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
+A screen can hold text and markdown, groups, rows and columns, buttons, fields and markdown editors, links, meters, steps, pictures, video, tables with coloured dots, long lists with a search, charts and other drawings of the app's own, progress, and pages in sections. Slow work a screen asks for runs on another thread, so the screen goes on answering. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
 
 ## What the compiler refuses
 
@@ -190,7 +190,7 @@ Scripts: [`mac/bundle.sh`](mac/bundle.sh) and [`phone/bundle.sh`](phone/bundle.s
 | Layout at every text size | `sh phone/photograph.sh APP ID OUT` | a Mac with Xcode 26 |
 | Launch time and memory against Apple's apps | `checks` with [`.garden/garden.toml`](.garden/garden.toml) | a Mac |
 
-CI runs the first two on every pull request, on Linux. `sh tools/release.sh --check` runs everything but the last on a Mac, and a release needs it to pass.
+CI runs the first two on Linux, when started by hand. `sh tools/release.sh --check` runs everything but the last on a Mac, and a release needs it to pass.
 
 Plasma is the first project driven by [Garden](https://github.com/joe307bad/blood/tree/main/garden), its software factory. [`.garden/garden.toml`](.garden/garden.toml) lists what Plasma must do as scenarios and use cases. Garden reads it at a commit through GitHub's API, and keeps every Robot result, screenshot and video against the commit, and its message, that it tested. Each test in [`.garden/tests/`](.garden/tests) is tagged `case:plasma/SCENARIO/CASE` for the use case it proves.
 
@@ -211,13 +211,12 @@ The markdown editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdo
 
 ## Project status
 
-Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
+Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, forms with fields, editors, switches, menus and dates, sheets and alerts, a menu item for every control on a Mac, markdown, pictures and video, long lists, drawings, progress for slow work, the 13 compile-time rules and the run-time audit. Not yet: contrast checks. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 
 - Blood is pre-alpha and Apple's APIs change every year.
 - Linking an app needs a Mac with Xcode 26. `plasma` itself, and type-checking everything, run anywhere.
-- A destructive press stays disabled on iPhone, because that renderer can't ask for confirmation yet.
 - Passing these checks isn't the same as passing App Store review.
 
 The full documentation is at [plasma.joebad.com](https://plasma.joebad.com), built from [`site/`](site).

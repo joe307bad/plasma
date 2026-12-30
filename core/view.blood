@@ -57,10 +57,10 @@ pub enum View {
     /// A quantity as a bar. `reads` is its value in words.
     Meter { label: str, value: f64, most: f64, reads: str, color: Color }
     Press { button: Button }
+    /// One line that can be typed in, under its name. What it holds is read by that name when
+    /// something is pressed, so a screen's fields all have different ones. `kind` says what is typed.
+    Field { label: str, value: str, hint: str, kind: Typing = .Web }
     /// A row that leads to more about what it names. `spoken` says what its picture means.
-    /// One line that can be typed in, under its name. What it holds is read when something is
-    /// pressed. A screen has one at most.
-    Field { label: str, value: str, hint: str }
     Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
     /// Stages something goes through, side by side where there is room.
     Steps { items: Vec<Step> }
@@ -78,17 +78,24 @@ pub enum View {
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     /// A markdown editor under its name, like EasyMDE: a toolbar, text that looks like what it says
     /// while its signs stay visible, a preview, and a line below that counts. Like a field, what it holds
-    /// is read when something is pressed, and a screen has one at most. While somebody types, `draft` is
-    /// sent whenever there is something new to keep: keep it, and then say so with `autosaved`.
+    /// is read by its name when something is pressed. While somebody types, `draft` is sent whenever
+    /// there is something new to keep: keep it, and then say so with `autosaved`.
     /// `name` says what is being written: while it stays the same, drawing again keeps what was typed,
-    /// and `value` is only what it began with. `pictures` are the addresses of pictures in the text and where they are on this device.
-    Editor { label: str, name: str, value: str, draft: Option<Msg>, pictures: Vec<(str, str)> }
+    /// and `value` is only what it began with. Without one, `value` is what it is for any other field.
+    /// `pictures` are the addresses of pictures in the text and where they are on this device.
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
     /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
     /// and 0 for off.
     Switch { label: str, on: bool, message: Msg }
     /// Two to five options side by side, one chosen. Choosing one sends `message` with its number as
     /// `arg`. `label` is what VoiceOver reads.
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    /// One of any number of options, in a menu that shows the chosen one. Choosing one sends `message`
+    /// with its number as `arg`. For up to five short ones, `Segments` shows them all at once.
+    Menu { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    /// A day, chosen from the system's calendar or typed. Changing it sends `message` with the day's
+    /// `number` as `arg`. It stays between `least` and `most`, where they are given.
+    Date { label: str, value: Day, message: Msg, least: Option<Day> = .None, most: Option<Day> = .None }
     /// A value dragged along a scale from `least` to `most`; `reads` is the value in words. Letting go
     /// sends `message` with the value as `arg`.
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
@@ -113,10 +120,27 @@ pub enum View {
     /// Words in rows and columns, under a line of names. For a table of things that lead somewhere, use
     /// `Table`.
     Grid { head: Vec<Vec<Words>>, rows: Vec<Vec<Vec<Words>>> }
+    /// Many lines, such as every book there is: ten thousand scroll as smoothly as ten, as only those
+    /// in sight are drawn. It fills the room left on its screen, so it is the last thing there, and
+    /// there is one at most. `hint` stands in the field that searches it, such as "Search Books"; the
+    /// system's own search finds lines by title and note while the person types. Without a `hint`
+    /// there is no search. Choosing a line sends its message, and `chosen` is the line that stands out.
+    List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
+    /// Something of the app's own, such as a chart, as wide as the page. `spoken` says what it shows,
+    /// with its values: VoiceOver can't see the shapes.
+    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    /// How far slow work has come: `part` is from 0 to 1, or nothing while that isn't known, which
+    /// shows a spinner. `reads` is the same in words. See `Screen.work`.
+    Progress { label: str, part: Option<f64>, reads: str }
     Divider
     /// Takes the room left over in a row.
     Gap
 }
+
+/// What is typed in a field. On an iPhone it decides the keyboard, its capitals and corrections, and
+/// everywhere what the system offers to fill in. `Secret` hides what is typed.
+@derive(Copy, Eq, Show)
+pub enum Typing { Words, Name, Email, Web, Secret }
 
 pub fn text(words: str, style: TextStyle) -> View { View.Text { text: words.clone(), style, color: .Label } }
 pub fn note(words: str) -> View { View.Text { text: words.clone(), style: .Callout, color: .Secondary } }
@@ -131,9 +155,10 @@ pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
 
 /// One cell of a table: a coloured dot, which says what it means and may lead somewhere, or a few
-/// words.
+/// words. Somebody is at work on what a `busy` dot stands for: an outline turns around it, a little
+/// away from it, and stands still for people who reduce motion. `spoken` must say so too.
 @derive(Eq, Show)
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false }, Words { text: str } }
 
 /// One line of a table: its title, a short note under it, a cell for each column, and where
 /// pressing its title leads.
@@ -236,10 +261,22 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    /// Which draft its fields are for. What somebody typed stays while a screen changes, until the
+    /// app reads it; another number here empties the fields, or fills them with what they are given.
+    pub draft: u64 = 0
     /// Work in progress, or how it went: see `Toast`.
     pub toast: Option<Toast> = .None
+    /// Asks for a few things, over the screen: see `Sheet`.
+    pub sheet: Option<Sheet> = .None
+    /// Asks or tells one thing, over everything: see `Alert`.
+    pub alert: Option<Alert> = .None
     /// Something is happening now, somewhere in the app: see `Live`.
     pub live: Option<Live> = .None
+    /// Slow work that should be going on now, such as asking a server or reading a big file. When this
+    /// becomes a message, Plasma has the app's `work` do it on a thread of its own, so the screen
+    /// never waits; the work tells the app how far it is. Give the same on every screen while it goes
+    /// on, and nothing to stop it. Another `arg` starts it afresh.
+    pub work: Option<Msg> = .None
     priv primary: Vec<Button> = []
 }
 
@@ -249,5 +286,6 @@ pub fn Screen.new(title: str, move primary: Primary) -> Screen requires title !=
     if move button is .Some(b) { main.push(b) }
     Screen { title: title.clone(), primary: main }
 }
-/// None or one.
-pub fn Screen.primary(s: Screen) -> [Button] from { s } { s.primary.view_of() }
+/// None or one. A copy, not a view: Blood 0.0.23 refuses a view into a screen that was only just drawn,
+/// as in `draw(m).primary()`, once `View` has this many cases.
+pub fn Screen.primary(s: Screen) -> Vec<Button> { s.primary.clone() }

@@ -14,6 +14,7 @@ ${TOUR}           ${ROOT}/target/tour-mac
 ${PHONE_APP}      ${ROOT}/target/phone/Plasma Tour.app
 ${PHONE_ID}       com.joebad.plasmatour
 ${SHOTS}          ${ROOT}/target/shots
+${CHROME}         /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 
 *** Test Cases ***
 Breaking one of Apple's guidelines doesn't compile
@@ -24,6 +25,7 @@ Breaking one of Apple's guidelines doesn't compile
     Should Be Equal As Integers    ${r.rc}    0
     Should Contain    ${r.stdout}    ok       control compiles
     Should Not Contain    ${r.stdout}    WRONG
+    Photograph What It Said    refusals    sh refusals/check.sh    ${r.stdout}
 
 Every screen of the tour keeps Plasma's rules
     [Documentation]    The tour's tests audit every screen it can draw.
@@ -43,10 +45,10 @@ The tour opens as a Mac window
     [Teardown]    Terminate Process    tour
 
 The tour opens at each place in its sidebar, and at Settings
-    [Documentation]    Words, controls, a table, a page in sections, an editor, and the Settings view.
+    [Documentation]    Words, controls, a table, a page in sections, a form, an editor, and the Settings view.
     [Tags]    case:plasma/production/second-app
     Build The Tour
-    FOR    ${place}    IN    welcome    controls    table    sections    writing    settings
+    FOR    ${place}    IN    welcome    controls    table    sections    settings    list    pictures    drawing    waiting    form    writing
         Start Process    ${TOUR}    --show    ${place}    alias=${place}
         Sleep    2s
         Process Should Be Running    ${place}
@@ -72,18 +74,21 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     ...                into target/shots, and every screen is audited at the smallest, usual and largest
     ...                text for clipped text, small controls and missing VoiceOver names. Needs Xcode 26 or later.
     [Tags]    case:plasma/production/phone    case:plasma/production/second-app    case:plasma/production/markdown
+    ...    case:plasma/production/lists    case:plasma/production/images    case:plasma/production/custom    case:plasma/production/waiting
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
+    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
     ...    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
     ${r}=    Run Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}
-    ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-writing\=writing    tour-iphone-settings\=settings
+    ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
+    ...    tour-iphone-list\=list    tour-iphone-search\=list?silver alpine    tour-iphone-pictures\=pictures    tour-iphone-drawing\=drawing    tour-iphone-waiting\=working    tour-iphone-writing\=writing
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
-    FOR    ${name}    IN    welcome    markdown    controls    table    sections    writing    settings
+    FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings    list    search    pictures    drawing    waiting    writing
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
@@ -92,3 +97,17 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
 Build The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+
+Photograph What It Said
+    [Documentation]    A picture of what a command printed, for a test that opens no window. Without Google Chrome there is none.
+    [Arguments]    ${name}    ${command}    ${said}
+    ${there}=    Run Keyword And Return Status    File Should Exist    ${CHROME}
+    IF    not ${there}    RETURN
+    ${text}=    Evaluate    html.escape('$ ' + $command + '\\n' + $said)    modules=html
+    Create File    ${ROOT}/target/said/${name}.html    <meta charset="utf-8"><body style="margin:24px;background:#fff;color:#111"><pre style="font:15px/1.6 Menlo,monospace">${text}</pre>
+    Create Directory    ${SHOTS}
+    Remove File    ${SHOTS}/${name}.png
+    ${r}=    Run Process    ${CHROME}    --headless    --disable-gpu    --hide-scrollbars    --window-size\=720,400    --user-data-dir\=${ROOT}/target/said/chrome
+    ...    --screenshot\=${SHOTS}/${name}.png    file://${ROOT}/target/said/${name}.html    stderr=STDOUT    timeout=60s
+    File Should Exist    ${SHOTS}/${name}.png    ${r.stdout}
+    Log    <img src="${SHOTS}/${name}.png" width="720">    html=yes

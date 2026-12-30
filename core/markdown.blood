@@ -47,7 +47,7 @@ fn address_of(l: str, p: Inline) -> str {
     inside[..end].clone().replace("<", "").clone().replace(">", "").clone()
 }
 /// Only what a browser should open: never a file or another app.
-fn opens(address: str) -> bool { address.starts_with("https://") || address.starts_with("http://") || address.starts_with("mailto:") }
+fn leads_out(address: str) -> bool { address.starts_with("https://") || address.starts_with("http://") || address.starts_with("mailto:") }
 
 /// The words of a paragraph, without its signs.
 pub fn words_of(l: str) -> Vec<Words> {
@@ -67,7 +67,7 @@ pub fn words_of(l: str) -> Vec<Words> {
             match p.kind {
                 .Strong => w.bold = true, .Emphasis => w.italic = true, .Strike => w.strike = true, .Code => w.code = true
                 .Address => w.link = l[p.from..p.to].clone()
-                .Link | .Image => { let to = address_of(l, p); if opens(to) { w.link = to } }
+                .Link | .Image => { let to = address_of(l, p); if leads_out(to) { w.link = to } }
             }
         }
         if sign { continue }
@@ -103,7 +103,7 @@ fn close(mut out: Vec<View>, mut o: Open, pictures: Vec<(str, str)>) {
             let file: str = ""
             for x in pictures { if x.0 == to { file = x.1.clone() } }
             if file != "" { out.push(.Picture { file, spoken: .Says { text: if said == "" { "A picture" } else { said } } }) } else {
-                out.push(.Rich { words: [Words { text: "Picture: ${if said == "" { to } else { said }}", link: if opens(to) { to } else { "" } }], style: .Body, color: .Label })
+                out.push(.Rich { words: [Words { text: "Picture: ${if said == "" { to } else { said }}", link: if leads_out(to) { to } else { "" } }], style: .Body, color: .Label })
             }
         } else { out.push(.Rich { words: words_of(o.words), style: .Body, color: .Label }) }
     }

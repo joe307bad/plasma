@@ -1,16 +1,26 @@
 /// The Plasma Tour on a Mac. `--show PLACE` opens at a place in the sidebar, such as `table`.
 namespace tour.mac
 
+@target(os: "macos")
+priv extern service Hooks { @c_symbol("tour_work") fn work_cb() -> std.ffi.CFn<fn(plasma.mac.Obj, plasma.mac.Sel, plasma.mac.Obj)> }
+
+/// The slow work, on a thread of its own: it only tells the app how it goes.
+@c_fn("tour_work") pub fn work(_this: plasma.mac.Obj, _cmd: plasma.mac.Sel, job: plasma.mac.Obj) {
+    provide { plasma.mac.Kit } { tour.count_primes(|| -> bool { plasma.mac.wanted(job) }, |m: plasma.Msg| { plasma.mac.tell(m) }) }
+}
+
 pub fn main() {
-    provide { std.sys.Host, plasma.mac.Kit } {
-        let first = tour.Model {}
+    provide { std.sys.Host, plasma.mac.Kit, Hooks } {
+        // In a bundle's resources, or beside the program.
+        let first = tour.Model { files: "${plasma.mac.app_folder()}/records" }
         let argv = std.os.args()
         if argv.len() == 2 && argv[0] == "--show" { first.go(argv[1]) }
         plasma.mac.run<tour.Model>(tour.NAME, first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
             // A field's text is read where the app is drawn.
             if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
             if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
             tour.on(mut m, msg)
-        })
+        }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }))
     }
 }

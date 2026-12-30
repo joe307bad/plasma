@@ -1,11 +1,8 @@
-# Every push to main and pull request, on Linux: the tests and the refusals, which need no Mac.
+# By hand only, on Linux: the tests and the refusals, which need no Mac. Garden runs the tests.
 # What needs a Mac (the renderers, the tour, the use cases) runs on one before a release:
 # see tools/release.sh.
 name: ci
-on:
-  push: { branches: [main] }
-  pull_request:
-  workflow_dispatch:
+on: { workflow_dispatch: }
 concurrency: { group: "ci-${{ github.head_ref || github.run_id }}", cancel-in-progress: true }
 permissions: { contents: read }
 

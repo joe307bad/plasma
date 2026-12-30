@@ -1,0 +1,29 @@
+/// Slow work, beside the screen: see `plasma.Screen.work`.
+namespace plasma.phone
+
+/// Which work this is: the message in the screen's `work`.
+pub fn job_of(job: Obj) -> plasma.Msg needs { Kit } { unpacked(job) }
+
+/// Whether the app still wants this work. Look now and then, and stop when it doesn't.
+pub fn wanted(this: Obj, job: Obj) -> bool needs { Kit } {
+    let pool = Kit.pool_push()
+    let yes = if Kit.attached(this, Kit.sel(c"plasmaWork")) is .Some(now) { Kit.value(now) == Kit.value(job) } else { false }
+    Kit.pool_pop(pool)
+    yes
+}
+
+/// Has the app told `m`, as if something had been pressed. From any thread.
+pub fn tell(this: Obj, m: plasma.Msg) needs { Kit } {
+    let pool = Kit.pool_push()
+    Kit.on_main(this, Kit.sel(c"plasmaPress:"), packed(m), false)
+    Kit.pool_pop(pool)
+}
+
+/// Starts the work a screen asks for, once, and has what isn't asked for any more stop.
+fn begin_work(this: Obj, now: Option<plasma.Msg>) needs { Kit } {
+    let before: Option<plasma.Msg> = if Kit.attached(this, Kit.sel(c"plasmaWork")) is .Some(n) { .Some(unpacked(n)) } else { .None }
+    if now == before { return }
+    // Read from another thread, so this one association is atomic.
+    Kit.attach(this, Kit.sel(c"plasmaWork"), if now is .Some(m) { .Some(packed(m)) } else { .None }, 0x301)
+    if now is .Some(m) { if Kit.responds(this, Kit.sel(c"plasmaWork:")) { Kit.beside(this, Kit.sel(c"plasmaWork:"), packed(m)) } }
+}

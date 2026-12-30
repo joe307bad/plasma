@@ -303,7 +303,7 @@ fn build(out: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.I
     let shots = Shots {}
     // Each picture has a Dark Mode version, NAME-dark, shown when the page is dark.
     let names: Vec<str> = []
-    for name in ["tour-table", "tour-controls", "tour-settings", "tour-sections", "tour-iphone-welcome", "tour-iphone-controls", "tour-iphone-table", "tour-iphone-sections", "tour-iphone-settings", "tour-toast", "tour-iphone-toast"] {
+    for name in ["tour-table", "tour-controls", "tour-settings", "tour-sections", "tour-iphone-welcome", "tour-iphone-controls", "tour-iphone-table", "tour-iphone-sections", "tour-iphone-settings", "tour-toast", "tour-iphone-toast", "tour-ipad-table", "tour-ipad-settings"] {
         names.push(name.clone()); names.push("$name-dark")
     }
     for name in names {

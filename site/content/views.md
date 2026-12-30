@@ -80,24 +80,75 @@ A row that leads to more about what it names, with a chevron. It is how an iPhon
 ## Fields and editors
 
 ```blood
-.Field { label: "Your Name", value: m.name.clone(), hint: "Ada" }
-.Editor { label: "Acceptance Criteria", name: "criteria", value: m.criteria.clone(), draft: .Some(plasma.Msg { kind: DRAFT }), pictures: [] }
+.Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
+.Field { label: "Email", value: e.email.clone(), hint: "ada@example.com", kind: .Email }
+.Editor { label: "Notes", value: e.notes.clone() }
+.Editor { label: "Criteria", value: m.criteria.clone(), name: "criteria", draft: .Some(plasma.Msg { kind: DRAFT }) }
 ```
 
-A field is one line; an editor is several, in Markdown. A screen has one of either at most. What it holds is read when something is pressed: on a Mac with `plasma.mac.typed()`, on an iPhone with `plasma.phone.typed(this)`. The tour reads it like this:
+A field is one line; an editor is several, in Markdown. A screen can have any number of them, each with its own name. `kind` says what is typed, which decides an iPhone's keyboard and what the system offers to fill in: `.Words`, `.Name`, `.Email`, `.Web` for addresses and code, which is the default, or `.Secret`, which hides it.
+
+What a field holds is read by its name when something is pressed: on a Mac with `plasma.mac.typed_in("Title")`, on an iPhone with `plasma.phone.typed_in(this, "Title")`. The tour says which fields a message needs, and reads them where it is drawn:
 
 ```blood
-if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
+for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
+tour.on(mut m, msg)
 ```
 
-The editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) to Apple's own text views: its toolbar, its keys on a Mac, text that looks like what it says while its signs stay visible, lists that go on by themselves, a preview, side by side, full screen, and a line that counts lines and words. Its rules are plain functions in [`core/edit.blood`](https://github.com/joe307bad/plasma/blob/main/core/edit.blood), such as `plasma.act(typing, .Bold)`.
+What somebody typed stays while the rest of the screen changes, such as when a switch is turned. Two things end that:
 
-- `name` says what is being written. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is only what it began with. Give each text its own name.
+- **The app reads the field.** From then on the text is the app's to keep: drawn again, the field shows the `value` it is given. So keep what you read in the model, also when it isn't right yet.
+- **The app gives it something else**: another `value`, or for the whole screen another `draft` number, which starts every field afresh. The tour's Clear button does that.
+
+![The tour's form on a Mac](shot:tour-form)
+![The same form on an iPhone](shot:tour-iphone-form)
+
+## The editor
+
+The editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) to Apple's own text views: its toolbar, its keys on a Mac, text that looks like what it says while its signs stay visible, lists that go on by themselves, a preview, side by side, full screen, and a line that counts lines and words. Its rules are plain functions in [`core/edit.blood`](https://github.com/joe307bad/plasma/blob/main/core/edit.blood), such as `plasma.act(written, .Bold)`.
+
+- `name` says what is being written, when that is something the app keeps as it is typed. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is only what it began with. Give each text its own name. Without one the editor is like any other field. In a sheet on a Mac it can't fill the window, and the sheet is wider for it.
 - `draft` is sent each time there is something new to keep. Read it with `typed()`, store it, and say so with `autosaved()`, which puts the time below the editor. On a Mac the screen isn't drawn again for it.
 
 ```blood
 if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
 ```
+
+## Menus and dates
+
+```blood
+.Menu { label: "Repeat", options: ["Never", "Every Day", "Every Week"], chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
+.Date { label: "Ends", value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
+```
+
+A menu is for one of any number of options; for up to five short ones, segments show them all at once. Choosing sends the option's number as `arg`. A date is a day without a time, from the system's calendar or typed. It sends the day's number, which `plasma.Day.from_number` turns back into a `Day`; `least` and `most` keep it in a range.
+
+`Day.new(2027, 1, 15)` is a day, and a day that doesn't exist is refused. `parts()` gives its year, month and day, and `iso()` and `Day.from_iso` write and read `2027-01-15`.
+
+## Sheets
+
+```blood
+if m.inviting {
+    s.sheet = .Some(plasma.Sheet.new("Add Guest", [
+        plasma.View.Field { label: "Name", value: "", hint: "Ada Lovelace", kind: .Name }
+        plasma.View.Menu { label: "Comes as", options: roles, chosen: m.role, message: plasma.Msg { kind: ROLE } }
+    ], plasma.Button.new("Add", plasma.Msg { kind: INVITED }), plasma.Msg { kind: NOT_NOW }))
+}
+```
+
+A screen's `sheet` asks for a few things before the app goes on. It takes a title, what it asks, the button that goes on, and what Cancel sends: a sheet without a way out doesn't compile. It is up for as long as the screen has it, so the app takes it away when one of the two messages arrives. Its fields are read like any others.
+
+![A sheet in the tour on a Mac](shot:tour-sheet)
+![The same sheet on an iPhone](shot:tour-iphone-sheet)
+
+## Alerts
+
+```blood
+s.alert = .Some(plasma.Alert.tells("The event needs a title", "Everyone who is invited sees it.", plasma.Msg { kind: UNDERSTOOD }))
+s.alert = .Some(plasma.Alert.asks("Save without guests?", "You can add guests later.", plasma.Button.new("Save", plasma.Msg { kind: SAVE_ANYWAY }), plasma.Msg { kind: UNDERSTOOD }))
+```
+
+`Alert.tells` has only OK. `Alert.asks` has a button that goes on, and Cancel. Either stands over the screen and its sheet until it is answered. For what can't be undone, use [`Button.destructive`](/buttons/), which asks by itself.
 
 ## Links and Fold
 
@@ -154,6 +205,55 @@ Stages something goes through, side by side where there is room. Each has a name
 ```
 
 A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed. Without the file yet, the view says so in words.
+
+A Mac program that isn't bundled has no resources folder; the tour's pictures are then beside it, in `records`.
+
+![A large JPEG and a small PNG in the tour](shot:tour-pictures)
+
+## Lists
+
+```blood
+let items: Vec<plasma.Item> = [plasma.Item { title: plant_name(i), note: "No. ${i + 1}", message: plasma.Msg { kind: PLANT, arg: i } } for i in 0..10000]
+s.body.push(.List { label: "Plants", hint: "Search Plants", items, chosen: m.plant })
+```
+
+A long list, with a search over it. Only the lines in sight are built, so 10,000 scroll as ten do. Searching finds the lines that have the words in their title or note, whatever their case and accents, without the app doing anything; an empty `hint` leaves the search out. Choosing a line sends its message, and `chosen` is the line that is marked.
+
+A list scrolls by itself and fills the rest of the page, so it comes last on its screen, and there is one at most. It keeps its place and its search when the screen is drawn again. A Mac draws it with `NSTableView` and `NSSearchField`, an iPhone with `UITableView` and `UISearchController`. For a few lines with columns to compare, use a [table](/tables/).
+
+![Ten thousand plants on a Mac](shot:tour-list)
+![The same list on an iPhone](shot:tour-iphone-list)
+
+## Drawings
+
+```blood
+.Drawing { spoken: .Says { text: "Kilometres walked: 4 on Monday, 7 on Tuesday" }, shapes: [
+    .Box { at: plasma.Point { x: 0.1, y: 0.6 }, wide: 0.2, high: 0.3, color: .Accent }
+    .Line { points: [plasma.Point { x: 0.0, y: 0.9 }, plasma.Point { x: 1.0, y: 0.9 }], thick: 1.0, color: .Secondary }
+    .Words { text: "Mon", at: plasma.Point { x: 0.2, y: 0.95 }, color: .Secondary }
+] }
+```
+
+Something of the app's own, such as a chart. It is made of lines, filled areas, boxes, dots and words. Places and sizes are parts of the drawing, from 0 to 1, with `y` from the top, so it fits any width. Colours are the same [tokens](/tokens/#colours) as everywhere, and change with Dark Mode.
+
+`spoken` says what the drawing shows, as VoiceOver can't read shapes. The audit reports a shape that leaves the frame. On an iPhone the words stop growing at the largest ordinary text size, where they would run into each other, so say in `spoken` or in text what matters.
+
+![Charts the tour draws itself, on a Mac](shot:tour-drawing)
+![The same on an iPhone](shot:tour-iphone-drawing)
+
+## Progress and slow work
+
+```blood
+.Progress { label: "Counting", part: .Some(0.32), reads: "32%, 270000 found" }
+s.work = .Some(plasma.Msg { kind: WORK, arg: m.runs })
+```
+
+`Progress` is how far something is, from 0 to 1, or `.None` when that isn't known, which shows a spinner. When only that has changed, Plasma moves the bar and leaves the rest of the screen alone.
+
+A screen's `work` asks for slow work. Plasma runs it once on another thread, so the screen goes on answering, and tells it to stop when the screen's `work` is something else or `.None`. Keep asking for it on every screen where it should go on. The audit reports a screen whose work shows neither progress, nor a live dot, nor a toast. [Mac](/mac/#slow-work) and [iPhone](/iphone/#slow-work) show how an app hands Plasma its work.
+
+![Counting primes while the rest of the screen answers](shot:tour-waiting)
+![The same on an iPhone](shot:tour-iphone-waiting)
 
 ## Something happening now
 

@@ -38,6 +38,9 @@ Making two `Primary` values and using one is refused, because the other is never
 | `places`, `selected` | `Vec<Place>`, `u64` | The sidebar, and which place is open |
 | `tools` | `Vec<Button>` | Other toolbar buttons, five at most |
 | `body` | `Vec<View>` | The content, from top to bottom |
+| `draft` | `u64` | Another number starts what is typed in the fields afresh: see [Fields and editors](/views/#fields-and-editors) |
+| `sheet` | `Option<Sheet>` | Asks for a few things over the screen: see [Sheets](/views/#sheets) |
+| `alert` | `Option<Alert>` | Asks or tells one thing: see [Alerts](/views/#alerts) |
 
 ## The body
 

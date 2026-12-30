@@ -20,11 +20,50 @@ pub extern service Calls {
     fn attached(o: Obj, key: Sel) -> Option<Obj> = "objc_getAssociatedObject"
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("count") fn count(a: Obj) -> u64
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("row") fn row(path: Obj) -> i64
     @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+    // A list's lines.
+    @objc("section") fn part_of(path: Obj) -> i64
+    @objc("addObject:") fn push(a: Obj, o: Obj)
+    @objc("numberWithUnsignedLongLong:") fn number(c: Obj, n: u64) -> Obj
+    @objc("unsignedLongLongValue") fn value(n: Obj) -> u64
+    @objc("dequeueReusableCellWithIdentifier:") fn used_cell(t: Obj, name: Obj) -> Option<Obj>
+    @objc("initWithStyle:reuseIdentifier:") fn init_cell(c: Obj, style: i64, name: Obj) -> Obj
+    @objc("defaultContentConfiguration") fn cell_content(c: Obj) -> Obj
+    @objc("setContentConfiguration:") fn set_cell_content(c: Obj, content: Obj)
+    @objc("setText:") fn set_text(o: Obj, t: Obj)
+    @objc("setSecondaryText:") fn set_note(o: Obj, t: Option<Obj>)
+    @objc("setAccessoryType:") fn set_accessory(c: Obj, kind: i64)
+    @objc("deselectRowAtIndexPath:animated:") fn deselect(t: Obj, path: Obj, animated: bool)
+    @objc("reloadData") fn reload(t: Obj)
+    @objc("searchBar") fn search_bar(s: Obj) -> Obj
+    @objc("text") fn text(o: Obj) -> Option<Obj>
+    @objc("length") fn length(s: Obj) -> u64
+    @objc("localizedStandardContainsString:") fn has_text(s: Obj, part: Obj) -> bool
+    @objc("stringByAppendingString:") fn and_text(s: Obj, more: Obj) -> Obj
+    @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    // A drawing's shapes.
+    @objc("bounds") fn bounds(v: Obj) -> Rect
+    @objc("doubleValue") fn decimal_of(n: Obj) -> f64
+    @objc("size") fn size_of(text: Obj) -> Size
+    @objc("drawAtPoint:") fn write_at(text: Obj, move at: Size)
+    @objc("set") fn use_color(c: Obj)
+    @objc("colorWithAlphaComponent:") fn faint(c: Obj, a: f64) -> Obj
+    @objc("bezierPath") fn new_path(c: Obj) -> Obj
+    @objc("bezierPathWithRoundedRect:cornerRadius:") fn rounded(c: Obj, move r: Rect, points: f64) -> Obj
+    @objc("bezierPathWithOvalInRect:") fn oval(c: Obj, move r: Rect) -> Obj
+    @objc("moveToPoint:") fn move_to(p: Obj, move to: Size)
+    @objc("addLineToPoint:") fn line_to(p: Obj, move to: Size)
+    @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
+    @objc("setLineJoinStyle:") fn set_join(p: Obj, style: i32)
+    @objc("setLineCapStyle:") fn set_ends(p: Obj, style: i32)
+    @objc("fill") fn fill(p: Obj)
+    @objc("stroke") fn stroke(p: Obj)
 }
+@derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
 
 @target(os: "macos")
 pub extern service Kit {
@@ -53,6 +92,7 @@ pub extern service Kit {
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
     @objc("UTF8String") fn utf8(s: Obj) -> std.ffi.CStr
     @objc("mainBundle") fn bundle(c: Obj) -> Obj
@@ -83,6 +123,25 @@ pub extern service Kit {
     @objc("absoluteString") fn address(u: Obj) -> Obj
     @objc("setViewControllers:") fn set_roots(t: Obj, all: Obj)
     @objc("viewControllers") fn roots(t: Obj) -> Obj
+    @objc("currentDevice") fn device(c: Obj) -> Obj
+    @objc("userInterfaceIdiom") fn idiom(d: Obj) -> i64
+    @objc("initWithStyle:") fn init_split(s: Obj, style: i64) -> Obj
+    @objc("setViewController:forColumn:") fn set_column(s: Obj, c: Obj, column: i64)
+    @objc("setPreferredDisplayMode:") fn set_display(s: Obj, mode: i64)
+    @objc("setPreferredSplitBehavior:") fn set_behavior(s: Obj, how: i64)
+    @objc("displayMode") fn display(s: Obj) -> i64
+    @objc("isCollapsed") fn is_collapsed(s: Obj) -> bool
+    @objc("showColumn:") fn show_column(s: Obj, column: i64)
+    @objc("sidebarCellConfiguration") fn sidebar_content(c: Obj) -> Obj
+    @objc("listSidebarCellConfiguration") fn sidebar_backing(c: Obj) -> Obj
+    @objc("setBackgroundConfiguration:") fn set_cell_backing(c: Obj, b: Obj)
+    @objc("setSeparatorStyle:") fn set_lines_between(t: Obj, style: i64)
+    @objc("clearColor") fn color_clear(c: Obj) -> Obj
+    @objc("readableContentGuide") fn readable(v: Obj) -> Obj
+    @objc("indexPathForRow:inSection:") fn path_of(c: Obj, row: i64, section: i64) -> Obj
+    @objc("indexPathForSelectedRow") fn selected_path(t: Obj) -> Option<Obj>
+    @objc("selectRowAtIndexPath:animated:scrollPosition:") fn select(t: Obj, path: Obj, animated: bool, at: i64)
+    @objc("tableView:didSelectRowAtIndexPath:") fn tell_chosen(delegate: Obj, t: Obj, path: Obj)
     @objc("setSelectedIndex:") fn set_tab(t: Obj, i: u64)
     @objc("initWithTitle:image:tag:") fn init_tab(i: Obj, title: Obj, image: Option<Obj>, tag: i64) -> Obj
     @objc("tabBar") fn tab_bar(t: Obj) -> Obj
@@ -226,6 +285,15 @@ pub extern service Kit {
     @objc("setDuration:") fn set_duration(a: Obj, seconds: f64)
     @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
+    fn ellipse(move r: Rect, change: Option<Obj>) -> Obj = "CGPathCreateWithEllipseInRect"
+    fn free_path(p: Obj) = "CGPathRelease"
+    @objc("setPath:") fn set_path(l: Obj, p: Obj)
+    @objc("setLineWidth:") fn set_stroke(l: Obj, points: f64)
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
+    @objc("setFillColor:") fn set_filling(l: Obj, c: Option<Obj>)
+    @objc("setStrokeEnd:") fn set_stroke_end(l: Obj, part: f64)
+    @objc("setLineCap:") fn set_cap(l: Obj, name: Obj)
+    @objc("setBeginTime:") fn set_begin(a: Obj, seconds: f64)
     @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj
     @objc("CGColor") fn cg_color(c: Obj) -> Obj
     @objc("setFrame:") fn set_layer_frame(l: Obj, move r: Rect)
@@ -250,7 +318,6 @@ pub extern service Kit {
     @objc("setAttributedText:") fn set_rich(o: Obj, text: Obj)
     @objc("setAttributedTitle:") fn set_rich_title(look: Obj, text: Obj)
     @objc("configurationWithPointSize:") fn symbol_points(c: Obj, points: f64) -> Obj
-    @objc("clearColor") fn color_clear(c: Obj) -> Obj
     @objc("quaternarySystemFillColor") fn color_fill(c: Obj) -> Obj
     @objc("linkColor") fn color_link(c: Obj) -> Obj
     @objc("setEditable:") fn set_editable(t: Obj, yes: bool)
@@ -266,10 +333,9 @@ pub extern service Kit {
     @objc("setSmartQuotesType:") fn set_smart_quotes(t: Obj, kind: i64)
     @objc("setSmartDashesType:") fn set_smart_dashes(t: Obj, kind: i64)
     @objc("setSpellCheckingType:") fn set_spelling(t: Obj, kind: i64)
-    @objc("setKeyboardDismissMode:") fn set_dismissing(s: Obj, mode: i64)
     @objc("setDelegate:") fn set_delegate_none(t: Obj, d: Option<Obj>)
     @objc("selectedRange") fn selected(t: Obj) -> Stretch
-    @objc("setSelectedRange:") fn select(t: Obj, move at: Stretch)
+    @objc("setSelectedRange:") fn select_text(t: Obj, move at: Stretch)
     @objc("scrollRangeToVisible:") fn reveal(t: Obj, move at: Stretch)
     @objc("markedTextRange") fn composing(t: Obj) -> Option<Obj>
     @objc("beginningOfDocument") fn first_place(t: Obj) -> Obj
@@ -288,8 +354,6 @@ pub extern service Kit {
     @objc("setAttributes:range:") fn set_look(s: Obj, how: Obj, move at: Stretch)
     @objc("setTypingAttributes:") fn set_typing(t: Obj, how: Obj)
     @objc("setAccessibilityViewIsModal:") fn set_modal(v: Obj, yes: bool)
-    @objc("keyboardLayoutGuide") fn keyboard(v: Obj) -> Obj
-    @objc("setUsesBottomSafeArea:") fn set_guide_safe(g: Obj, yes: bool)
     @objc("scrollRectToVisible:animated:") fn show_part(s: Obj, move r: Rect, moving: bool)
     @objc("frame") fn place_of(v: Obj) -> Rect
     @objc("becomeFirstResponder") fn take_focus(v: Obj) -> bool
@@ -310,11 +374,87 @@ pub extern service Kit {
     @objc("setValue:") fn set_step(s: Obj, v: f64)
     @objc("value") fn step_value(s: Obj) -> f64
     @objc("setStepValue:") fn set_step_by(s: Obj, v: f64)
+
+    fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
+    @c_symbol("plasma_phone_list_parts") fn list_parts_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
+    @c_symbol("plasma_phone_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
+    @c_symbol("plasma_phone_list_title") fn list_title_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>
+    @c_symbol("plasma_phone_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>
+    @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_phone_list_search") fn list_search_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    fn add_parts(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_title(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @objc("reloadData") fn reload(t: Obj)
+    @objc("dataSource") fn source_of(t: Obj) -> Obj
+    @objc("setKeyboardDismissMode:") fn set_keyboard_away(s: Obj, how: i64)
+    @objc("setSelectionStyle:") fn set_choosing(c: Obj, style: i64)
+    @objc("initWithSearchResultsController:") fn init_search(s: Obj, results: Option<Obj>) -> Obj
+    @objc("setObscuresBackgroundDuringPresentation:") fn set_dims(s: Obj, yes: bool)
+    @objc("setSearchResultsUpdater:") fn set_hears(s: Obj, who: Obj)
+    @objc("updateSearchResultsForSearchController:") fn search_again(source: Obj, s: Obj)
+    @objc("searchBar") fn search_bar(s: Obj) -> Obj
+    @objc("setSearchController:") fn set_search(i: Obj, s: Option<Obj>)
+    @objc("setHidesSearchBarWhenScrolling:") fn set_search_hides(i: Obj, yes: bool)
+    @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    @objc("preferredContentSizeCategory") fn text_size(app: Obj) -> Obj
+    @objc("traitCollectionWithPreferredContentSizeCategory:") fn traits_at(c: Obj, size: Obj) -> Obj
+    @objc("preferredFontForTextStyle:compatibleWithTraitCollection:") fn font_at(c: Obj, style: Obj, traits: Obj) -> Obj
+    @objc("respondsToSelector:") fn responds(o: Obj, s: Sel) -> bool
+    @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
+    @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
+    @objc("allKeys") fn keys(d: Obj) -> Obj
+    @objc("isFirstResponder") fn has_focus(v: Obj) -> bool
+    @objc("setSecureTextEntry:") fn set_secret(f: Obj, yes: bool)
+    @objc("setTextContentType:") fn set_offers(f: Obj, kind: Obj)
+    @objc("keyboardLayoutGuide") fn keyboard_edge(v: Obj) -> Obj
+    @objc("setUsesBottomSafeArea:") fn set_edge_safe(g: Obj, yes: bool)
+    @objc("setDatePickerMode:") fn set_picker_mode(d: Obj, mode: i64)
+    @objc("setPreferredDatePickerStyle:") fn set_picker_style(d: Obj, style: i64)
+    @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
+    @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
+    @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)
+    @objc("dateWithTimeIntervalSince1970:") fn date_of(c: Obj, seconds: f64) -> Obj
+    @objc("timeIntervalSince1970") fn seconds_of(d: Obj) -> f64
+    @objc("setDate:") fn set_date(d: Obj, date: Obj)
+    @objc("date") fn date(d: Obj) -> Obj
+    @objc("setMinimumDate:") fn set_first_date(d: Obj, date: Obj)
+    @objc("setMaximumDate:") fn set_last_date(d: Obj, date: Obj)
+    @objc("setMenu:") fn set_menu(b: Obj, m: Obj)
+    @objc("setShowsMenuAsPrimaryAction:") fn set_menu_opens(b: Obj, yes: bool)
+    @objc("menuWithTitle:children:") fn menu(c: Obj, title: Obj, items: Obj) -> Obj
+    @objc("actionWithTitle:image:identifier:handler:") fn menu_item(c: Obj, title: Obj, image: Option<Obj>, name: Option<Obj>, then: Obj) -> Obj
+    @objc("setState:") fn set_state(i: Obj, state: i64)
+    @objc("alertControllerWithTitle:message:preferredStyle:") fn alert(c: Obj, title: Obj, detail: Obj, style: i64) -> Obj
+    @objc("actionWithTitle:style:handler:") fn answer(c: Obj, title: Obj, style: i64, then: Obj) -> Obj
+    @objc("performWithSender:target:") fn choose(i: Obj, sender: Option<Obj>, target: Option<Obj>)
+    @objc("addAction:") fn add_answer(a: Obj, answer: Obj)
+    @objc("setPreferredAction:") fn set_main_answer(a: Obj, answer: Obj)
+    @objc("presentViewController:animated:completion:") fn present(over: Obj, c: Obj, animated: bool, then: Option<Obj>)
+    @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: Obj, animated: bool, then: Option<Obj>)
+    @objc("setModalInPresentation:") fn set_stays(c: Obj, yes: bool)
+    @objc("setLeftBarButtonItem:") fn set_left_button(i: Obj, b: Obj)
+    @objc("rootViewController") fn root(w: Obj) -> Obj
+    @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
+    @objc("bytes") fn bytes(d: Obj) -> u64
+    fn block(b: Block) -> Obj = "_Block_copy"
+    @c_symbol("plasma_phone_answer") fn answer_cb() -> std.ffi.CFn<fn(Obj, Obj)>
 }
+
+/// A C block, which UIKit's menus and alerts call when something is chosen. It captures nothing: what
+/// was chosen carries what it means. `_Block_copy` makes one that lasts from this, whose size `Shape` says.
+@derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj)>, shape: u64 }
+@derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
 
 /// Every class named here ships with iOS 26.
 fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }
-fn make(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.init(Kit.alloc(class(name))) }
+fn make(name: std.ffi.CStr) -> Obj needs { Kit } { ours(Kit.init(Kit.alloc(class(name)))) }
+/// Lets go of what was just made with `alloc`, once UIKit is done with this event: by then what it was given to keeps it.
+/// Everything from `alloc` goes through here, or it would stay in memory for good.
+fn ours(o: Obj) -> Obj needs { Kit } { Kit.autorelease(o) }
 
 fn str_of(text: str) -> Obj needs { Kit } {
     let end = std.bytes.find_byte(text, 0, text.len(), 0)

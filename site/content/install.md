@@ -25,7 +25,7 @@ blood build tour.mac.main -o target/tour-mac
 target/tour-mac
 ```
 
-`target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table` and `sections`.
+`target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table`, `sections`, `list`, `pictures`, `drawing` and `waiting`. Its pictures come with a bundle; without one, copy them beside the program: `mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/icon.png target/records`.
 
 ![The tour's controls on a Mac: a counter with a stepper and a meter, and a greeting form](shot:tour-controls)
 ![The tour's controls on an iPhone](shot:tour-iphone-controls)
@@ -33,7 +33,7 @@ target/tour-mac
 With Xcode 26, the same tour runs in the iPhone simulator:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots controls=controls
 ```
 
@@ -79,6 +79,15 @@ Package {
 `allow_ffi` lets `plasma.mac` call AppKit, and `allow_callbacks` names the functions AppKit calls back: a table's rows, the toolbar's items and links opened from elsewhere. Blood refuses to build until both are granted, so no dependency reaches the system without your say. An iPhone app depends on `plasma.phone` the same way, with `path: "phone"` and:
 
 ```blood
-allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
+allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
+```
+
+A version after v0.0.8 also draws lists and drawings, so it calls more. With one, add these to the names above:
+
+```blood
+// plasma.mac
+"plasma_draw", "plasma_list_cell", "plasma_list_count"
+// plasma.phone
+"plasma_phone_draw", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title"
 ```
 

@@ -9,16 +9,16 @@ namespace plasma
 
 /// Text and what is selected in it, in bytes. Nothing selected is a cursor: `from` is `to`.
 @derive(Eq, Show)
-pub struct Typing { pub text: str, pub from: u64, pub to: u64 }
+pub struct Written { pub text: str, pub from: u64, pub to: u64 }
 
 /// What a button of the editor does. The last ones are about the editor, not its text.
 @derive(Copy, Eq, Show)
-pub enum Act { Bold, Italic, Strike, Heading, Bigger, Code, Quote, Bullets, Numbers, Checks, Clean, Link, Image, Table, Rule, Indent, Outdent, Preview, Side, Full, Guide, Undo, Redo, More }
+pub enum Edit { Bold, Italic, Strike, Heading, Bigger, Code, Quote, Bullets, Numbers, Checks, Clean, Link, Image, Table, Rule, Indent, Outdent, Preview, Side, Full, Guide, Undo, Redo, More }
 
 /// One button: the name VoiceOver says, its SF Symbol, and its key on a Mac, as EasyMDE has them.
 /// `mods` counts 1 for Shift and 2 for Option, besides Command.
 @derive(Eq, Show)
-pub struct Tool { pub act: Act, pub name: str, pub symbol: str, pub key: str = "", pub mods: u64 = 0 }
+pub struct Tool { pub act: Edit, pub name: str, pub symbol: str, pub key: str = "", pub mods: u64 = 0 }
 pub fn Tool.tip(t: Tool) -> str {
     if t.key == "" { return t.name.clone() }
     if t.key.starts_with("F") { return "${t.name} (${t.key})" }
@@ -265,10 +265,10 @@ fn add_run(mut out: Vec<Run>, mut last: Run, next: Run) {
 }
 
 /// Which buttons are pressed in: what the cursor is inside of.
-pub fn acts_on(t: Typing) -> Vec<Act> {
-    let out: Vec<Act> = []
+pub fn acts_on(t: Written) -> Vec<Edit> {
+    let out: Vec<Edit> = []
     let all = lines_of(t.text)
-    let pairs: Vec<(Kind, Act)> = [(.Strong, .Bold), (.Emphasis, .Italic), (.Strike, .Strike), (.Code, .Code), (.Link, .Link), (.Image, .Image)]
+    let pairs: Vec<(Kind, Edit)> = [(.Strong, .Bold), (.Emphasis, .Italic), (.Strike, .Strike), (.Code, .Code), (.Link, .Link), (.Image, .Image)]
     for p in pairs { if part_at(t.text, all, t.from, p.0) is .Some(_) { out.push(p.1) } }
     match all[line_no(all, t.from)].block {
         .Heading { .. } => out.push(.Heading), .Quote => out.push(.Quote), .Bullet => out.push(.Bullets), .Number { .. } => out.push(.Numbers), .Check { .. } => out.push(.Checks)
@@ -280,7 +280,7 @@ pub fn acts_on(t: Typing) -> Vec<Act> {
 /// How many lines and words there are, and the cursor's line and column, both counted from 0.
 @derive(Copy, Eq, Show)
 pub struct Counts { pub lines: u64, pub words: u64, pub line: u64, pub column: u64 }
-pub fn counts(t: Typing) -> Counts {
+pub fn counts(t: Written) -> Counts {
     let c = Counts { lines: 1, words: 0, line: 0, column: 0 }
     let inside = false
     for i in 0..t.text.len() {
@@ -299,31 +299,31 @@ pub fn Counts.text(c: Counts) -> str { "lines: ${c.lines}    words: ${c.words}  
 fn cut(text: str, from: u64, to: u64, with: str) -> str { "${text[..from]}$with${text[to..]}" }
 
 /// Puts signs around what is selected, which stays selected.
-fn around(t: Typing, open: str, close: str) -> Typing {
-    Typing { text: "${t.text[..t.from]}$open${t.text[t.from..t.to]}$close${t.text[t.to..]}", from: t.from + open.len(), to: t.to + open.len() }
+fn around(t: Written, open: str, close: str) -> Written {
+    Written { text: "${t.text[..t.from]}$open${t.text[t.from..t.to]}$close${t.text[t.to..]}", from: t.from + open.len(), to: t.to + open.len() }
 }
 /// Takes the signs of a part away again, and leaves what it says.
-fn unwrapped(t: Typing, p: Inline) -> Typing {
-    Typing { text: "${t.text[..p.from]}${t.text[p.from + p.open..p.to - p.close]}${t.text[p.to..]}", from: inner(p, t.from), to: inner(p, t.to) }
+fn unwrapped(t: Written, p: Inline) -> Written {
+    Written { text: "${t.text[..p.from]}${t.text[p.from + p.open..p.to - p.close]}${t.text[p.to..]}", from: inner(p, t.from), to: inner(p, t.to) }
 }
 fn inner(p: Inline, x: u64) -> u64 { if x >= p.to { x - p.open - p.close } else { std.num.max(std.num.min(x, p.to - p.close), p.from + p.open) - p.open } }
-fn toggled(t: Typing, kind: Kind, sign: str) -> Typing {
+fn toggled(t: Written, kind: Kind, sign: str) -> Written {
     if part_at(t.text, lines_of(t.text), t.from, kind) is .Some(p) { return unwrapped(t, p) }
     // Signs of the same kind inside what is selected would end it early.
     let chosen = t.text[t.from..t.to].clone().replace(sign, "").clone()
     if sign == "**" { chosen = chosen.replace("__", "") }
     if sign == "*" { chosen = chosen.replace("_", "") }
-    around(Typing { text: cut(t.text, t.from, t.to, chosen), from: t.from, to: t.from + chosen.len() }, sign, sign)
+    around(Written { text: cut(t.text, t.from, t.to, chosen), from: t.from, to: t.from + chosen.len() }, sign, sign)
 }
 
 /// The lines that are selected. One whose very beginning is the end of the selection isn't.
-fn chosen_lines(t: Typing, all: Vec<LineAt>) -> (u64, u64) {
+fn chosen_lines(t: Written, all: Vec<LineAt>) -> (u64, u64) {
     let (a, z) = (line_no(all, t.from), line_no(all, t.to))
     (a, if z > a && t.to == all[z].from { z - 1 } else { z })
 }
 /// Changes the beginnings of lines: `change` answers how many bytes to take away after the spaces
 /// at a line's start, and what to put there. What was selected stays so.
-fn each_line(t: Typing, a: u64, z: u64, all: Vec<LineAt>, change: |LineAt, u64| -> (u64, str)) -> Typing {
+fn each_line(t: Written, a: u64, z: u64, all: Vec<LineAt>, change: |LineAt, u64| -> (u64, str)) -> Written {
     let out = t.clone()
     let (off, n): (i64, u64) = (0, 0)
     for i in a..z + 1 {
@@ -344,7 +344,7 @@ fn each_line(t: Typing, a: u64, z: u64, all: Vec<LineAt>, change: |LineAt, u64| 
 
 /// Larger numbers of signs are smaller headings. `Heading` goes from none to the largest and on to the
 /// smallest, then to none again; `Bigger` the other way.
-fn headed(t: Typing, bigger: bool) -> Typing {
+fn headed(t: Written, bigger: bool) -> Written {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     each_line(t, a, z, all, |l: LineAt, _n: u64| -> (u64, str) {
@@ -355,7 +355,7 @@ fn headed(t: Typing, bigger: bool) -> Typing {
 }
 
 /// Makes the selected lines headings of one size, or plain again if they are.
-pub fn heading_to(t: Typing, level: u64) -> Typing {
+pub fn heading_to(t: Written, level: u64) -> Written {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     each_line(t, a, z, all, |l: LineAt, _n: u64| -> (u64, str) {
@@ -367,8 +367,8 @@ pub fn heading_to(t: Typing, level: u64) -> Typing {
 /// The bullet this text uses, or a star.
 fn bullet_of(text: str, all: Vec<LineAt>) -> str { for l in all { if l.block == .Bullet || l.block is .Check { .. } { return text[l.from + l.indent..l.from + l.indent + 1].clone() } }; "*" }
 
-fn is_so(l: LineAt, as: Act) -> bool { match l.block { .Quote => as == .Quote, .Bullet => as == .Bullets, .Number { .. } => as == .Numbers, .Check { .. } => as == .Checks, _ => false } }
-fn listed(t: Typing, as: Act) -> Typing {
+fn is_so(l: LineAt, as: Edit) -> bool { match l.block { .Quote => as == .Quote, .Bullet => as == .Bullets, .Number { .. } => as == .Numbers, .Check { .. } => as == .Checks, _ => false } }
+fn listed(t: Written, as: Edit) -> Written {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     // Taken away only when all of them are so.
@@ -382,13 +382,13 @@ fn listed(t: Typing, as: Act) -> Typing {
     })
 }
 
-fn cleaned(t: Typing) -> Typing {
+fn cleaned(t: Written) -> Written {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     each_line(t, a, z, all, |l: LineAt, _n: u64| -> (u64, str) { (if l.block == .Code || l.block == .Fence || l.block == .Rule { 0 } else { l.sign }, "") })
 }
 
-fn coded(t: Typing) -> Typing {
+fn coded(t: Written) -> Written {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     if part_at(t.text, all, t.from, .Code) is .Some(p) { return unwrapped(t, p) }
@@ -410,12 +410,12 @@ fn coded(t: Typing) -> Typing {
     }
     if a == z && !(t.from == t.to && t.from == all[a].from) { return around(t, "`", "`") }
     let (from, to) = (all[a].from, all[z].to)
-    Typing { text: "${t.text[..from]}```\n${t.text[from..to]}\n```${t.text[to..]}", from: from + 4, to: to + 4 }
+    Written { text: "${t.text[..from]}```\n${t.text[from..to]}\n```${t.text[to..]}", from: from + 4, to: to + 4 }
 }
 
 /// Moves items a level in or out: to where what the item before it says begins, or back to where an
 /// item further up begins. Nothing when none of the lines is an item.
-fn moved(t: Typing, out: bool) -> Option<Typing> {
+fn moved(t: Written, out: bool) -> Option<Written> {
     let all = lines_of(t.text)
     let (a, z) = chosen_lines(t, all)
     if !all[a].is_item() { return .None }
@@ -452,7 +452,7 @@ fn moved(t: Typing, out: bool) -> Option<Typing> {
 
 /// Numbers that follow each other in a list, from its first on. Only what is around the cursor: the
 /// rest of the text isn't touched.
-fn numbered_again(t: Typing) -> Typing {
+fn numbered_again(t: Written) -> Written {
     let all = lines_of(t.text)
     let at = line_no(all, t.from)
     // From where the list begins that the cursor is in.
@@ -488,7 +488,7 @@ fn numbered_again(t: Typing) -> Typing {
 }
 
 /// What the text becomes when a button is pressed. Those about the editor itself change nothing here.
-pub fn act(t: Typing, a: Act) -> Typing {
+pub fn act(t: Written, a: Edit) -> Written {
     match a {
         .Bold => toggled(t, .Strong, "**"), .Italic => toggled(t, .Emphasis, "*"), .Strike => toggled(t, .Strike, "~~")
         .Heading => headed(t, false), .Bigger => headed(t, true)
@@ -505,36 +505,36 @@ pub fn act(t: Typing, a: Act) -> Typing {
 
 /// Return: a list or a quote goes on, with the next number and an open box; on an item that says
 /// nothing, it ends.
-pub fn enter(t: Typing) -> Typing {
-    let plain = Typing { text: cut(t.text, t.from, t.to, "\n"), from: t.from + 1, to: t.from + 1 }
+pub fn enter(t: Written) -> Written {
+    let plain = Written { text: cut(t.text, t.from, t.to, "\n"), from: t.from + 1, to: t.from + 1 }
     let all = lines_of(t.text)
     let l = all[line_no(all, t.from)]
     let begins = l.from + l.indent + l.sign
     if !(l.is_item() || l.block == .Quote) || t.from < begins { return plain }
     if t.text[begins..l.to].trim() == "" {
         let text = cut(t.text, l.from, l.to, "")
-        return Typing { text: cut(text, l.from, l.from, "\n"), from: l.from + 1, to: l.from + 1 }
+        return Written { text: cut(text, l.from, l.from, "\n"), from: l.from + 1, to: l.from + 1 }
     }
     let sign = match l.block { .Number { n } => "${n + 1}${t.text[begins - 2..begins]}", .Check { .. } => "${t.text[l.from + l.indent..l.from + l.indent + 1]} [ ] ", _ => t.text[l.from + l.indent..begins].clone() }
     let put = "\n${t.text[l.from..l.from + l.indent]}$sign"
     // The space that was before the cursor's words would be one too many.
     let to = t.to
     while to < l.to && t.text.byte(to) == 32 { to += 1 }
-    numbered_again(Typing { text: cut(t.text, t.from, to, put), from: t.from + put.len(), to: t.from + put.len() })
+    numbered_again(Written { text: cut(t.text, t.from, to, put), from: t.from + put.len(), to: t.from + put.len() })
 }
 
 /// Tab in a list moves its item a level in, and Shift-Tab out. Elsewhere nothing: Tab is a tab.
-pub fn tabbed(t: Typing, back: bool) -> Option<Typing> { moved(t, back) }
+pub fn tabbed(t: Written, back: bool) -> Option<Written> { moved(t, back) }
 
 /// For where typing can't be seen before it is done, as on an iPhone: when all that happened between
 /// `before` and `now` is that Return or Tab was typed, what should have happened instead.
-pub fn after_typing(before: str, now: Typing) -> Option<Typing> {
+pub fn after_typing(before: str, now: Written) -> Option<Written> {
     if now.from != now.to || now.from == 0 { return .None }
     let (key, at) = (now.text.byte(now.from - 1), now.from - 1)
     if key != 10 && key != 9 { return .None }
     let rest = now.text.len() - now.from
     if before.len() < at + rest || before[..at] != now.text[..at] || before[before.len() - rest..] != now.text[now.from..] { return .None }
-    let was = Typing { text: before.clone(), from: at, to: before.len() - rest }
+    let was = Written { text: before.clone(), from: at, to: before.len() - rest }
     let then = if key == 10 { enter(was) } else { tabbed(was, false) ?? return .None }
     if then == now { .None } else { .Some(then) }
 }
@@ -563,15 +563,15 @@ pub fn difference(a: str, b: str) -> (u64, u64, str) {
 }
 
 // `[` and `]` stand for the selection in these, and `|` for a cursor.
-fn at(s: str) -> Typing {
-    if s.contains("|") { let i = s.find("|") ?? 0; return Typing { text: s.replace("|", ""), from: i, to: i } }
+fn at(s: str) -> Written {
+    if s.contains("|") { let i = s.find("|") ?? 0; return Written { text: s.replace("|", ""), from: i, to: i } }
     let (i, j) = (s.find("«") ?? 0, s.find("»") ?? 0)
-    Typing { text: s.replace("«", "").replace("»", ""), from: i, to: j - 2 }
+    Written { text: s.replace("«", "").replace("»", ""), from: i, to: j - 2 }
 }
-fn say(t: Typing) -> str { if t.from == t.to { "${t.text[..t.from]}|${t.text[t.from..]}" } else { "${t.text[..t.from]}«${t.text[t.from..t.to]}»${t.text[t.to..]}" } }
+fn say(t: Written) -> str { if t.from == t.to { "${t.text[..t.from]}|${t.text[t.from..]}" } else { "${t.text[..t.from]}«${t.text[t.from..t.to]}»${t.text[t.to..]}" } }
 
 test "bold, italic and crossed out go on and off again" {
-    for p in [(Act.Bold, "**"), (Act.Italic, "*"), (Act.Strike, "~~")] {
+    for p in [(Edit.Bold, "**"), (Edit.Italic, "*"), (Edit.Strike, "~~")] {
         let on = act(at("say «this» now"), p.0)
         assert say(on) == "say ${p.1}«this»${p.1} now" && acts_on(on).len() == 1 && acts_on(on)[0] == p.0
         assert say(act(on, p.0)) == "say «this» now"
@@ -608,14 +608,14 @@ test "links and pictures" {
     assert say(act(at("see «here»"), .Link)) == "see [«here»](https://)"
     assert say(act(at("see [he|re](https://a.b/c_d_e)"), .Link)) == "see he|re"
     assert say(act(at("«a cat»"), .Image)) == "![«a cat»](https://)" && say(act(at("![a |cat](x.png)"), .Image)) == "a |cat"
-    assert acts_on(at("![a |cat](x.png)")) == [Act.Image]
+    assert acts_on(at("![a |cat](x.png)")) == [Edit.Image]
 }
 
 test "code in a line, and in a block" {
     assert say(act(at("run «ls» now"), .Code)) == "run `«ls»` now" && say(act(at("run `l|s` now"), .Code)) == "run l|s now"
     assert say(act(at("«a\nb»\nc"), .Code)) == "```\n«a\nb»\n```\nc"
     assert say(act(at("x\n```\na|b\n```\ny"), .Code)) == "x\na|b\ny"
-    assert acts_on(at("```\n**a|b**\n```")) == [Act.Code]
+    assert acts_on(at("```\n**a|b**\n```")) == [Edit.Code]
 }
 
 test "return goes on with a list, and ends it on an empty item" {
@@ -664,7 +664,7 @@ test "words with signs that aren't markdown" {
 test "lines, words and where the cursor is" {
     let c = counts(at("# Easy\n\nIt’s eas|y, isn't it"))
     assert c.lines == 3 && c.line == 2 && c.column == 8
-    assert counts(Typing { text: "", from: 0, to: 0 }) == Counts { lines: 1, words: 0, line: 0, column: 0 }
+    assert counts(Written { text: "", from: 0, to: 0 }) == Counts { lines: 1, words: 0, line: 0, column: 0 }
 }
 
 test "places in bytes and in UTF-16, and the smallest change" {
