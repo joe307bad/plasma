@@ -55,6 +55,19 @@ The tour opens at each place in its sidebar, and at Settings
         Terminate Process    ${place}
     END
 
+The view that is showing, clicked again, leads back to its first page
+    [Documentation]    The tour is opened at its Form, and Tour is clicked in the toolbar's switch, where it is chosen
+    ...                already. Then Settings is clicked, which still changes the view. click.m makes real clicks in
+    ...                the app's own queue, so the pointer isn't taken.
+    [Tags]    case:plasma/production/mac
+    Build The Tour
+    Create Directory    ${SHOTS}
+    ${r}=    Run Process    xcrun    --sdk    macosx    clang    -fobjc-arc    -dynamiclib    -framework    AppKit    .garden/tests/click.m    -o    target/click.dylib
+    ...    cwd=${ROOT}    stderr=STDOUT
+    Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+    A Click On A View Leads To    0    Welcome    tour-mac-view-again
+    A Click On A View Leads To    1    Settings    tour-mac-view-other
+
 A list item that wraps in markdown stays one item
     [Documentation]    Plasma's tests check what wrapped items, blank lines, headings and paragraphs become. Then
     ...                the tour's Welcome, whose third item is written over two lines, shows it as one.
@@ -118,6 +131,25 @@ A table's line slides to the left on an iPhone
     END
 
 *** Keywords ***
+A Click On A View Leads To
+    [Arguments]    ${view}    ${title}    ${name}
+    ${said}=    Set Variable    ${SHOTS}/${name}.err
+    Remove File    ${said}
+    ${app}=    Start Process    ${TOUR}    --show    form    stderr=${said}    env:DYLD_INSERT_LIBRARIES=${ROOT}/target/click.dylib    env:CLICK_VIEW=${view}
+    Wait Until Keyword Succeeds    30s    0.2s    It Said In Turn    ${said}    title: Form
+    Send Signal To Process    SIGUSR1    ${app}
+    Wait Until Keyword Succeeds    30s    0.2s    It Said In Turn    ${said}    title: Form    click: view ${view} of 2    title: ${title}
+    ${r}=    Run Process    python3    ${CURDIR}/photograph.py    ${app.pid}    ${SHOTS}/${name}.png    stderr=STDOUT
+    Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+    Log    <img src="${SHOTS}/${name}.png" width="700">    html=yes
+    [Teardown]    Terminate Process    ${app}
+
+It Said In Turn
+    [Arguments]    ${file}    @{lines}
+    ${text}=    Get File    ${file}
+    ${said}=    Evaluate    [l for l in $text.splitlines() if l.startswith(('title: ', 'click: '))]
+    Should Be Equal    ${said}    ${lines}
+
 Build The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
