@@ -150,7 +150,7 @@ id = "steady"
 name = "A day of use loses no memory and doesn't crash"
 about = "Two thousand presses all over the tour, in one window. What is no longer shown is given back."
 setup = ["blood build tour.mac.main -o target/tour-mac"]
-verify = ["After the day the tour has only the views of the page it shows, and holds at most 10 MB more than before it", "Its list then scrolls with at most 16 ms of work a frame", "The same presses take no more work at the end of the day than at its start", "It answers presses while slow work runs"]
+verify = ["After the day the tour has only the views of the page it shows, and holds at most 10 MB more than before it", "Its list then scrolls with at most 16 ms of work a frame", "After the day it answers with as little work as a fresh app beside it", "It answers presses while slow work runs"]
 
 [[scenario.case]]
 id = "second-app"
