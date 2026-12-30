@@ -8,7 +8,6 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
 struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking> }
 
-const TAB: i64 = 1000000
 /// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.
 const CHOICE: i64 = 2000000
 /// The tag of the sort's menu.
@@ -275,7 +274,6 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             // One is always chosen.
             let g = Kit.tab_group(class(c"NSToolbarItemGroup"), name, titles, 0, titles, .Some(p.queue), Kit.sel(c"addObject:"))
             Kit.set_label(g, str_of("View"))
-            Kit.set_tag(g, TAB)
             // A compact tab is its symbol alone; its title is still its tooltip and what VoiceOver says.
             let each = Kit.subitems(g)
             for i in 0..std.num.min(s.tabs.len(), Kit.count(each)) {
@@ -599,8 +597,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             on(mut state, s.places[at].message)
             changed = true
         }
-        // Which view the switch shows, read from the switch itself: before macOS 26 a press sends
-        // the segment, which has no tag, instead of the group.
+        // Which view the switch shows, read from the switch itself.
         if w.tabs is .Some(g) {
             let t = Kit.tab(g)
             if t >= 0 && t.to_u64() < s.tabs.len() && t.to_u64() != s.tab { on(mut state, s.tabs[t.to_u64()].message); changed = true }
@@ -615,6 +612,14 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
             // Everything else waits for the answer.
             if w.asking is .Some(_) { continue }
+            // The switch, known by itself: a toolbar's group doesn't keep a tag. Another view was heard above;
+            // the one that shows, pressed again, leads back to its first page.
+            if w.tabs is .Some(g) {
+                if Kit.at(w.queue, i).raw == g.raw {
+                    if Kit.tab(g) == s.tab.to_i64() && s.tab < s.tabs.len() { on(mut state, s.tabs[s.tab].message); changed = true }
+                    continue
+                }
+            }
             if tag >= COMMAND && tag < COMMAND + w.acts.len().to_i64() {
                 match w.acts[(tag - COMMAND).to_u64()].clone() {
                     .Sends { message, confirm } => if confirm is .Some(c) { ask_first(mut w, c, message) } else { on(mut state, message); changed = true }
@@ -635,11 +640,6 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             if tag >= DOT && tag < DOT + s.choices.len().to_i64() { if s.choices[(tag - DOT).to_u64()].open is .Some(m) { on(mut state, m); changed = true }; continue }
             if tag == TOAST {
                 if s.toast is .Some(.Failed { dismiss, .. }) { on(mut state, dismiss); changed = true }
-                continue
-            }
-            if tag == TAB {
-                let t = Kit.tab(Kit.at(w.queue, i))
-                if t >= 0 && t.to_u64() < s.tabs.len() { on(mut state, s.tabs[t.to_u64()].message); changed = true }
                 continue
             }
             let control = Kit.at(w.queue, i)
