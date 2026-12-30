@@ -43,6 +43,8 @@ A column's `title` can be short, a letter or two, so many fit. `about` says what
 
 A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and optionally a message, which makes it pressable. Colour is never the only way to tell: the audit reports a dot whose `spoken` is empty.
 
+A `busy` dot is being worked on: an outline turns around it, 2 points away, and the dot keeps its own colour. The outline takes no room, and stands still for people who reduce motion. Say it in `spoken` too, as in `"not yet, in progress"`.
+
 `.Pending` is the colour for what hasn't happened yet, between good and bad.
 
 ## Lines

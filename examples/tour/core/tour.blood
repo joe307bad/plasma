@@ -223,6 +223,8 @@ fn table(m: Model, mut s: plasma.Screen) {
         plasma.Toggle { title: "Number", on: true, caret: .Some(!m.turned), lead: "Sort by", message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
         plasma.Toggle { title: "Hide Tasks", on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
     ] })
+    let next = TASKS.len()
+    for i in 0..TASKS.len() { if !m.done[i] { next = i; break } }
     let lines: Vec<plasma.Line> = []
     for n in 0..TASKS.len() {
         let i = if m.turned { TASKS.len() - 1 - n } else { n }
@@ -230,7 +232,9 @@ fn table(m: Model, mut s: plasma.Screen) {
         let cells: Vec<plasma.Cell> = []
         for j in 0..STEPS.len() {
             let yes = m.done[i] || j == 0
-            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else { "not yet" }, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }) })
+            // The first task that isn't done is being worked on.
+            let busy = !yes && next == i
+            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else if busy { "not yet, in progress" } else { "not yet" }, busy, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }) })
         }
         cells.push(.Words { text: if m.done[i] { "Done" } else { "" } })
         lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i } })
