@@ -523,6 +523,9 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     Kit.set_auto(body, false)
     Kit.add_view(w.page, body)
     for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { let c = Kit.pin(pair.0, pair.1, 0.0); Kit.set_active(c, true); w.pins.push(c) }
+    // As far as the last thing that is typed in. It is read by name, and a redraw takes over what was typed from
+    // the page before: a field that isn't there yet would read as empty, and lose its words at the next redraw.
+    for n in s.typed_names() { while Kit.get(p.fields, str_of(n)) is .None && build_next(mut w, s, body, mut p) {} }
     if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
     if lists { Kit.lay_out(w.page) }
     return_list(mut p, w.window)

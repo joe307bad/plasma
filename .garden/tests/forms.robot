@@ -30,6 +30,18 @@ A form has several fields, and room for long text
     Should Contain    ${saved}    label: Title, value: Launch party
     Should Contain    ${saved}    label: Notes, value: Bring cake\nand juice
 
+What was typed below the window's end is kept and saved
+    [Documentation]    A page is built as far as it shows, but always as far as its last field. The notes are typed, the
+    ...                window is made so low that they are out of sight, and the page is drawn again twice before it is saved.
+    [Tags]    case:plasma/production/fields
+    ${was}=    Use The Tour    form    fields-below
+    ...    type Title=Launch party; type Notes=Bring cake; size 720x200; choose Actions/All day; choose Actions/Repeat/Every Week
+    Should Contain    ${was}    typed Notes: Bring cake
+    ${saved}=    Use The Tour    form    fields-below-saved
+    ...    type Title=Launch party; type Notes=Bring cake; size 720x200; choose Actions/All day; choose Actions/Save; answer
+    Should Contain    ${saved}    subtitle: Saved
+    Should Contain    ${saved}    label: Notes, value: Bring cake
+
 Switches, menus and dates can be chosen
     [Documentation]    A switch is turned, a menu chosen from and two dates set, and an event can't end before it starts.
     [Tags]    case:plasma/production/choices

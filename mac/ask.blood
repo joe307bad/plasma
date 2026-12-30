@@ -267,6 +267,7 @@ const STEP: f64 = 0.6
 /// - `date LABEL=2026-12-29` sets a date
 /// - `choose MENU/ITEM` chooses from the menu bar, as in `choose Actions/Repeat/Daily`
 /// - `answer` and `cancel` press an alert's buttons
+/// - `size 720x200` makes the window that big, also smaller than a person can
 /// - `say FILE` writes what the screen is, what was typed, where the keyboard is and what the menus hold
 fn asked_steps() -> Vec<str> needs { Kit } {
     let out: Vec<str> = []
@@ -286,6 +287,11 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, p: Pressables, q: Press
         "choose" => choose_in(w.bar, rest)
         "answer" => if w.asking is .Some(a) { Kit.click(a.on_screen.yes, .None); true } else { false }
         "cancel" => if w.asking is .Some(a) { if a.on_screen.no is .Some(b) { Kit.click(b, .None); true } else { false } } else { false }
+        "size" => {
+            let (wide, high) = halves(rest, "x")
+            let (x, y) = (std.num.parse_u32(wide) ?? 0, std.num.parse_u32(high) ?? 0)
+            if x > 0 && y > 0 { Kit.set_size(w.window, Size { width: x.to_f64(), height: y.to_f64() }); true } else { false }
+        }
         "say" => {
             let focus = focus_of(w.sheet ?? w.window, if w.sheet is .Some(_) { q } else { p })
             let out: str = "screen: $s\nkeyboard: ${match focus { .Some(f) => f.name.clone(), .None => "" }}\n"
