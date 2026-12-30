@@ -21,7 +21,7 @@ plasma.note("Last run 2 minutes ago")   // Callout, in the secondary colour
 plasma.markdown("## Steps\n\n1. Write it\n2. Test it\n\nThen ship it.")
 ```
 
-`plasma.markdown` turns Markdown into views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. Emphasis and code marks are dropped, as the words are what matter. It is useful for text that people write, such as acceptance criteria.
+`plasma.markdown` turns Markdown into views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list item goes on over the next lines, indented or not, until a blank line, a heading or another item. Emphasis and code marks are dropped, as the words are what matter. It is useful for text that people write, such as acceptance criteria.
 
 ## Images
 

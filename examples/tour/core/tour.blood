@@ -192,7 +192,7 @@ fn screen(m: Model) -> plasma.Screen {
 
 fn welcome(mut s: plasma.Screen) {
     s.subtitle = "One description, Apple's own controls"
-    s.body.push(plasma.markdown("A Plasma app describes each screen as data. Plasma draws it with AppKit on a Mac and UIKit on an iPhone, so it looks and behaves like the system around it.\n\n## What comes with it\n\n- Liquid Glass, dark mode and Dynamic Type\n- VoiceOver names on everything\n- Rules from Apple's guidelines, checked as it compiles\n\nPick a place in the sidebar to see each part."))
+    s.body.push(plasma.markdown("A Plasma app describes each screen as data. Plasma draws it with AppKit on a Mac and UIKit on an iPhone, so it looks and behaves like the system around it.\n\n## What comes with it\n\n- Liquid Glass, dark mode and Dynamic Type\n- VoiceOver names on everything\n- Rules from Apple's guidelines,\n  checked as it compiles\n\nPick a place in the sidebar to see each part."))
 }
 
 fn controls(m: Model, mut s: plasma.Screen) {

@@ -102,29 +102,38 @@ pub enum View {
     Gap
 }
 
-/// Markdown as views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. Emphasis and code
-/// marks are dropped, as the words are what matter.
+/// Markdown as views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list
+/// item goes on over the next lines, indented or not, until a blank line, a heading or another item.
+/// Emphasis and code marks are dropped, as the words are what matter.
 pub fn markdown(md: str) -> View {
     let out: Vec<View> = []
-    let para: str = ""
+    // The paragraph or list item being read; `mark` is the item's, and empty for a paragraph.
+    let mark: str = ""
+    let words: str = ""
     for raw in md.split("\n") {
         let l = raw.trim()
-        let (mark, rest) = list_item(l)
-        if l == "" || l.starts_with("#") || mark != "" {
-            if para != "" { out.push(text(plain(para), .Body)); para = "" }
+        let (next, rest) = list_item(l)
+        if l == "" || l.starts_with("#") || next != "" {
+            block(mut out, mark, words)
+            mark = next.clone()
+            words = rest.clone()
         }
-        if l == "" { continue }
+        if l == "" || next != "" { continue }
         if l.starts_with("#") {
             let n: u64 = 0
             while n < l.len() && l.byte(n) == 35 { n += 1 }
             out.push(text(plain(l[n..].trim()), if n == 1 { .Title3 } else { .Headline }))
-        } else if mark != "" {
-            out.push(.Row { space: .Snug, items: [View.Text { text: mark, style: .Body, color: .Secondary }, text(plain(rest), .Body)] })
-        } else { para.push(if para == "" { l.clone() } else { " $l" }) }
+        } else { words.push(if words == "" { l.clone() } else { " $l" }) }
     }
-    if para != "" { out.push(text(plain(para), .Body)) }
+    block(mut out, mark, words)
     if out.is_empty() { out.push(note("Nothing written yet")) }
     .Column { items: out, space: .Snug }
+}
+/// Adds a paragraph that has ended, or with a mark, a list item. Nothing read adds nothing.
+fn block(mut out: Vec<View>, mark: str, words: str) {
+    if mark != "" {
+        out.push(.Row { space: .Snug, items: [View.Text { text: mark.clone(), style: .Body, color: .Secondary }, text(plain(words), .Body)] })
+    } else if words != "" { out.push(text(plain(words), .Body)) }
 }
 /// A list item's mark as shown, `•` or its number, and its text; no mark if it isn't one.
 fn list_item(l: str) -> (str, str) {
@@ -266,3 +275,42 @@ pub fn Screen.new(title: str, move primary: Primary) -> Screen requires title !=
 }
 /// None or one.
 pub fn Screen.primary(s: Screen) -> [Button] from { s } { s.primary.view_of() }
+
+/// What `markdown` shows, a line for each view: a list item's mark and words with `|` between.
+fn as_lines(md: str) -> str {
+    let out: str = ""
+    if markdown(md) is .Column { items, .. } {
+        for v in items {
+            if out != "" { out.push("\n") }
+            match v {
+                .Text { text, .. } => out.push(text)
+                .Row { items, .. } => for i in 0..items.len() {
+                    if i > 0 { out.push("|") }
+                    if items[i] is .Text { text, .. } { out.push(text) }
+                }
+                _ => out.push("?")
+            }
+        }
+    }
+    out
+}
+
+test "a list item that wraps stays one item" {
+    assert as_lines("- first words\n  more words") == "•|first words more words"
+    assert as_lines("1. one\n   goes on\n   and on\n2. two") == "1.|one goes on and on\n2.|two"
+    // Without the indent too, as Markdown has it.
+    assert as_lines("- first words\nmore words") == "•|first words more words"
+    // Emphasis may run over the end of a line.
+    assert as_lines("* a **bold\n  word** here") == "•|a bold word here"
+}
+
+test "a blank line, a heading or another item ends a list item" {
+    assert as_lines("- one\n  more\n\nA paragraph") == "•|one more\nA paragraph"
+    assert as_lines("- one\n  more\n## Next\nWords") == "•|one more\nNext\nWords"
+    assert as_lines("- one\n- two\n  more\n- three") == "•|one\n•|two more\n•|three"
+}
+
+test "paragraphs join their lines, and end at a list" {
+    assert as_lines("One\ntwo\n\nThree\n- item") == "One two\nThree\n•|item"
+    assert as_lines("") == "Nothing written yet"
+}

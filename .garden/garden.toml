@@ -91,6 +91,13 @@ id = "images"
 name = "Photos and pictures can be shown"
 
 [[scenario.case]]
+id = "markdown"
+name = "Markdown that people write reads as they meant it"
+about = "Headings, lists and paragraphs, with a list item that wraps over several lines kept as one."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["blood test core passes", "The tour's Welcome shows three list items, each with all of its text beside its bullet"]
+
+[[scenario.case]]
 id = "custom"
 name = "An app can draw something of its own, such as a chart"
 
