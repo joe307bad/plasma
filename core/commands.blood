@@ -5,11 +5,11 @@ namespace plasma
 /// What choosing a menu item does: it sends a control's message, asking first if the control would;
 /// moves the keyboard to what is typed in or set, named by its label; or opens more items.
 @derive(Eq, Show)
-pub enum Act { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
+pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
 
 /// One menu item, or a menu with those `inside` it. `key` is pressed with Command; `on` shows a check mark.
 @derive(Eq, Show)
-pub struct Command { pub title: str, pub act: Act, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
 
 fn sends(title: str, message: Msg) -> Command { Command { title: title.clone(), act: .Sends { message, confirm: .None } } }
 fn opens(title: str, move inside: Vec<Command>) -> Command { let any = !inside.is_empty(); Command { title: title.clone(), act: .Opens, inside, enabled: any } }
@@ -69,6 +69,7 @@ fn controls(v: View, mut out: Vec<Command>) {
             let all: Vec<Command> = []
             for l in lines {
                 all.push(sends(l.title, l.message))
+                for a in l.acts { let c = sends("${l.title}: ${a.title}", a.message); c.on = a.on; all.push(c) }
                 for i in 0..std.num.min(l.cells.len(), columns.len()) {
                     if l.cells[i] is .Dot { message, .. } { if message is .Some(m) { if m != l.message { all.push(sends("${l.title}: ${if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }}", m)) } } }
                 }
@@ -163,7 +164,7 @@ test "every kind of control has a menu item" {
     s.tabs = [Tab { title: "Form", symbol: .List, message: Msg { kind: 3 } }, Tab { title: "Settings", symbol: .Gear, message: Msg { kind: 3, arg: 1 } }]
     s.places.push(Place { title: "Here", symbol: .Leaf, message: Msg { kind: 4 } })
     s.back = .Some(Msg { kind: 5 })
-    let line = Line { title: "Write", cells: [.Dot { color: .Good, spoken: "done", message: .Some(Msg { kind: 7 }) }], message: Msg { kind: 6 } }
+    let line = Line { title: "Write", cells: [.Dot { color: .Good, spoken: "done", message: .Some(Msg { kind: 7 }) }], message: Msg { kind: 6 }, acts: [Act { title: "Later", message: Msg { kind: 21 }, on: true }] }
     s.body.push(.Group { title: "All", items: [
         .Row { space: .Snug, items: [.Press { button: Button.new("Greet", Msg { kind: 8 }) }] }
         .Field { label: "Name", value: "", hint: "" }
@@ -182,7 +183,7 @@ test "every kind of control has a menu item" {
     ] })
     s.body.push(.List { label: "Plants", hint: "Search Plants", items: [], chosen: .None })
     let menus = commands(s)
-    assert paths(menus, "") == "View\nView/Form*\nView/Settings\nGo\nGo/Back\nGo/Forward-\nGo/Here*\nActions\nActions/Save\nActions/Clear\nActions/Greet\nActions/Edit Name\nActions/Edit Notes\nActions/Change Starts\nActions/More\nActions/Task\nActions/Task/Write\nActions/Task/Write: Done\nActions/Remind me*\nActions/Show\nActions/Show/All\nActions/Show/Left*\nActions/Repeat\nActions/Repeat/Never*\nActions/Repeat/Daily\nActions/Goal\nActions/Goal/Increase\nActions/Goal/Decrease-\nActions/Every\nActions/Every/Increase-\nActions/Every/Decrease\nActions/Sort\nActions/Sort/Added*\nActions/Hide Rest\nActions/Inside-\nActions/Sections\nActions/Sections/One*\nActions/Open\nActions/Search Plants\n"
+    assert paths(menus, "") == "View\nView/Form*\nView/Settings\nGo\nGo/Back\nGo/Forward-\nGo/Here*\nActions\nActions/Save\nActions/Clear\nActions/Greet\nActions/Edit Name\nActions/Edit Notes\nActions/Change Starts\nActions/More\nActions/Task\nActions/Task/Write\nActions/Task/Write: Later*\nActions/Task/Write: Done\nActions/Remind me*\nActions/Show\nActions/Show/All\nActions/Show/Left*\nActions/Repeat\nActions/Repeat/Never*\nActions/Repeat/Daily\nActions/Goal\nActions/Goal/Increase\nActions/Goal/Decrease-\nActions/Every\nActions/Every/Increase-\nActions/Every/Decrease\nActions/Sort\nActions/Sort/Added*\nActions/Hide Rest\nActions/Inside-\nActions/Sections\nActions/Sections/One*\nActions/Open\nActions/Search Plants\n"
     // A switch turns to what it isn't, and a menu item still asks what its button would.
     assert "$menus".contains("kind: 11, arg: 0") && "$menus".contains("Clear it?")
     assert menus[0].inside[1].key == "," && menus[0].inside[0].key == "1" && menus[2].inside[0].key == "\r"

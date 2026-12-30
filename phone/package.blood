@@ -7,12 +7,14 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
-            "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "displayMode", "isCollapsed", "showColumn:",
+            "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "setMinimumPrimaryColumnWidth:", "setMaximumPrimaryColumnWidth:", "setPreferredPrimaryColumnWidth:", "displayMode", "isCollapsed", "showColumn:",
             "sidebarCellConfiguration", "listSidebarCellConfiguration", "setBackgroundConfiguration:", "setSeparatorStyle:", "clearColor", "readableContentGuide",
             "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
             "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setFillColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:",
             "systemFontOfSize:weight:", "monospacedSystemFontOfSize:weight:", "fontDescriptor", "fontDescriptorWithSymbolicTraits:", "fontWithDescriptor:size:", "pointSize", "appendAttributedString:", "removeObjectForKey:", "removeObjectAtIndex:", "setAttributedText:", "setAttributedTitle:", "configurationWithPointSize:", "quaternarySystemFillColor", "linkColor", "setEditable:", "setScrollEnabled:", "setTextContainerInset:", "textContainer", "setLineFragmentPadding:", "setTextAlignment:", "setDistribution:", "setHidden:", "setSelected:", "setShowsHorizontalScrollIndicator:", "setSmartQuotesType:", "setSmartDashesType:", "setSpellCheckingType:", "selectedRange", "setSelectedRange:", "scrollRangeToVisible:", "markedTextRange", "beginningOfDocument", "positionFromPosition:offset:", "textRangeFromPosition:toPosition:", "replaceRange:withText:", "insertText:", "undoManager", "undo", "redo", "canUndo", "canRedo", "textStorage", "beginEditing", "endEditing", "setAttributes:range:", "setTypingAttributes:", "setAccessibilityViewIsModal:", "scrollRectToVisible:animated:", "frame", "localizedStringFromDate:dateStyle:timeStyle:",
             "setContentOffset:",
+            "setContentOffset:animated:", "contentSize", "window", "setShowsHorizontalScrollIndicator:", "setBounces:",
+            "initWithTarget:action:", "setCancelsTouchesInView:", "addGestureRecognizer:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "filledButtonConfiguration",
             "allKeys", "performWithSender:target:", "isFirstResponder", "becomeFirstResponder", "setSecureTextEntry:", "setTextContentType:", "setKeyboardDismissMode:",
             "keyboardLayoutGuide", "setUsesBottomSafeArea:", "setObject:forKey:", "setDatePickerMode:", "setPreferredDatePickerStyle:",
             "timeZoneForSecondsFromGMT:", "setTimeZone:", "calendarWithIdentifier:", "setCalendar:", "dateWithTimeIntervalSince1970:",

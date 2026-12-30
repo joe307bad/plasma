@@ -71,6 +71,10 @@ setup = ["Xcode 26 with an iOS 26 simulator"]
 verify = ["phone/photograph.sh finds no layout problem at any text size"]
 
 [[scenario.case]]
+id = "line-actions"
+name = "A table's line can do more from a menu, or dragged to the left on an iPhone"
+
+[[scenario.case]]
 id = "fields"
 name = "A form has several fields, and room for long text"
 about = "Each field is read by its name, and what was typed stays while the rest of the screen changes."

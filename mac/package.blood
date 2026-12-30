@@ -21,7 +21,7 @@ Package {
             "objectAtIndex:", "objectForKey:", "preferredFontForTextStyle:options:", "reloadData",
             "removeAllObjects", "removeFromSuperview", "secondaryLabelColor",
             "selectRowIndexes:byExtendingSelection:", "selectedRow", "sendEvent:", "separatorItem",
-            "setAccessibilityElement:", "setAccessibilityLabel:", "setAction:", "setActivationPolicy:", "setActive:",
+            "setMenu:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "setAccessibilityElement:", "setAccessibilityLabel:", "setAction:", "setActivationPolicy:", "setActive:",
             "setAlignment:", "setBezelStyle:", "setBordered:", "setBoxType:",
             "setContentHuggingPriority:forOrientation:", "setContentMinSize:", "setContentSize:",
             "setContentTintColor:", "setContentView:", "setContentViewController:", "setDataSource:", "setDelegate:",

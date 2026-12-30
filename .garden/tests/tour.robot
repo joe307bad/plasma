@@ -93,6 +93,29 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
 
+A table's line does more from a menu on a Mac
+    [Documentation]    The menu for the right button is on every part of the line, has a check mark for what is on, and
+    ...                VoiceOver has the same as an action. The debugger stands in for the pointer: see lines.py.
+    [Tags]    case:plasma/production/line-actions
+    Build The Tour
+    ${r}=    Run Process    xcrun    python3    .garden/tests/lines.py    mac    ${TOUR}    cwd=${ROOT}    stderr=STDOUT    timeout=180s
+    Log    ${r.stdout}
+    Should Contain    ${r.stdout}    lines: ok
+
+A table's line slides to the left on an iPhone
+    [Documentation]    Dragged a little it closes again; further, it uncovers what can be done, and a tap elsewhere only
+    ...                closes it. VoiceOver has the same as an action.
+    [Tags]    case:plasma/production/line-actions
+    ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
+    ...    cwd=${ROOT}    stderr=STDOUT
+    Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+    ${r}=    Run Process    xcrun    python3    .garden/tests/lines.py    phone    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}    cwd=${ROOT}    stderr=STDOUT    timeout=600s
+    Log    ${r.stdout}
+    Should Contain    ${r.stdout}    lines: ok
+    FOR    ${name}    IN    slide    slide-on
+        Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
+    END
+
 *** Keywords ***
 Build The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT

@@ -91,7 +91,7 @@ fn fill_menus(mut w: Window, s: plasma.Screen) needs { Kit } {
         Kit.insert_item(w.bar, holder, 2 + i.to_i64())
     }
 }
-fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<plasma.Act>) -> Obj needs { Kit } {
+fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<plasma.Does>) -> Obj needs { Kit } {
     let menu = ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(title)))
     Kit.set_autoenables(menu, false)
     for c in items {

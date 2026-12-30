@@ -389,10 +389,10 @@ fn table(m: Model, mut s: plasma.Screen) {
             cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else if busy { "not yet, in progress" } else { "not yet" }, busy, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }) })
         }
         cells.push(.Words { text: if m.done[i] { "Done" } else { "" } })
-        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i } })
+        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i }, acts: [plasma.Act { title: "Done", on: m.done[i], message: plasma.Msg { kind: TOGGLE, arg: i } }] })
     }
     s.body.push(.Fold { title: "Tasks", note: "$left left", open: !m.folded, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } }, items: [.Table { first: "Task", columns: [plasma.Column { title: "W", about: "Written" }, plasma.Column { title: "C", about: "Checked" }, plasma.Column { title: "State" }], lines }] })
-    s.body.push(plasma.note("Press a task to mark it done."))
+    s.body.push(plasma.note("Press a task to mark it done, or click it with the right button. On an iPhone, drag it to the left."))
 }
 
 fn sections(m: Model, mut s: plasma.Screen) {
@@ -569,6 +569,18 @@ test "a count that goes on says so everywhere, and leads to itself" {
     assert m.place == 1 && plasma.audit(draw(m)) == []
     m.count = m.goal
     assert !(draw(m).live ?? return assert false).on
+}
+
+fn task(m: Model, i: u64) -> plasma.Line {
+    for v in draw(m).body { if v is .Fold { items, .. } { if items[0] is .Table { lines, .. } { return lines[i].clone() } } }
+    plasma.Line { title: "", cells: [], message: plasma.Msg { kind: 0 } }
+}
+test "each task can be done from its line's menu" {
+    let m = Model {}
+    m.place = 2
+    assert task(m, 0).acts[0].on && !task(m, 1).acts[0].on
+    on(mut m, task(m, 1).acts[0].message)
+    assert task(m, 1).acts[0].on && m.done[1]
 }
 
 test "the tasks turn round and fold away" {
