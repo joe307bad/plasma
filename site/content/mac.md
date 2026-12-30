@@ -6,7 +6,7 @@ description: Running an app with plasma.mac.run, reading fields, menus, links in
 ## run
 
 ```blood
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None)
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None, news: Option<plasma.Msg> = .None)
 ```
 
 | Argument | What it is |
@@ -17,6 +17,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
 | `on` | Changes the model when a message arrives |
 | `link` | What `on` hears when a link to the app is opened |
 | `work` | Does the slow work a screen asks for: see [below](#slow-work) |
+| `news` | What `on` hears after another thread called `plasma.mac.wake()`: see [below](#news-from-another-thread) |
 
 `run` needs the `plasma.mac.Kit` service and returns when the window is closed:
 
@@ -87,11 +88,28 @@ When a screen's [`work`](/views/#progress-and-slow-work) asks for something, `ru
 
 `tell` sends a message to `on`, as if something had been pressed. `wanted` turns false when the screen no longer asks for the work, and `job_of(job)` is the message that asked. The package names the symbol, `ffi: Ffi { symbols: ["myapp_work"] }`, and an `extern service` hands it to `run`, as in the tour's [`examples/tour/mac/main.blood`](https://github.com/joe307bad/plasma/blob/main/examples/tour/mac/main.blood).
 
+## News from another thread
+
+`work` belongs to a screen, and ends with it. An app that keeps threads of its own, such as one that asks a server for changes, has them call `plasma.mac.wake()` when something is ready. `run` then sends the `news` message to `on`, on the window's thread, and draws the screen again. The page stays where the reader had scrolled to.
+
+```blood
+fn ask(found: std.sync.Channel<str>) needs { std.tasks.Tasks, plasma.mac.Waker } {
+    let _ = found.try_send(ask_the_server())
+    plasma.mac.wake()
+}
+
+// in on:
+if msg.kind == NEWS { loop { m.lines.push(found.try_recv() catch { _ => break }) } }
+```
+
+`wake` carries nothing, so what was found waits in a channel. Several calls may arrive as one message: take everything that is there. It needs only the `plasma.mac.Waker` service, provided in `main` beside `plasma.mac.Kit`, which other threads can't use. The message is `run`'s last argument, after `link` and `work`: `.None, .None, .Some(plasma.Msg { kind: NEWS })` for an app with neither.
+
 ## Other helpers
 
 | Function | Does |
 |---|---|
 | `plasma.mac.browse(page)` | Opens a web page in the default browser |
+| `plasma.mac.copy(words)` | Puts words on the clipboard |
 | `plasma.mac.app_folder()` | The app bundle's resources folder, for files bundled with it |
 
 ## Tests without the keyboard
