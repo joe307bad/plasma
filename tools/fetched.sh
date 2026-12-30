@@ -22,7 +22,7 @@ Package {
     deps: [
         Dep { name: "plasma", $(git_dep core) }
         Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_draw", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], $(git_dep mac) }
-        Dep { name: "plasma.phone", allow_ffi: true, allow_callbacks: ["plasma_phone_awake", "plasma_phone_draw", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"], $(git_dep phone) }
+        Dep { name: "plasma.phone", allow_ffi: true, allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_draw", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"], $(git_dep phone) }
     ]
 }
 EOF

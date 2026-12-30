@@ -25,8 +25,11 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    pub draft: u64 = 0
     pub toast: Option<Toast> = .None
     pub work: Option<Msg> = .None            // slow work, beside the screen
+    pub sheet: Option<Sheet> = .None
+    pub alert: Option<Alert> = .None
     pub live: Option<Live> = .None           // struct Live { title: str, message: Msg, on: bool = true }
 }
 ```
@@ -82,7 +85,7 @@ pub enum View {
     Group { title: str, items: Vec<View> }
     Meter { label: str, value: f64, most: f64, reads: str, color: Color }
     Press { button: Button }
-    Field { label: str, value: str, hint: str }
+    Field { label: str, value: str, hint: str, kind: Typing = .Web }
     Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
     Steps { items: Vec<Step> }
     Picture { file: str, spoken: Spoken }
@@ -92,6 +95,8 @@ pub enum View {
     Editor { label: str, value: str }
     Switch { label: str, on: bool, message: Msg }
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    Menu { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    Date { label: str, value: Day, message: Msg, least: Option<Day> = .None, most: Option<Day> = .None }
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Links { label: str, items: Vec<Toggle> }
@@ -103,6 +108,7 @@ pub enum View {
     Gap
 }
 pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .None, apart: bool = false }
+pub enum Typing { Words, Name, Email, Web, Secret }
 ```
 
 | Function | Returns |
@@ -110,6 +116,28 @@ pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .N
 | `plasma.text(words, style)` | `.Text` in the label colour |
 | `plasma.note(words)` | `.Text` in `.Callout` and `.Secondary` |
 | `plasma.markdown(md)` | Markdown as a column of views |
+
+### Sheet, Alert and Day
+
+| Function | Returns |
+|---|---|
+| `Sheet.new(title, move body, move confirm: Button, cancel: Msg)` | A sheet. `title` can't be empty |
+| `Alert.asks(question, detail, move confirm: Button, cancel: Msg)` | A question with a button that goes on, and Cancel |
+| `Alert.tells(what, detail, done: Msg)` | Something to know, with OK |
+| `Day.new(year, month, day)` | A day from 1600 to 9999. One that doesn't exist is refused |
+| `Day.from_number(n)`, `d.number()` | The day a `Date`'s message says, and back |
+| `Day.from_iso(text)`, `d.iso()` | From and to `2027-01-15` |
+| `d.parts()` | `(year, month, day)` |
+
+### Commands
+
+```blood
+pub fn commands(s: Screen) -> Vec<Command>
+pub enum Act { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
+pub struct Command { pub title: str, pub act: Act, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+```
+
+A Mac's menus for a screen, which `plasma.mac` puts in the menu bar. See [Mac](/mac/#menus).
 
 ### The smaller types
 
@@ -152,7 +180,8 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 | Function | Does |
 |---|---|
 | `run<S>(name, move state, draw, on, link = .None, work = .None)` | Runs the app until its window closes |
-| `typed()` | What the screen's field or editor holds |
+| `typed_in(label)` | What the field or editor of that name holds |
+| `typed()` | What the screen's one field or editor holds |
 | `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
 | `opened_link()` | The link that opened the app, once |
 | `browse(page)` | Opens a web page |
@@ -179,7 +208,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `message_of(this, control)` | The message a pressed control carries |
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
-| `typed(this)` | What the screen's field holds |
+| `typed_in(this, label)`, `typed(this)` | What the field of that name holds, or the screen's one field |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
 | `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |

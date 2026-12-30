@@ -18,6 +18,7 @@ pub fn main() {
         plasma.mac.run<tour.Model>(tour.NAME, first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
             // A field's text is read where the app is drawn.
             if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
             tour.on(mut m, msg)
         }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }))
     }

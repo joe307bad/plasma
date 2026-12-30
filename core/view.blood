@@ -57,10 +57,10 @@ pub enum View {
     /// A quantity as a bar. `reads` is its value in words.
     Meter { label: str, value: f64, most: f64, reads: str, color: Color }
     Press { button: Button }
+    /// One line that can be typed in, under its name. What it holds is read by that name when
+    /// something is pressed, so a screen's fields all have different ones. `kind` says what is typed.
+    Field { label: str, value: str, hint: str, kind: Typing = .Web }
     /// A row that leads to more about what it names. `spoken` says what its picture means.
-    /// One line that can be typed in, under its name. What it holds is read when something is
-    /// pressed. A screen has one at most.
-    Field { label: str, value: str, hint: str }
     Link { title: str, note: str, symbol: Symbol, color: Color, spoken: Spoken, message: Msg }
     /// Stages something goes through, side by side where there is room.
     Steps { items: Vec<Step> }
@@ -77,7 +77,7 @@ pub enum View {
     /// it. An iPhone puts the list above.
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     /// Several lines of text that can be typed in, under its name, such as markdown. Like a field,
-    /// what it holds is read when something is pressed, and a screen has one at most.
+    /// what it holds is read by its name when something is pressed.
     Editor { label: str, value: str }
     /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
     /// and 0 for off.
@@ -85,6 +85,12 @@ pub enum View {
     /// Two to five options side by side, one chosen. Choosing one sends `message` with its number as
     /// `arg`. `label` is what VoiceOver reads.
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    /// One of any number of options, in a menu that shows the chosen one. Choosing one sends `message`
+    /// with its number as `arg`. For up to five short ones, `Segments` shows them all at once.
+    Menu { label: str, options: Vec<str>, chosen: u64, message: Msg }
+    /// A day, chosen from the system's calendar or typed. Changing it sends `message` with the day's
+    /// `number` as `arg`. It stays between `least` and `most`, where they are given.
+    Date { label: str, value: Day, message: Msg, least: Option<Day> = .None, most: Option<Day> = .None }
     /// A value dragged along a scale from `least` to `most`; `reads` is the value in words. Letting go
     /// sends `message` with the value as `arg`.
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
@@ -113,6 +119,11 @@ pub enum View {
     /// Takes the room left over in a row.
     Gap
 }
+
+/// What is typed in a field. On an iPhone it decides the keyboard, its capitals and corrections, and
+/// everywhere what the system offers to fill in. `Secret` hides what is typed.
+@derive(Copy, Eq, Show)
+pub enum Typing { Words, Name, Email, Web, Secret }
 
 /// Markdown as views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list
 /// item goes on over the next lines, indented or not, until a blank line, a heading or another item.
@@ -273,8 +284,15 @@ pub struct Screen {
     pub selected: u64 = 0
     pub tools: Vec<Button> = []
     pub body: Vec<View> = []
+    /// Which draft its fields are for. What somebody typed stays while a screen changes, until the
+    /// app reads it; another number here empties the fields, or fills them with what they are given.
+    pub draft: u64 = 0
     /// Work in progress, or how it went: see `Toast`.
     pub toast: Option<Toast> = .None
+    /// Asks for a few things, over the screen: see `Sheet`.
+    pub sheet: Option<Sheet> = .None
+    /// Asks or tells one thing, over everything: see `Alert`.
+    pub alert: Option<Alert> = .None
     /// Something is happening now, somewhere in the app: see `Live`.
     pub live: Option<Live> = .None
     /// Slow work that should be going on now, such as asking a server or reading a big file. When this

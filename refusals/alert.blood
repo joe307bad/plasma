@@ -1,0 +1,2 @@
+//! refused: a question needs a way to say no
+fn bad() -> plasma.Alert { plasma.Alert.asks("Leave?", "", plasma.Button.new("Leave", plasma.Msg { kind: 1 })) }

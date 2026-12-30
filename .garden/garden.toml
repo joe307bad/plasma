@@ -73,14 +73,18 @@ verify = ["phone/photograph.sh finds no layout problem at any text size"]
 [[scenario.case]]
 id = "fields"
 name = "A form has several fields, and room for long text"
+about = "Each field is read by its name, and what was typed stays while the rest of the screen changes."
+verify = ["The tour's Form keeps what was typed when a switch changes, and saves all of it"]
 
 [[scenario.case]]
 id = "choices"
 name = "Switches, menus and dates can be chosen"
+about = "With the system's own switch, pop-up menu and calendar, on a Mac and an iPhone."
 
 [[scenario.case]]
 id = "sheets"
 name = "Sheets and alerts ask for what's needed"
+about = "A sheet asks for a few things and an alert for a yes or no; neither can be made without a way out."
 
 [[scenario.case]]
 id = "lists"
@@ -127,6 +131,7 @@ verify = ["The app's window is as big as the iPad's screen", "The sidebar is bes
 [[scenario.case]]
 id = "keyboard"
 name = "Everything on a Mac has a menu item or a key"
+about = "The menu bar has an item for every control on the screen, made from the screen itself."
 
 [[scenario.case]]
 id = "voiceover"

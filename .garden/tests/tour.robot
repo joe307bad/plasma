@@ -45,10 +45,10 @@ The tour opens as a Mac window
     [Teardown]    Terminate Process    tour
 
 The tour opens at each place in its sidebar, and at Settings
-    [Documentation]    Words, controls, a table, a page in sections, and the Settings view.
+    [Documentation]    Words, controls, a table, a page in sections, a form, and the Settings view.
     [Tags]    case:plasma/production/second-app
     Build The Tour
-    FOR    ${place}    IN    welcome    controls    table    sections    settings    list    pictures    drawing    waiting
+    FOR    ${place}    IN    welcome    controls    table    sections    settings    list    pictures    drawing    waiting    form
         Start Process    ${TOUR}    --show    ${place}    alias=${place}
         Sleep    2s
         Process Should Be Running    ${place}

@@ -276,7 +276,6 @@ pub extern service Kit {
     @objc("setInformativeText:") fn set_detail(a: Obj, t: Obj)
     @objc("addButtonWithTitle:") fn add_answer(a: Obj, t: Obj) -> Obj
     @objc("setHasDestructiveAction:") fn set_destructive(b: Obj, yes: bool)
-    @objc("runModal") fn ask(a: Obj) -> i64
     @objc("isKindOfClass:") fn is_kind(o: Obj, c: Obj) -> bool
     @objc("setState:") fn set_state(b: Obj, state: i64)
     @objc("state") fn state(b: Obj) -> i64
@@ -324,6 +323,46 @@ pub extern service Kit {
     @objc("constraintGreaterThanOrEqualToConstant:") fn at_least(a: Obj, points: f64) -> Obj
     @objc("setAccessibilityRole:") fn set_role(v: Obj, role: Obj)
     @objc("setIndeterminate:") fn set_endless(o: Obj, yes: bool)
+    @objc("scrollRectToVisible:") fn reveal(v: Obj, move r: Rect) -> bool
+    @objc("performClick:") fn click(b: Obj, sender: Option<Obj>)
+    @objc("mainMenu") fn menu_bar(a: Obj) -> Obj
+    @objc("setInitialFirstResponder:") fn set_first_focus(w: Obj, v: Obj)
+    @objc("setAutorecalculatesKeyViewLoop:") fn set_key_loop(w: Obj, yes: bool)
+    @objc("isFieldEditor") fn is_shared_editor(t: Obj) -> bool
+    @objc("delegate") fn delegate_of(t: Obj) -> Option<Obj>
+    @objc("selectedRange") fn selection(t: Obj) -> Span
+    @objc("scrollPoint:") fn scroll_to(v: Obj, move to: Size)
+    @objc("setContentType:") fn set_offers(f: Obj, kind: Obj)
+    @objc("setDatePickerStyle:") fn set_picker_style(d: Obj, style: u64)
+    @objc("setDatePickerElements:") fn set_picker_parts(d: Obj, parts: u64)
+    @objc("setPresentsCalendarOverlay:") fn set_picker_calendar(d: Obj, yes: bool)
+    @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
+    @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)
+    @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
+    @objc("dateWithTimeIntervalSince1970:") fn date_of(c: Obj, seconds: f64) -> Obj
+    @objc("timeIntervalSince1970") fn seconds_of(d: Obj) -> f64
+    @objc("setDateValue:") fn set_date(d: Obj, date: Obj)
+    @objc("dateValue") fn date(d: Obj) -> Obj
+    @objc("setMinDate:") fn set_first_date(d: Obj, date: Obj)
+    @objc("setMaxDate:") fn set_last_date(d: Obj, date: Obj)
+    @objc("sendAction:to:") fn send(c: Obj, action: Sel, target: Obj) -> bool
+    @objc("removeAllItems") fn empty_menu(m: Obj)
+    @objc("setAutoenablesItems:") fn set_autoenables(m: Obj, yes: bool)
+    @objc("removeItem:") fn remove_item(m: Obj, i: Obj)
+    @objc("insertItem:atIndex:") fn insert_item(m: Obj, i: Obj, at: i64)
+    @objc("numberOfItems") fn item_count(m: Obj) -> i64
+    @objc("submenu") fn submenu(i: Obj) -> Option<Obj>
+    @objc("title") fn title_of(o: Obj) -> Obj
+    @objc("isEnabled") fn is_enabled(o: Obj) -> bool
+    @objc("performActionForItemAtIndex:") fn perform_item(m: Obj, i: i64)
+    @objc("beginSheet:completionHandler:") fn begin_sheet(w: Obj, sheet: Obj, then: Option<Obj>)
+    @objc("endSheet:") fn end_sheet(w: Obj, sheet: Obj)
+    @objc("orderOut:") fn hide(w: Obj, sender: Option<Obj>)
+    @objc("window") fn window_of(a: Obj) -> Obj
+    @objc("layout") fn lay_out_alert(a: Obj)
+    @objc("fittingSize") fn fitting(v: Obj) -> Size
+    @objc("writeToFile:atomically:encoding:error:") fn write_file(s: Obj, path: Obj, whole: bool, encoding: u64, error: Option<Obj>) -> bool
 }
 /// An `NSRange`.
 @derive(Copy) @repr(C) pub struct Span { from: u64, count: u64 }
