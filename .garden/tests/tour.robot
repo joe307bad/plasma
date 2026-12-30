@@ -90,17 +90,14 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     ...    case:plasma/production/lists    case:plasma/production/images    case:plasma/production/custom    case:plasma/production/waiting
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
-    ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
-    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
-    ...    cwd=${ROOT}    stderr=STDOUT
-    Log    ${r.stdout}
-    Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
+    Build The iPhone Tour
     ${r}=    Run Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${SHOTS}
     ...    tour-iphone-welcome\=    tour-iphone-markdown\=welcome    tour-iphone-controls\=controls    tour-iphone-table\=table    tour-iphone-sections\=sections    tour-iphone-settings\=settings
     ...    tour-iphone-list\=list    tour-iphone-search\=list?silver alpine    tour-iphone-pictures\=pictures    tour-iphone-drawing\=drawing    tour-iphone-waiting\=working
     ...    cwd=${ROOT}    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone layout breaks a guideline
+    The Logs Should Be In    ${SHOTS}
     FOR    ${name}    IN    welcome    markdown    controls    table    sections    settings    list    search    pictures    drawing    waiting
         File Should Exist    ${SHOTS}/tour-iphone-${name}.png
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
@@ -130,6 +127,50 @@ A table's line slides to the left on an iPhone
         Log    <img src="${SHOTS}/tour-iphone-${name}.png" width="300">    html=yes
     END
 
+The iPhone's layout is checked whichever folder the results go to
+    [Documentation]    A simulator can't write to /private/tmp or $TMPDIR, where agents keep their files. The audit
+    ...                finishes there all the same, and its logs are there afterwards. The test above does it in the project.
+    [Tags]    case:plasma/production/phone
+    ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
+    Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
+    Build The iPhone Tour
+    ${temp}=    Evaluate    tempfile.mkdtemp()    modules=tempfile
+    ${shared}=    Evaluate    tempfile.mkdtemp(dir='/private/tmp')    modules=tempfile
+    FOR    ${folder}    IN    ${temp}    ${shared}
+        Start Process    sh    phone/photograph.sh    ${PHONE_APP}    ${PHONE_ID}    ${folder}    tour-iphone\=
+        ...    cwd=${ROOT}    stdout=${folder}/said.txt    stderr=STDOUT    alias=${folder}
+    END
+    FOR    ${folder}    IN    ${temp}    ${shared}
+        ${r}=    Wait For Process    ${folder}    timeout=900s    on_timeout=terminate
+        Log    ${r.stdout}
+        Should Be Equal As Integers    ${r.rc}    0    ${folder}: ${r.stdout}[-1500:]    values=False
+        The Logs Should Be In    ${folder}
+    END
+    Create Directory    ${SHOTS}
+    Copy File    ${shared}/tour-iphone.png    ${SHOTS}/tour-iphone-from-private-tmp.png
+    Log    <img src="${SHOTS}/tour-iphone-from-private-tmp.png" width="300">    html=yes
+    [Teardown]    Run Keywords    Terminate All Processes    AND    Remove Directory    ${temp}    recursive=yes    AND    Remove Directory    ${shared}    recursive=yes
+
+An iPhone check that fails says whether it was the log, the app or the layout
+    [Documentation]    With steps/xcrun in place of a simulator, which does what goes wrong.
+    [Tags]    case:plasma/production/phone
+    ${out}=    With A Simulator That    is well    0
+    ${out}=    With A Simulator That    writes no log    1
+    Should Contain    ${out}    the simulator didn't write its log
+    Should Contain    ${out}    tmp/photograph/audit-extra-small.log
+    Should Not Contain    ${out}    guideline
+    Should Not Contain    ${out}    stuck
+    ${out}=    With A Simulator That    gets stuck    1
+    Should Contain    ${out}    extra-small: the audit got stuck after: audit: at screen 2
+    Should Not Contain    ${out}    guideline
+    File Should Exist    ${ROOT}/target/stand-in/out/audit-extra-small.log
+    ${out}=    With A Simulator That    finds a problem    1
+    Should Contain    ${out}    large: table: a button is too small
+    Should Contain    ${out}    the layout breaks a guideline
+    ${out}=    With A Simulator That    starts nothing    1
+    Should Contain    ${out}    the app doesn't start
+    Should Not Contain    ${out}    didn't write its log
+
 *** Keywords ***
 A Click On A View Leads To
     [Arguments]    ${view}    ${title}    ${name}
@@ -149,6 +190,33 @@ It Said In Turn
     ${text}=    Get File    ${file}
     ${said}=    Evaluate    [l for l in $text.splitlines() if l.startswith(('title: ', 'click: '))]
     Should Be Equal    ${said}    ${lines}
+
+Build The iPhone Tour
+    ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
+    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
+    ...    cwd=${ROOT}    stderr=STDOUT
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build
+
+The Logs Should Be In
+    [Arguments]    ${folder}
+    FOR    ${size}    IN    extra-small    large    accessibility-extra-extra-extra-large
+        ${log}=    Get File    ${folder}/audit-${size}.log
+        Should Contain    ${log}    audit: finished
+    END
+
+With A Simulator That
+    [Documentation]    What photograph.sh says then. It must end with the exit code `rc`, and delete its simulator.
+    [Arguments]    ${does}    ${rc}
+    ${work}=    Normalize Path    ${ROOT}/target/stand-in
+    Remove Directory    ${work}    recursive=yes
+    Create Directory    ${work}
+    ${r}=    Run Process    sh    phone/photograph.sh    Tour.app    com.example.tour    ${work}/out    cwd=${ROOT}    stderr=STDOUT    timeout=60s
+    ...    env:PATH=${CURDIR}/steps:%{PATH}    env:STAND_IN=${work}    env:STAND_IN_DOES=${does}
+    Log    ${r.stdout}
+    Should Be Equal As Integers    ${r.rc}    ${rc}    ${does}: ${r.stdout}    values=False
+    File Should Exist    ${work}/deleted
+    RETURN    ${r.stdout}
 
 Build The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT

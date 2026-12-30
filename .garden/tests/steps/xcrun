@@ -1,0 +1,26 @@
+#!/bin/sh
+# Stands in for `xcrun simctl` where a test needs a simulator that does what $STAND_IN_DOES says.
+# Its files are in $STAND_IN. steps/sleep makes the waits short.
+[ "$1" = simctl ] || exit 1
+shift
+case $1 in
+  list) case $2 in
+    runtimes) echo 'iOS 26.0 (26.0 - 23A1) - com.apple.CoreSimulator.SimRuntime.iOS-26-0' ;;
+    devicetypes) echo 'iPhone 17 Pro (com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro)' ;;
+  esac ;;
+  create) echo STAND-IN ;;
+  get_app_container) echo "$STAND_IN/data" ;;
+  delete) touch "$STAND_IN/deleted" ;;
+  spawn) [ "$3" != launchctl ] || echo "1 0 UIKitApplication:com.example.tour" ;;
+  launch)
+    log=${2#--stderr=}; end='audit: finished, 3 screens, 0 problems'
+    case $STAND_IN_DOES in
+      'starts nothing') exit 1 ;;
+      'writes no log') log=/dev/null ;;
+      'gets stuck') end= ;;
+      'finds a problem') end='audit: table: a button is too small
+audit: finished, 3 screens, 1 problems' ;;
+    esac
+    printf 'audit: begins\naudit: at screen 1\naudit: at screen 2\n%s\n' "$end" > "$log"
+    echo "$4: 99999" ;;
+esac
