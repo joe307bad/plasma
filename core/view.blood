@@ -216,6 +216,9 @@ pub struct Screen {
     /// On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not on
     /// lines of their own below them. For short ones: there is less room. A Mac always has them so.
     pub title_in_bar: bool = false
+    /// On an iPhone the title is the page's first line, whole, however long it is, and the bar has
+    /// only the subtitle. For titles that people write. A Mac always has it so.
+    pub title_in_page: bool = false
     /// The app's main views, the same on every screen, and which one this belongs to.
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0

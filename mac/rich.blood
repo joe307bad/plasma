@@ -31,11 +31,32 @@ fn styled(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -
 
 fn rich(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { Kit } {
     let l = Kit.wrapping(class(c"NSTextField"), str_of(plasma.said(all)))
-    // Selectable, so that links can be pressed, and what somebody wrote can be copied.
+    // What somebody wrote can be copied.
     Kit.set_selectable(l, true)
     Kit.set_links_open(l, true)
-    Kit.set_rich(l, styled(all, style, tone))
-    l
+    let text = styled(all, style, tone)
+    Kit.set_rich(l, text)
+    let leads = false
+    for w in all { if w.link != "" { leads = true } }
+    if !leads { return l }
+    // A label opens a link only once it was clicked before, and shows no hand over it. A text view
+    // does both, but doesn't know how high it has to be: so the label, unseen, holds the place of one.
+    Kit.set_alpha(l, 0.0)
+    Kit.set_selectable(l, false)
+    Kit.set_is_spoken(l, false)
+    let all_of_it = make(c"NSView")
+    hold(all_of_it, l, 0.0)
+    let t = make(c"NSTextView")
+    Kit.set_editable(t, false)
+    Kit.set_selectable(t, true)
+    Kit.set_draws(t, false)
+    Kit.set_text_inset(t, Size { width: 0.0, height: 0.0 })
+    // A label is laid out by its words, not by the little room it keeps beside them.
+    Kit.set_padding(Kit.container(t), 0.0)
+    Kit.set_grows(t, false)
+    Kit.set_styled(Kit.storage(t), text)
+    hold(all_of_it, t, 0.0)
+    all_of_it
 }
 
 /// A flat box: filled, with round corners, and with an edge if it is asked for.
@@ -62,7 +83,10 @@ const FIRST_LINE: i64 = 12
 fn item(level: u64, mark: plasma.Sign, all: Vec<plasma.Words>) -> Obj needs { Kit } {
     let row = make(c"NSStackView")
     Kit.set_way(row, 0)
-    Kit.set_alignment(row, FIRST_LINE)
+    // Text with links has no first line to line up by, but its top is where the mark's is.
+    let leads = false
+    for w in all { if w.link != "" { leads = true } }
+    Kit.set_alignment(row, if leads { 3 } else { FIRST_LINE })
     Kit.set_spacing(row, 6.0)
     Kit.set_insets(row, Insets { top: 0.0, left: 4.0 + 20.0 * level.to_f64(), bottom: 0.0, right: 0.0 })
     let sign = match mark {

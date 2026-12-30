@@ -281,6 +281,12 @@ pub extern service Kit {
 
     // The markdown editor.
     @objc("setKeyEquivalentModifierMask:") fn set_key_mods(b: Obj, mods: u64)
+    @objc("setAlphaValue:") fn set_alpha(v: Obj, a: f64)
+    @objc("setEditable:") fn set_editable(t: Obj, yes: bool)
+    @objc("textContainer") fn container(t: Obj) -> Obj
+    @objc("setLineFragmentPadding:") fn set_padding(c: Obj, points: f64)
+    @objc("setVerticallyResizable:") fn set_grows(t: Obj, yes: bool)
+    @objc("setAttributedString:") fn set_styled(s: Obj, text: Obj)
     @objc("setButtonType:") fn set_button_type(b: Obj, kind: u64)
     @objc("setShowsBorderOnlyWhileMouseInside:") fn set_edge_on_point(b: Obj, yes: bool)
     @objc("setContentViewMargins:") fn set_box_margins(b: Obj, move by: Size)

@@ -29,6 +29,7 @@ Making two `Primary` values and using one is refused, because the other is never
 | `title` | `str` | The window's or navigation bar's title |
 | `subtitle` | `str` | A line under the title |
 | `title_in_bar` | `bool` | On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not below them. Keep them short |
+| `title_in_page` | `bool` | On an iPhone, the title is the page's first line, whole, and the bar has only the subtitle. For titles that people write |
 | `tabs`, `tab` | `Vec<Tab>`, `u64` | The app's [main views](/navigation/#main-views), and which one this screen belongs to |
 | `back`, `forward` | `Option<Msg>` | Where Back and Forward lead on a Mac |
 | `follow` | `Option<Msg>` | Sent every two seconds on a Mac while this screen shows |

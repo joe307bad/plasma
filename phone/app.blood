@@ -120,8 +120,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let p = Pressables { target: this, messages, screen: c }
     if Kit.attached(c, Kit.sel(c"plasmaEditor")) is .Some(e) { turn_on(e, "drawn", false) }
     let item = Kit.item(c)
-    Kit.set_title(item, str_of(s.title))
-    if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
+    let whole = s.title_in_page && s.subtitle != ""
+    Kit.set_title(item, str_of(if whole { s.subtitle } else { s.title }))
+    if s.subtitle != "" && !whole { Kit.set_subtitle(item, str_of(s.subtitle)) }
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
@@ -166,6 +167,12 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
     Kit.set_margins(body, Insets { top: 16.0, leading: 20.0, bottom: 32.0, trailing: 20.0 })
+    if s.title_in_page {
+        let name = words(s.title, .Title2, .Label)
+        Kit.set_traits(name, 65536)
+        Kit.add_arranged(body, name)
+        Kit.set_space_after(body, 12.0, name)
+    }
     for v in s.body {
         let drawn = draw(v, p)
         Kit.add_arranged(body, drawn)
