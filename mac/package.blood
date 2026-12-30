@@ -42,7 +42,7 @@ Package {
             "attributedStringWithAttachment:", "initWithAttributedString:", "initWithString:attributes:", "appendAttributedString:",
             "setAttributedStringValue:", "configurationWithHierarchicalColor:", "imageWithSymbolConfiguration:",
             "setPlaceholderString:", "setStringValue:", "stringValue",
-            "sharedWorkspace", "URLWithString:", "openURL:", "generalPasteboard", "clearContents", "setString:forType:",
+            "sharedWorkspace", "URLWithString:", "openURL:", "generalPasteboard", "pasteboardWithName:", "clearContents", "setString:forType:",
             "absoluteString", "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", "postEvent:atStart:",
             "updateWindows", "widthAnchor", "wrappingLabelWithString:",
             "isKindOfClass:", "setState:", "state", "segmentedControlWithLabels:trackingMode:target:action:", "setSelectedSegment:", "selectedSegment",

@@ -149,6 +149,7 @@ pub extern service Kit {
     @objc("stringValue") fn value_of(o: Obj) -> Obj
     @objc("sharedWorkspace") fn workspace(c: Obj) -> Obj
     @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
+    @objc("pasteboardWithName:") fn clipboard_named(c: Obj, name: Obj) -> Obj
     @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
     @objc("clearContents") fn empty(b: Obj) -> i64
     @objc("setString:forType:") fn put_text(b: Obj, text: Obj, kind: Obj) -> bool

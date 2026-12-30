@@ -432,9 +432,11 @@ pub fn typed() -> str needs { Kit } {
     (Kit.utf8(text).to_str() ?? "").clone()
 }
 
-/// Puts words on the clipboard, in the place of what was there.
+/// Puts words on the clipboard, in the place of what was there. A test names one of its own, so
+/// somebody's stays as it is.
 pub fn copy(words: str) needs { Kit } {
-    let b = Kit.clipboard(class(c"NSPasteboard"))
+    let c = class(c"NSPasteboard")
+    let b = match told("PLASMA_CLIPBOARD") { .Some(name) => Kit.clipboard_named(c, str_of(name)), .None => Kit.clipboard(c) }
     let _ = Kit.empty(b)
     let _ = Kit.put_text(b, str_of(words), str_of("public.utf8-plain-text"))
 }
