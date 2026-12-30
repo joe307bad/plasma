@@ -82,7 +82,10 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
             for c in columns { if c.title == "" { out.push(Finding { rule: "a table names its columns", about: "Table" }) } }
             for l in lines {
                 if l.title == "" || l.cells.len() != columns.len() { out.push(Finding { rule: "a table's lines have a name and a cell for each column", about: l.title.clone() }) }
-                for c in l.cells { if c is .Dot { spoken, .. } { if spoken == "" { out.push(Finding { rule: "dots are never colour alone", about: l.title.clone() }) } } }
+                for c in l.cells { if c is .Dot { spoken, message, own, .. } {
+                    if spoken == "" { out.push(Finding { rule: "dots are never colour alone", about: l.title.clone() }) }
+                    if own && message is .None { out.push(Finding { rule: "a dot of its own leads somewhere", about: l.title.clone() }) }
+                } }
                 if l.acts.len() > MAX_ACTS { out.push(Finding { rule: "a line has at most three actions", about: l.title.clone() }) }
                 for a in l.acts { if a.title == "" || a.title.len() > MAX_BUTTON { out.push(Finding { rule: "a line's actions have short names", about: l.title.clone() }) } }
             }
@@ -315,6 +318,17 @@ test "a line's actions are few, with short names" {
     for i in 0..3 { line.acts.push(Act { title: "Later", message: Msg { kind: 2, arg: i } }) }
     s.body.push(.Table { first: "Task", columns: [Column { title: "State" }], lines: [line] })
     assert audit(s).len() == 2
+}
+
+fn dotted(own: bool, message: Option<Msg>) -> View { .Table { first: "Task", columns: [Column { title: "W" }], lines: [Line { title: "One", cells: [Cell.Dot { color: .Good, spoken: "done", message, own }], message: Msg { kind: 1 } }] } }
+
+test "a dot of its own leads somewhere, and an ordinary one needn't" {
+    let s = Screen.new("Table", Primary.none())
+    s.body.push(dotted(false, .None))
+    s.body.push(dotted(true, .Some(Msg { kind: 2 })))
+    assert audit(s) == []
+    s.body.push(dotted(true, .None))
+    assert audit(s).len() == 1 && audit(s)[0].rule == "a dot of its own leads somewhere"
 }
 
 test "title case knows its small words" {

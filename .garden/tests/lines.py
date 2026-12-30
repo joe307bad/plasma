@@ -116,9 +116,18 @@ def mac(tour):
 # --- an iPhone
 
 SLIDES = FIND % ('(id)[(id)[(id)[(Class)objc_getClass("UIApplication") sharedApplication] windows] firstObject]', '(bool)[v isKindOfClass:(Class)objc_getClass("PlasmaSlide")]')
-LINE = SLIDES + ('id s = (id)[found objectAtIndex:1]; id parts = (id)[(id)[(id)[s subviews] objectAtIndex:0] arrangedSubviews]; id theLine = (id)[parts objectAtIndex:0]; id theAct = (id)[parts objectAtIndex:1]; ')
+LINE = SLIDES + ('id s = (id)[found objectAtIndex:1]; id parts = (id)[(id)[(id)[s subviews] objectAtIndex:0] arrangedSubviews]; id all = (id)[parts objectAtIndex:0]; '
+                 # A dot that is pressed by itself is a button beside the line's own, and the two are in one view.
+                 'id theLine = (bool)[all isKindOfClass:(Class)objc_getClass("UIButton")] ? all : (id)[(id)[all subviews] objectAtIndex:0]; id theAct = (id)[parts objectAtIndex:1]; ')
 STANDS = words(number('(long)[found count]'), '@"lines, aside"', number('(long)((struct Two)[s contentOffset]).x'), '@"of"',
                number('(long)(((struct Two)[s contentSize]).x - ((struct Four)[s bounds]).width)'), '@","', '[theAct accessibilityLabel]')
+
+
+# What a finger finds in the second line: at its start, and on the dot that is pressed by itself.
+DOT = LINE + ('id theDot = (id)[(id)[all subviews] objectAtIndex:1]; struct Four dotBox = (struct Four)[theDot bounds]; id theWindow = (id)[all window]; '
+              'id onDot = (id)[theWindow hitTest:(struct Two)[theDot convertPoint:(struct Two){dotBox.width / 2, dotBox.height / 2} toView:theWindow] withEvent:(id)nil]; '
+              'id onLine = (id)[theWindow hitTest:(struct Two)[theLine convertPoint:(struct Two){20, 20} toView:theWindow] withEvent:(id)nil]; ')
+FOUND = words('(onDot == theDot ? @"dot" : @"something else")', '(onLine == theLine ? @"line" : @"something else")', number('(long)dotBox.width'), '@"by"', number('(long)dotBox.height'), '[theDot accessibilityLabel]')
 
 
 def drag(it, to):
@@ -148,6 +157,16 @@ def phone(app, bundle, shots):
         time.sleep(3)
         it = App(pid)
         os.makedirs(shots, exist_ok=True)
+        found = it.tell(DOT, FOUND)
+        expect('a finger on the dot, and at the line\'s start', found, 'dot line')
+        wide, high = map(int, re.search(r'(\d+) by (\d+)', found).groups())
+        if min(wide, high) < 44:
+            raise AssertionError('the dot is too small for a finger: %s by %s' % (wide, high))
+        expect('the dot says', found, 'Draw it on a Mac, Checked: not yet')
+        it.tell(DOT + '(void)[theDot sendActionsForControlEvents:(unsigned long)64]; ')
+        expect('after pressing the dot', it.tell(DOT, FOUND), 'Draw it on a Mac, Checked: done')
+        it.tell(DOT + '(void)[theDot sendActionsForControlEvents:(unsigned long)64]; ')
+        expect('and again', it.tell(DOT, FOUND), 'Draw it on a Mac, Checked: not yet')
         drag(it, '0.3')
         expect('let go early', ' '.join(aside(it)), 'closed 3 lines')
         drag(it, '0.8')

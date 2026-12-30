@@ -105,6 +105,7 @@ A table's line does more from a menu on a Mac
 A table's line slides to the left on an iPhone
     [Documentation]    Dragged a little it closes again; further, it uncovers what can be done, and a tap elsewhere only
     ...                closes it. VoiceOver has the same as an action.
+    ...                A dot with a message of its own is found and pressed by itself, and the rest of the line still is.
     [Tags]    case:plasma/production/line-actions
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
     ...    cwd=${ROOT}    stderr=STDOUT

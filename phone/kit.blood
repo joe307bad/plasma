@@ -162,6 +162,7 @@ pub extern service Kit {
     @objc("tabBar") fn tab_bar(t: Obj) -> Obj
     @objc("setTabBarItem:") fn set_tab_item(c: Obj, i: Obj)
     @objc("navigationBar") fn bar(n: Obj) -> Obj
+    @objc("setAdditionalSafeAreaInsets:") fn set_room(c: Obj, i: Insets)
     @objc("setPrefersLargeTitles:") fn set_large(b: Obj, yes: bool)
     @objc("navigationItem") fn item(c: Obj) -> Obj
     @objc("setTitle:") fn set_title(c: Obj, t: Obj)

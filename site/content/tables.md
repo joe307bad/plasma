@@ -45,6 +45,8 @@ A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and opt
 
 A `busy` dot is being worked on: an outline turns around it, 2 points away, and the dot keeps its own colour. The outline takes no room, and stands still for people who reduce motion. Say it in `spoken` too, as in `"not yet, in progress"`.
 
+On a Mac every dot with a message is a button. On an iPhone a line is pressed as a whole, and its dots only show how things stand. A dot with `own: true` is pressed by itself there too, for one that leads somewhere else than its line. It takes 44 points, the room of a finger, so use it for few; the audit reports one without a message. The tour's Checked dots are like that.
+
 `.Pending` is the colour for what hasn't happened yet, between good and bad.
 
 ## Lines

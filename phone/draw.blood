@@ -201,16 +201,29 @@ fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
 }
 
 /// One line of a table on an iPhone: a row of a list, with its name and note, its dots at the end
-/// and an arrow, the whole row pressed at once.
+/// and an arrow, the whole row pressed at once. Only an `own` dot is a button beside that one, over it.
 fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj needs { Kit } {
     let note: str = l.note.clone()
     let said: str = l.title.clone()
     if l.note != "" { said.push(", ${l.note}") }
-    let dots: Vec<(plasma.Color, bool)> = []
+    let dots: Vec<(plasma.Color, bool, Option<Obj>)> = []
+    let wide: f64 = 0.0
     for i in 0..std.num.min(l.cells.len(), columns.len()) {
         let name = if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }
         match l.cells[i] {
-            .Dot { color: tone, spoken, busy, .. } => { if dots.len() < 4 { dots.push((tone, busy)) }; said.push(", $name: $spoken") }
+            .Dot { color: tone, spoken, message, busy, own } => {
+                let alone: Option<Obj> = .None
+                if own { if message is .Some(m) {
+                    let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
+                    Kit.set_spoken(b, .Some(str_of("${l.title}, $name: $spoken")))
+                    note_press(b, m, p)
+                    Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+                    alone = .Some(b)
+                } }
+                // Four at most, but never without the one that is pressed by itself.
+                if dots.len() < 4 || alone is .Some(_) { dots.push((tone, busy, alone)); wide += if alone is .Some(_) { SMALLEST_TAP + 8.0 } else { 20.0 } }
+                said.push(", $name: $spoken")
+            }
             .Words { text } => if text != "" { note.push(if note == "" { text.clone() } else { " · $text" }); said.push(", $name: $text") }
         }
     }
@@ -219,13 +232,14 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     if note != "" { Kit.set_subtitle(look, str_of(note)) }
     Kit.set_text_color_base(look, color(.Label))
     Kit.set_title_gap(look, 4.0)
-    Kit.set_insets(look, Insets { top: 8.0, leading: 0.0, bottom: 8.0, trailing: 32.0 + 20.0 * dots.len().to_f64() })
+    Kit.set_insets(look, Insets { top: 8.0, leading: 0.0, bottom: 8.0, trailing: 32.0 + wide })
     let v = Kit.button(class(c"UIButton"), look, .None)
     // The dots and the arrow, at the end.
     let end = line(false, 8.0)
     Kit.set_auto(end, false)
     Kit.set_is_spoken(end, false)
-    for (tone, busy) in dots {
+    let alone: Vec<(Obj, Obj)> = []
+    for (tone, busy, own) in dots {
         let d = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot)))
         Kit.set_tint(d, color(tone))
         Kit.set_content_mode(d, 1)
@@ -239,7 +253,21 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
             outline(around, side, Kit.still())
             Kit.add_layer(Kit.layer(d), around)
         }
-        Kit.add_arranged(end, d)
+        match own {
+            .None => Kit.add_arranged(end, d)
+            .Some(b) => {
+                // As wide as a finger, with the dot in the middle.
+                let room = make(c"UIView")
+                Kit.set_active(Kit.exactly(Kit.width(room), SMALLEST_TAP), true)
+                Kit.set_active(Kit.exactly(Kit.height(room), CELL_DOT), true)
+                Kit.set_auto(d, false)
+                Kit.add_view(room, d)
+                Kit.set_active(Kit.pin(Kit.trailing(d), Kit.trailing(room), 0.0 - (SMALLEST_TAP - CELL_DOT) / 2.0), true)
+                Kit.set_active(Kit.pin(Kit.middle(d), Kit.middle(room), 0.0), true)
+                Kit.add_arranged(end, room)
+                alone.push((b, room))
+            }
+        }
     }
     let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
     Kit.set_tint(on, color(.Secondary))
@@ -252,13 +280,31 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_spoken(v, .Some(str_of(said)))
     note_press(v, l.message, p)
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
-    if l.acts.is_empty() { v } else { slides(v, l.acts, p) }
+    let all = v
+    if !alone.is_empty() {
+        // Beside the line's button and not in it, so a finger and VoiceOver find both.
+        let both = make(c"UIView")
+        Kit.set_auto(v, false)
+        Kit.add_view(both, v)
+        edges(v, both)
+        for (b, room) in alone {
+            Kit.set_auto(b, false)
+            Kit.add_view(both, b)
+            Kit.set_active(Kit.pin(Kit.trailing(b), Kit.trailing(room), 0.0), true)
+            Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP), true)
+            Kit.set_active(Kit.pin(Kit.height(b), Kit.height(both), 0.0), true)
+            Kit.set_active(Kit.pin(Kit.middle(b), Kit.middle(both), 0.0), true)
+        }
+        all = both
+    }
+    if l.acts.is_empty() { all } else { slides(all, v, l.acts, p) }
 }
 
 /// A line that slides to the left, over what can be done with it. UIKit's own swipes belong to a list
 /// that scrolls by itself, and give their answer to a block; this is a scroll view as high as the line,
-/// which `drop` and `rest` leave open or closed.
-fn slides(v: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj needs { Kit } {
+/// which `drop` and `rest` leave open or closed. `pressed` is the line's own button, in `v` or all of it:
+/// VoiceOver finds the actions there.
+fn slides(v: Obj, pressed: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj needs { Kit } {
     let scroll = make(c"PlasmaSlide")
     Kit.set_bar_shown(scroll, false)
     Kit.set_bounces(scroll, false)
@@ -291,7 +337,7 @@ fn slides(v: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj needs { Kit } {
         Kit.attach(said, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
         Kit.push(spoken, said)
     }
-    Kit.set_spoken_actions(v, spoken)
+    Kit.set_spoken_actions(pressed, spoken)
     edges(row, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
     scroll
