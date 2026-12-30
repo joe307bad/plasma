@@ -30,7 +30,7 @@ Package {
     name: "counter"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "core" } }]
 }
 ```
 
@@ -108,8 +108,8 @@ Package {
     caps: []
     deps: [
         Dep { name: "counter" }
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_draw", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "mac" } }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_draw", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "mac" } }
     ]
 }
 ```
