@@ -80,7 +80,10 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
             for c in columns { if c.title == "" { out.push(Finding { rule: "a table names its columns", about: "Table" }) } }
             for l in lines {
                 if l.title == "" || l.cells.len() != columns.len() { out.push(Finding { rule: "a table's lines have a name and a cell for each column", about: l.title.clone() }) }
-                for c in l.cells { if c is .Dot { spoken, .. } { if spoken == "" { out.push(Finding { rule: "dots are never colour alone", about: l.title.clone() }) } } }
+                for c in l.cells { if c is .Dot { spoken, message, own, .. } {
+                    if spoken == "" { out.push(Finding { rule: "dots are never colour alone", about: l.title.clone() }) }
+                    if own && message is .None { out.push(Finding { rule: "a dot of its own leads somewhere", about: l.title.clone() }) }
+                } }
             }
         }
         .Switch { label, .. } => if label == "" { out.push(Finding { rule: "every control has a name", about: "Switch" }) }
@@ -203,6 +206,17 @@ test "a line of links and a fold have names, and say how they stand" {
     s.body.push(.Links { label: "Sort", items: [Toggle { title: "", on: false, message: Msg { kind: 1 } }] })
     s.body.push(.Fold { title: "", note: "", open: true, message: Msg { kind: 2 }, items: [] })
     assert audit(s).len() == 4
+}
+
+fn dotted(own: bool, message: Option<Msg>) -> View { .Table { first: "Task", columns: [Column { title: "W" }], lines: [Line { title: "One", cells: [Cell.Dot { color: .Good, spoken: "done", message, own }], message: Msg { kind: 1 } }] } }
+
+test "a dot of its own leads somewhere, and an ordinary one needn't" {
+    let s = Screen.new("Table", Primary.none())
+    s.body.push(dotted(false, .None))
+    s.body.push(dotted(true, .Some(Msg { kind: 2 })))
+    assert audit(s) == []
+    s.body.push(dotted(true, .None))
+    assert audit(s).len() == 1 && audit(s)[0].rule == "a dot of its own leads somewhere"
 }
 
 test "title case knows its small words" {

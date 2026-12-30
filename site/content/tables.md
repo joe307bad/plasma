@@ -43,6 +43,8 @@ A column's `title` can be short, a letter or two, so many fit. `about` says what
 
 A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and optionally a message, which makes it pressable. Colour is never the only way to tell: the audit reports a dot whose `spoken` is empty.
 
+On a Mac every dot with a message is a button. On an iPhone a line is pressed as a whole, and its dots only show how things stand. A dot with `own: true` is pressed by itself there too, for one that leads somewhere else than its line. It takes 44 points, the room of a finger, so use it for few; the audit reports one without a message. The tour's Checked dots are like that.
+
 `.Pending` is the colour for what hasn't happened yet, between good and bad.
 
 ## Lines

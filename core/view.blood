@@ -158,9 +158,10 @@ pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
 
 /// One cell of a table: a coloured dot, which says what it means and may lead somewhere, or a few
-/// words.
+/// words. An iPhone presses a line as a whole, except for an `own` dot, which is pressed by itself
+/// there too. That takes the room of a finger, so it is for the few that lead elsewhere than their line.
 @derive(Eq, Show)
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, own: bool = false }, Words { text: str } }
 
 /// One line of a table: its title, a short note under it, a cell for each column, and where
 /// pressing its title leads.
