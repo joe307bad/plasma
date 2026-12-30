@@ -55,7 +55,7 @@ An app draws a chart of its own
     Watch The Tour    drawing    pace:
 
 Slow work shows progress and never freezes the screen
-    [Documentation]    The tour counts the primes below 12 million on another thread, and says how far it is a
+    [Documentation]    The tour counts the primes below 30 million on another thread, and says how far it is a
     ...                hundred times. Until it has them all, every wait is timed by the clock, from an event to
     ...                the screen that answers it. One of them is a press of Add One while the work goes on.
     [Tags]    case:plasma/production/waiting

@@ -85,7 +85,7 @@ fn drawing(mut s: plasma.Screen) {
 }
 
 /// Below this the slow work counts the primes, one by one, in a hundred parts.
-pub const PRIMES_BELOW: u64 = 12000000
+pub const PRIMES_BELOW: u64 = 30000000
 pub const PARTS: u64 = 100
 
 /// How many primes there are from `from` up to but not including `to`, found the slow way.
@@ -116,7 +116,7 @@ pub fn count_primes(wanted: || -> bool, tell: |plasma.Msg| -> ()) {
 fn waiting(m: Model, mut s: plasma.Screen) {
     s.subtitle = "Slow work, on a thread of its own"
     let reads = if m.working { "${m.parts}%, ${m.primes} found" } else if m.parts == PARTS { "${m.primes} found" } else if m.parts > 0 { "Stopped at ${m.parts}%" } else { "Not started" }
-    s.body.push(.Group { title: "Primes Below 12 Million", items: [
+    s.body.push(.Group { title: "Primes Below 30 Million", items: [
         .Progress { label: if m.working { "Counting" } else if m.parts == PARTS { "Counted" } else { "Count" }, part: if m.working && m.parts == 0 { .None } else { .Some(m.parts.to_f64() / PARTS.to_f64()) }, reads }
         .Row { space: .Regular, items: [.Press { button: if m.working { plasma.Button.new("Stop", plasma.Msg { kind: STOP }) } else { plasma.Button.new("Count Primes", plasma.Msg { kind: START }) } }] }
     ] })
@@ -167,8 +167,8 @@ test "slow work says how far it is, can be stopped, and starts afresh" {
     assert m.parts == 7
     on(mut m, plasma.Msg { kind: START })
     assert draw(m).work != .Some(first) && m.parts == 0
-    on(mut m, plasma.Msg { kind: COUNTED, arg: PARTS << 24 | 788060 })
-    assert !m.working && "${draw(m).body}".contains("788060 found")
+    on(mut m, plasma.Msg { kind: COUNTED, arg: PARTS << 24 | 1857859 })
+    assert !m.working && "${draw(m).body}".contains("1857859 found")
 }
 
 test "slow work stops when it isn't wanted" {
