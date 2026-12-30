@@ -325,8 +325,8 @@ pub fn autosaved() needs { Kit } {
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaSaved"), .Some(at), 1)
 }
 
-/// Fills the window with the editor, or puts it back in its place.
-fn fit(mut w: Window, mut e: Editor) needs { Kit } {
+/// Fills the window with the editor, or puts it back in its place, and says whether it did that.
+fn fit(mut w: Window, mut e: Editor) -> bool needs { Kit } {
     if e.full && w.has_side { Kit.remove_split(w.split, w.side); w.has_side = false; e.sided = true }
     let page = Kit.at(Kit.children(w.pane), 0)
     if e.full && e.cover is .None {
@@ -349,8 +349,9 @@ fn fit(mut w: Window, mut e: Editor) needs { Kit } {
         if e.sided && !w.has_side { Kit.insert_split(w.split, w.side, 0); w.has_side = true }
         e.sided = false
         Kit.lay_out(w.pane)
-        let _ = Kit.reveal(e.slot, Kit.bounds(e.slot))
+        return true
     } }
+    false
 }
 
 /// Once for each turn of the event loop: does what was pressed in the editors of the page and the
@@ -389,7 +390,8 @@ fn is_drawn(e: Editor, p: Pressables) -> bool needs { Kit } {
 /// Gives an editor back, and the window if it was filling it.
 fn let_go(mut w: Window, mut e: Editor, p: Pressables) needs { Kit } {
     e.full = false
-    fit(mut w, mut e)
+    // Its own page isn't scrolled to it: the one that shows now has a place of its own.
+    let _ = fit(mut w, mut e)
     Kit.drop_same(p.held, e.held)
 }
 fn forget_editors(mut w: Window, mut p: Pressables) needs { Kit } {
@@ -404,7 +406,7 @@ fn tend(mut w: Window, mut e: Editor, saved: Option<str>) -> Option<plasma.Msg> 
         if tag >= MORE && (tag - MORE).to_u64() < all.len() { use_tool(mut e, all[(tag - MORE).to_u64()].act) } else if tag >= 0 && tag.to_u64() < e.buttons.len() { use_tool(mut e, e.buttons[tag.to_u64()].0) }
     }
     Kit.clear(e.queue)
-    fit(mut w, mut e)
+    if fit(mut w, mut e) { let _ = Kit.reveal(e.slot, Kit.bounds(e.slot)) }
     let two = e.side && Kit.bounds(e.area).width >= TWO
     Kit.set_hidden(e.scroll, e.previewing || e.side && !two)
     Kit.set_hidden(e.preview, !e.previewing && !e.side)

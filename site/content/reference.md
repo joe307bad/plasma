@@ -15,6 +15,7 @@ pub struct Screen {
     pub subtitle: str = ""
     pub title_in_bar: bool = false
     pub title_in_page: bool = false
+    pub at: str = ""
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0
     pub back: Option<Msg> = .None

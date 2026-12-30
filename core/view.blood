@@ -256,6 +256,10 @@ pub struct Screen {
     /// On an iPhone the title is the page's first line, whole, however long it is, and the bar has
     /// only the subtitle. For titles that people write. A Mac always has it so.
     pub title_in_page: bool = false
+    /// Which page of the app this is, such as a path: the same for the same page, whatever it shows now.
+    /// With it, Back and Forward on a Mac return to where the reader had scrolled to, and what follows
+    /// a `#` is a part of the page. An iPhone knows by itself.
+    pub at: str = ""
     /// The app's main views, the same on every screen, and which one this belongs to.
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0
