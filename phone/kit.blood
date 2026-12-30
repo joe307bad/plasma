@@ -139,6 +139,9 @@ pub extern service Kit {
     @objc("setViewController:forColumn:") fn set_column(s: Obj, c: Obj, column: i64)
     @objc("setPreferredDisplayMode:") fn set_display(s: Obj, mode: i64)
     @objc("setPreferredSplitBehavior:") fn set_behavior(s: Obj, how: i64)
+    @objc("setMinimumPrimaryColumnWidth:") fn set_narrowest(s: Obj, w: f64)
+    @objc("setMaximumPrimaryColumnWidth:") fn set_widest(s: Obj, w: f64)
+    @objc("setPreferredPrimaryColumnWidth:") fn set_wide(s: Obj, w: f64)
     @objc("displayMode") fn display(s: Obj) -> i64
     @objc("isCollapsed") fn is_collapsed(s: Obj) -> bool
     @objc("showColumn:") fn show_column(s: Obj, column: i64)

@@ -28,12 +28,32 @@ fn split_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
     Kit.set_display(split, BESIDE)
     // Tiled: the page is never dimmed or pushed aside.
     Kit.set_behavior(split, 1)
+    widen(split)
     Kit.attach(split, Kit.sel(c"plasmaPage"), .Some(nav), 1)
     Kit.attach(nav, Kit.sel(c"plasmaFirst"), .Some(first), 1)
     // Not kept, as each would keep the other.
     Kit.attach(nav, Kit.sel(c"plasmaSplit"), .Some(split), 0)
     fill_beside(this, nav, s)
     split
+}
+
+/// How wide the sidebar is while text is at one of the accessibility sizes. At UIKit's own 320 points a
+/// name such as Welcome was broken in the middle, and Pictures too once it was open, as the open row's
+/// text is bolder: its row grew by a line when tapped, and was cut off until UIKit got to it. Where that
+/// leaves too little for the page, as on an iPad mini held upright, UIKit puts the sidebar behind its
+/// button and the page fills the screen.
+const WIDE_SIDEBAR: f64 = 360.0
+/// UISplitViewControllerAutomaticDimension: as wide as UIKit makes it.
+const AS_USUAL: f64 = -3.4028234663852886e38
+
+/// Makes the sidebar as wide as the size of text needs, which the person can change while the app runs.
+fn widen(split: Obj) needs { Kit } {
+    let large = told(.Some(Kit.text_size(Kit.running(class(c"UIApplication"))))).contains("Accessibility")
+    let wide = if large { WIDE_SIDEBAR } else { AS_USUAL }
+    // Without a least width UIKit makes it narrower again on a small iPad.
+    Kit.set_narrowest(split, wide)
+    Kit.set_widest(split, wide)
+    Kit.set_wide(split, wide)
 }
 
 /// Gives a row the look of Apple's sidebars, where the open one is filled in and rounded.
@@ -88,7 +108,7 @@ fn open_place(this: Obj, nav: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit 
     Kit.set_roots(nav, only)
     mark_place(nav, m)
     // In a narrow window the sidebar is in front until a place is chosen.
-    if Kit.attached(nav, Kit.sel(c"plasmaSplit")) is .Some(split) { if Kit.is_collapsed(split) { Kit.show_column(split, PAGE) } }
+    if Kit.attached(nav, Kit.sel(c"plasmaSplit")) is .Some(split) { widen(split); if Kit.is_collapsed(split) { Kit.show_column(split, PAGE) } }
 }
 
 /// How the app is laid out now, in points. `sidebar` is how wide the sidebar beside the page is: 0
