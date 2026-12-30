@@ -669,6 +669,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     w.toast = show_toast(w.pane, .None, s.toast, p.queue)
     if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
     let clicks = asked_clicks()
+    // Where the pages behind and ahead of this one were left.
+    let trail = plasma.Trail {}
     // When the screen's `follow` is due.
     let follow_at = deadline(FOLLOW)
     // What a test asks for is done once the window is there, in a turn of its own.
@@ -698,6 +700,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         if press is .Some(m) { press = .None; on(mut state, m); changed = true }
         // Whether somebody did something, or it only looks again by itself.
         let pressed = false
+        let way = plasma.Way.Pressed
         let (clicked, drawn) = (false, false)
         let wait = if s.follow is .Some(_) { seconds_until(follow_at) } else { 1.0e9 }
         if pending is .Some((_, when)) { wait = std.num.min(wait, seconds_until(when)) }
@@ -726,7 +729,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             clicked = true
             clicks.worked = Kit.thread_time(16)
             let m = clicks.all[clicks.done].message
-            if m.kind == SCROLL { scroll_to(mut w, s, body, m.arg.to_f64(), mut p) } else if m.kind == TYPE { fill_field(told("PLASMA_TYPE") ?? "") } else if m.kind == TAP { tap(w.window, m.arg) } else { pressed = true; on(mut state, m); changed = true }
+            if m.kind == SCROLL { scroll_to(mut w, s, body, m.arg.to_f64(), mut p) } else if m.kind == TYPE { fill_field(told("PLASMA_TYPE") ?? "") } else if m.kind == TAP { tap(w.window, m.arg) } else { pressed = true; way = s.way(m); on(mut state, m); changed = true }
         } else if s.follow is .Some(m) && seconds_until(follow_at) <= 0.0 && !hurry && !pace.on {
             on(mut state, m)
             follow_at = deadline(FOLLOW)
@@ -765,14 +768,14 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         for i in 0..Kit.count(w.queue) {
             let tag = Kit.tag(Kit.at(w.queue, i))
             if tag == ANSWER || tag == ANSWER + 1 {
-                if answered(mut w, tag == ANSWER) is .Some(m) { on(mut state, m); changed = true }
+                if answered(mut w, tag == ANSWER) is .Some(m) { way = s.way(m); on(mut state, m); changed = true }
                 continue
             }
             // Everything else waits for the answer.
             if w.asking is .Some(_) { continue }
             if tag >= COMMAND && tag < COMMAND + w.acts.len().to_i64() {
                 match w.acts[(tag - COMMAND).to_u64()].clone() {
-                    .Sends { message, confirm } => if confirm is .Some(c) { ask_first(mut w, c, message) } else { on(mut state, message); changed = true }
+                    .Sends { message, confirm } => if confirm is .Some(c) { ask_first(mut w, c, message) } else { way = s.way(message); on(mut state, message); changed = true }
                     .Goes { label } => go_to(mut w, s, body, label, mut p)
                     .Opens => {}
                 }
@@ -800,6 +803,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             let control = Kit.at(w.queue, i)
             let hit = meaning(control, tag, if tag > SHEET { q } else { p }) ?? continue
             if hit.confirm is .Some(c) { ask_first(mut w, c, hit.message); continue }
+            way = s.way(hit.message)
             on(mut state, hit.message)
             // Drawn again between two digits, a date would begin from its first part.
             if by_key && Kit.is_kind(control, class(c"NSDatePicker")) { dated = .Some(control) } else { changed = true }
@@ -818,16 +822,15 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 s = next
                 move_progress(s, p)
             } else if before != after {
-                // The same page, or one that changed by itself, stays where the reader had scrolled to.
-                let stays = !pressed || next.title == s.title && next.tab == s.tab
-                let was = Kit.bounds(Kit.clip_of(w.page))
+                // The same page stays where the reader had scrolled to, and one they go back to returns there.
+                let y = trail.moved(s, Kit.bounds(Kit.clip_of(w.page)).y, if pressed { way } else { .Itself }, next)
                 let same = next.title == s.title && next.tab == s.tab && next.selected == s.selected
                 let keeps = same && next.draft == s.draft
                 drawn = true
                 s = next
                 at = s.selected
                 arrange(mut w, s, mut p)
-                body = show_page(mut w, s, .Some(body), if stays { was.y } else { 0.0 }, same, keeps, mut p)
+                body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
             } else {
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }

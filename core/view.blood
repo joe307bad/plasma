@@ -279,6 +279,10 @@ pub struct Screen {
     /// On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not on
     /// lines of their own below them. For short ones: there is less room. A Mac always has them so.
     pub title_in_bar: bool = false
+    /// Which page of the app this is, such as a path: the same for the same page, whatever it shows now.
+    /// With it, Back and Forward on a Mac return to where the reader had scrolled to, and what follows
+    /// a `#` is a part of the page. An iPhone knows by itself.
+    pub at: str = ""
     /// The app's main views, the same on every screen, and which one this belongs to.
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0

@@ -267,9 +267,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let page = Kit.view(c)
     if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); return }
     // Drawn again, it stays where the reader had scrolled to.
-    let at: Option<Size> = .None
+    let at: Option<Spot> = .None
     let typing = if before is .Some(all) { label_in_use(all) } else { "" }
-    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { if Kit.is_kind(old, class(c"UIScrollView")) { at = .Some(Kit.scrolled(old)) }; Kit.remove_view(old) }
+    if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { at = spot_of(old); Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
     Kit.set_auto(scroll, false)
@@ -314,8 +314,8 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     while more && nears_end(c, 1.0) { more = grow(this, c, MORE_LINES) }
     if at is .Some(was) {
         Kit.lay_out(page)
-        while more && Kit.bounds(body).height < was.height + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
-        Kit.scroll_to(scroll, was)
+        while more && Kit.bounds(body).height < was.y + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
+        put_back(scroll, was)
     }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page.
@@ -335,6 +335,20 @@ fn nears_end(c: Obj, screens: f64) -> bool needs { Kit } {
     let (card, seen) = (if lines_next(c) { Kit.at(Kit.at(later, 0), 0) } else { Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return false }, Kit.bounds(scroll))
     let at = Kit.in_view(card, Kit.bounds(card), .Some(scroll))
     at.y + at.height < seen.y + screens * seen.height
+}
+
+/// How far a page is scrolled, and the room the bars take of it. It may be drawn again while it is off
+/// screen, and then the new one doesn't know that room yet.
+struct Spot { y: f64, top: f64, bottom: f64 }
+fn spot_of(body: Obj) -> Option<Spot> needs { Kit } {
+    if !Kit.is_kind(body, class(c"UIScrollView")) { return .None }
+    let room = Kit.room(body)
+    .Some(Spot { y: Kit.scrolled(body).height, top: room.top, bottom: room.bottom })
+}
+/// Scrolls a page that was just laid out to where the one before it was, or to its end if it is shorter now.
+fn put_back(body: Obj, was: Spot) needs { Kit } {
+    let end = Kit.content_size(body).height + was.bottom - Kit.bounds(body).height
+    Kit.scroll_to(body, Size { width: 0.0, height: std.num.max(std.num.min(was.y, end), -was.top) })
 }
 
 /// The next lines come once the screen shows, a few at a time, also while a finger scrolls.
@@ -431,10 +445,13 @@ fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } 
         Kit.set_source(table, this)
         Kit.set_delegate(table, this)
         Kit.set_auto(table, false)
-        if Kit.attached(first, Kit.sel(c"plasmaBody")) is .Some(old) { Kit.remove_view(old) }
+        let at: Option<Spot> = .None
+        if Kit.attached(first, Kit.sel(c"plasmaBody")) is .Some(old) { at = spot_of(old); Kit.remove_view(old) }
         Kit.attach(first, Kit.sel(c"plasmaBody"), .Some(table), 1)
         Kit.add_view(Kit.view(first), table)
         edges(table, Kit.view(first))
+        // Its rows may have changed, but it stays where the reader had scrolled to.
+        if at is .Some(was) { Kit.lay_out(Kit.view(first)); put_back(table, was) }
         Kit.set_title(Kit.item(first), str_of(name))
     }
 }
