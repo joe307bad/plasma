@@ -30,6 +30,21 @@ A form has several fields, and room for long text
     Should Contain    ${saved}    label: Title, value: Launch party
     Should Contain    ${saved}    label: Notes, value: Bring cake\nand juice
 
+What is written in the editor is kept when its page is left
+    [Documentation]    Words are typed in Writing's editor and never saved by hand. The view that is showing is chosen
+    ...                again, which leads to its first page and takes the editor away. Back in Writing the words are there.
+    [Tags]    case:plasma/production/fields
+    ${left}=    Set Variable    ${SHOTS}/writing-left.txt
+    Remove File    ${left}
+    ${back}=    Use The Tour    writing    writing-kept
+    ...    type Notes=A thought\\nthat nobody saved; choose View/Tour; say ${left}; choose Go/Writing
+    ${first}=    Get File    ${left}
+    Should Contain    ${first}    title: Welcome, subtitle:
+    Should Contain    ${first}    menu View/Tour (on)
+    Should Not Contain    ${first}    typed Notes:
+    Should Contain    ${back}    title: Writing, subtitle:
+    Should Contain    ${back}    typed Notes: A thought\nthat nobody saved
+
 Switches, menus and dates can be chosen
     [Documentation]    A switch is turned, a menu chosen from and two dates set, and an event can't end before it starts.
     [Tags]    case:plasma/production/choices
