@@ -84,7 +84,12 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         let msg = plasma.phone.message_of(this, control) ?? return
         if msg.kind == AUDIT { audit(this, msg.arg); return }
         let m = load()
-        if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else {
+        if msg.kind == tour.GREET {
+            let name = plasma.phone.typed(this)
+            // For the test that types a name with `-PlasmaType`.
+            std.sys.Stdio.eprintln("greets: $name")
+            tour.greet(mut m, name)
+        } else {
             for name in tour.reads(msg) { tour.give(mut m, name, plasma.phone.typed_in(this, name)) }
             tour.on(mut m, msg)
         }
