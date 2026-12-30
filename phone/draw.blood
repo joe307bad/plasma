@@ -404,6 +404,8 @@ fn grow(this: Obj, c: Obj, most: u64) -> bool needs { Kit } {
     let later = Kit.attached(c, Kit.sel(c"plasmaLater")) ?? return false
     let parts = Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return false
     let p = Pressables { target: this, messages: Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return false, moving: Kit.attached(c, Kit.sel(c"plasmaMoving")) ?? return false, later, fields: Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return false, old: .None, asks: Kit.attached(c, Kit.sel(c"plasmaChoices")) ?? return false, screen: c }
+    // Lines whose card isn't on the page can't be added: whoever asks until none are left would never stop.
+    if !lines_next(c) && Kit.count(parts) == 0 { return false }
     if lines_next(c) { for _ in 0..most { if !lines_next(c) { break }; add_line(Kit.at(later, 0), p); Kit.drop_at(later, 0) } } else { add_part(c) }
     Kit.count(later) + Kit.count(parts) > 0
 }

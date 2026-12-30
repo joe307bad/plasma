@@ -520,7 +520,7 @@ pub shareable extern service Waker {
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
     fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
     @objc("sharedApplication") fn app(c: Obj) -> Obj
-    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, one: i64, two: i64) -> Obj
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, move at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, one: i64, two: i64) -> Obj
     @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
 }
 @c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {

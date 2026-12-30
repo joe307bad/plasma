@@ -16,6 +16,9 @@ priv extern service Hooks {
 
 /// Checks one screen at a time: iOS ends an app that takes long to start.
 const AUDIT: u32 = 100
+/// Draws all there is again, as an app does when its data changed: `-PlasmaPress 101` does it while the page is
+/// still opening.
+const AGAIN: u32 = 101
 
 fn saved_at() -> str needs { std.sys.Env, std.sys.Fs } {
     let folder = "${std.os.env("HOME") ?? "."}/Library/Application Support"
@@ -88,6 +91,13 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
     provide { std.sys.Host, plasma.phone.Kit } {
         let msg = plasma.phone.message_of(this, control) ?? return
         if msg.kind == AUDIT { audit(this, msg.arg); return }
+        if msg.kind == AGAIN {
+            let m = load()
+            plasma.phone.renew(this, 0, tour.NAME, first(m))
+            plasma.phone.renew(this, 1, tour.NAME, settings(m))
+            if plasma.phone.is_deep(this) { plasma.phone.update(this, at(m.place), shown(m)) }
+            return
+        }
         if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
         let m = load()
         if msg.kind == tour.GREET {
