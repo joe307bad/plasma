@@ -292,6 +292,9 @@ fn count_out(e: Obj, now: plasma.Typing) needs { Kit } {
     Kit.set_text(thing(e, "status"), str_of(if saved == "" { counted } else { "Autosaved: $saved    $counted" }))
 }
 
+/// The `name` of the editor that shows, which says whose text `typed` answers; empty without one.
+pub fn typing(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.get(e, str_of("name"))) } else { "" } }
+
 /// Says that the text is kept, with the time, below the editor.
 pub fn autosaved(this: Obj) needs { Kit } {
     let e = editor_here(this) ?? return

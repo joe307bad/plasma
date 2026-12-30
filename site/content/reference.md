@@ -190,6 +190,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
 | `typed(this)` | What the screen's field or editor holds |
+| `typing(this)` | The `name` of the editor that shows, or nothing |
 | `autosaved(this)` | Says below the editor that its text is kept, with the time |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
