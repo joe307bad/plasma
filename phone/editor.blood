@@ -34,8 +34,10 @@ fn tool_button(t: plasma.Tool, n: u64, this: Obj) -> Obj needs { Kit } {
     Kit.set_insets(look, Insets { top: 0.0, leading: 0.0, bottom: 0.0, trailing: 0.0 })
     Kit.set_text_color_base(look, color(.Label))
     if t.symbol == "" {
-        let one: Vec<plasma.Words> = [plasma.Words { text: "H", bold: true }]
-        Kit.set_rich_title(look, styled(one, .Headline, .Label))
+        // As big as the symbols beside it, whatever the text's size.
+        let how = make(c"NSMutableDictionary")
+        Kit.put(how, face(18.0, 0.56, false, false), str_of("NSFont"))
+        Kit.set_rich_title(look, Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of("H"), how))
     } else {
         Kit.set_image(look, Kit.symbol(class(c"UIImage"), str_of(t.symbol)))
         Kit.set_look_symbol_size(look, Kit.symbol_points(class(c"UIImageSymbolConfiguration"), 17.0))
@@ -278,8 +280,6 @@ fn look_after(e: Obj) -> bool needs { Kit } {
         let yes = match t.act { .Preview => previewing, .Side => is_on(e, "side"), .Full => is_on(e, "full"), _ => !alone && on.contains(t.act) }
         let b = Kit.at(buttons, i)
         Kit.set_chosen(b, yes)
-        // The heading's letter has a colour of its own, so it doesn't grey by itself.
-        if t.act == .Heading { Kit.set_opacity(Kit.layer(b), if alone { 0.3 } else { 1.0 }) }
         Kit.set_enabled(b, !alone || t.act == .Preview || t.act == .Side || t.act == .Full || t.act == .Guide)
     }
     count_out(e, now)
