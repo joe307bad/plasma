@@ -53,6 +53,23 @@ Pressing a line's title sends its `message`. Every line needs a cell for each co
 
 An iPhone has no room for columns. It shows each line as a link, with its dots in a row under its title.
 
+### What else a line can do
+
+`acts` are up to three things to do with a line without going to it:
+
+```blood
+plasma.Line {
+    title: "Write the screen",
+    cells: [ ... ],
+    message: plasma.Msg { kind: OPEN, arg: 0 },
+    acts: [plasma.Act { title: "Done", on: true, message: plasma.Msg { kind: TOGGLE, arg: 0 } }],
+}
+```
+
+A Mac shows them in a menu when the line is clicked with the right button, or with Control and Return from the keyboard. They are in the Actions menu too. On an iPhone, dragging the line to the left uncovers them; letting go early, or tapping elsewhere, puts it back. VoiceOver offers them as the line's actions. One that is `on` has a check mark.
+
+They are out of sight, so say somewhere that they are there, or offer the same another way.
+
 ## Sections
 
 Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts them above, as segments when there are two to four, and as a list when there are more.

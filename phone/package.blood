@@ -12,6 +12,8 @@ Package {
             "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
             "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setFillColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:",
             "setContentOffset:",
+            "setContentOffset:animated:", "contentSize", "window", "setShowsHorizontalScrollIndicator:", "setBounces:",
+            "initWithTarget:action:", "setCancelsTouchesInView:", "addGestureRecognizer:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "filledButtonConfiguration",
             "allKeys", "performWithSender:target:", "isFirstResponder", "becomeFirstResponder", "setSecureTextEntry:", "setTextContentType:", "setKeyboardDismissMode:",
             "keyboardLayoutGuide", "setUsesBottomSafeArea:", "setObject:forKey:", "setDatePickerMode:", "setPreferredDatePickerStyle:",
             "timeZoneForSecondsFromGMT:", "setTimeZone:", "calendarWithIdentifier:", "setCalendar:", "dateWithTimeIntervalSince1970:",

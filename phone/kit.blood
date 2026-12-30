@@ -60,6 +60,11 @@ pub extern service Calls {
     @objc("setLineCapStyle:") fn set_ends(p: Obj, style: i32)
     @objc("fill") fn fill(p: Obj)
     @objc("stroke") fn stroke(p: Obj)
+    // A line that slides.
+    @objc("isKindOfClass:") fn is_kind(o: Obj, c: Obj) -> bool
+    @objc("contentOffset") fn scrolled(s: Obj) -> Size
+    @objc("contentSize") fn content_size(s: Obj) -> Size
+    @objc("setContentOffset:animated:") fn slide_to(s: Obj, move to: Size, animated: bool)
 }
 @derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
 
@@ -84,6 +89,13 @@ pub extern service Kit {
     @c_symbol("plasma_phone_ready") fn ready_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>) -> bool>
     @c_symbol("plasma_phone_rows") fn rows_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
     fn add_tab(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_drop(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, bool)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_yes(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> bool>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_phone_drag") fn drag_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_drop") fn drop_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, bool)>
+    @c_symbol("plasma_phone_rest") fn rest_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_close") fn close_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_yes") fn yes_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> bool>
     @c_symbol("plasma_phone_awake") fn awake_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @c_symbol("plasma_phone_tab") fn tab_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_row") fn row_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>
@@ -306,6 +318,16 @@ pub extern service Kit {
     @objc("initWithCustomView:") fn init_bar_view(i: Obj, v: Obj) -> Obj
     @objc("setUserInteractionEnabled:") fn set_touchable(v: Obj, yes: bool)
     @objc("contentOffset") fn scrolled(s: Obj) -> Size
+    @objc("setContentOffset:animated:") fn slide_to(s: Obj, move to: Size, animated: bool)
+    @objc("window") fn window(v: Obj) -> Option<Obj>
+    @objc("setShowsHorizontalScrollIndicator:") fn set_bar_shown(s: Obj, yes: bool)
+    @objc("setBounces:") fn set_bounces(s: Obj, yes: bool)
+    @objc("initWithTarget:action:") fn init_gesture(g: Obj, target: Obj, action: Sel) -> Obj
+    @objc("setCancelsTouchesInView:") fn set_takes(g: Obj, yes: bool)
+    @objc("addGestureRecognizer:") fn add_gesture(v: Obj, g: Obj)
+    @objc("initWithName:target:selector:") fn init_action(o: Obj, name: Obj, target: Obj, action: Sel) -> Obj
+    @objc("setAccessibilityCustomActions:") fn set_spoken_actions(v: Obj, all: Obj)
+    @objc("filledButtonConfiguration") fn filled(c: Obj) -> Obj
     @objc("setContentOffset:") fn scroll_to(s: Obj, move to: Size)
     fn still() -> bool = "UIAccessibilityIsReduceMotionEnabled"
     @objc("setMinimumValue:") fn set_least_f(s: Obj, v: f32)

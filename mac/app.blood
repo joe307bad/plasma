@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Act>, sheet: Option<Obj>, asking: Option<Asking> }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking> }
 
 const TAB: i64 = 1000000
 /// The tag of the sidebar's pop-up menu for choice `i` is `CHOICE + i`.

@@ -133,8 +133,8 @@ pub enum Typing { Words, Name, Email, Web, Secret }
 
 ```blood
 pub fn commands(s: Screen) -> Vec<Command>
-pub enum Act { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
-pub struct Command { pub title: str, pub act: Act, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
+pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
 ```
 
 A Mac's menus for a screen, which `plasma.mac` puts in the menu bar. See [Mac](/mac/#menus).
@@ -152,7 +152,8 @@ pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
 pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false }, Words { text: str } }
-pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
+pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg, pub acts: Vec<Act> = [] }
+pub struct Act { pub title: str, pub message: Msg, pub on: bool = false }
 pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
 pub struct Point { pub x: f64, pub y: f64 }
 pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color }, Words { text: str, at: Point, color: Color } }
