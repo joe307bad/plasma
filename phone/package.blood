@@ -12,6 +12,8 @@ Package {
             "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
             "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setFillColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:",
             "setContentOffset:",
+            "setContentOffset:animated:", "contentSize", "window", "setShowsHorizontalScrollIndicator:", "setBounces:",
+            "initWithTarget:action:", "setCancelsTouchesInView:", "addGestureRecognizer:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "filledButtonConfiguration",
             "contentOffset",
             "setUserInteractionEnabled:",
             "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",

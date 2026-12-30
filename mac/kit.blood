@@ -71,6 +71,9 @@ pub extern service Kit {
     @objc("setMainMenu:") fn set_menu(a: Obj, m: Obj)
     @objc("initWithTitle:") fn init_titled(o: Obj, t: Obj) -> Obj
     @objc("addItemWithTitle:action:keyEquivalent:") fn add_command(m: Obj, t: Obj, action: Option<Sel>, key: Obj) -> Obj
+    @objc("setMenu:") fn set_context(v: Obj, m: Obj)
+    @objc("initWithName:target:selector:") fn init_action(o: Obj, name: Obj, target: Obj, action: Sel) -> Obj
+    @objc("setAccessibilityCustomActions:") fn set_spoken_actions(v: Obj, all: Obj)
     @objc("addItem:") fn add_item_to(m: Obj, i: Obj)
     @objc("setSubmenu:") fn set_submenu(i: Obj, m: Obj)
     @objc("separatorItem") fn separator(c: Obj) -> Obj

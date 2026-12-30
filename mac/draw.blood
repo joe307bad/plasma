@@ -167,7 +167,7 @@ fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
 
 /// Makes all of `over`, which is in `row`, lead where its title does. The title itself is what the
 /// keyboard and VoiceOver use, so they pass this by. `behind` leaves what is in it to be pressed.
-fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: Pressables) needs { Kit } {
+fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: Pressables) -> Obj needs { Kit } {
     let c = Kit.button(class(c"PlasmaLink"), str_of(""), .None, .None)
     Kit.set_unseen(c, true)
     // It takes the size of what it covers, and never gives it its own.
@@ -182,6 +182,28 @@ fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: P
     Kit.set_auto(c, false)
     if behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
     for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
+    c
+}
+
+/// Puts what can be done with a table's line in a menu for the right button on each of `parts`, and
+/// among VoiceOver's actions for `name`, its title, which the keyboard also stops at.
+fn offer(acts: Vec<plasma.Act>, name: Obj, parts: Vec<Obj>, mut p: Pressables) needs { Kit } {
+    if acts.is_empty() { return }
+    let (menu, spoken, held) = (make(c"NSMenu"), make(c"NSMutableArray"), make(c"NSMutableArray"))
+    for a in acts {
+        let b = plasma.Button.new(if a.title == "" { "More" } else { a.title }, a.message)
+        let item = Kit.add_command(menu, str_of(a.title), .None, str_of(""))
+        wire(item, b, mut p)
+        Kit.set_state(item, if a.on { 1 } else { 0 })
+        // VoiceOver's action presses a button that is never shown, and that the title keeps.
+        let unseen = Kit.button(class(c"NSButton"), str_of(a.title), .None, .None)
+        wire(unseen, b, mut p)
+        Kit.push(held, unseen)
+        Kit.push(spoken, ours(Kit.init_action(Kit.alloc(class(c"NSAccessibilityCustomAction")), str_of(a.said()), unseen, Kit.sel(c"accessibilityPerformPress"))))
+    }
+    Kit.attach(name, Kit.sel(c"plasmaActs"), .Some(held), 1)
+    Kit.set_spoken_actions(name, spoken)
+    for v in parts { Kit.set_context(v, menu) }
 }
 
 /// How wide a table's dot is drawn.
@@ -428,8 +450,10 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 if l.note != "" { let n = words(l.note, .Footnote, .Secondary, false); Kit.set_break(n, 4); Kit.add_arranged(title, n) }
                 let row = table_row(title)
                 let whole = plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message)
-                cover(row, row, whole, "", true, mut p)
-                cover(row, title, whole, l.title, false, mut p)
+                // Everything in the line that can be clicked, which has the same menu.
+                let parts: Vec<Obj> = [row, name]
+                parts.push(cover(row, row, whole, "", true, mut p))
+                parts.push(cover(row, title, whole, l.title, false, mut p))
                 for i in 0..l.cells.len() {
                     let said = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
                     match l.cells[i] {
@@ -452,14 +476,16 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                             let cell = centered(dot)
                             if busy { behind_dot(cell, dot) }
                             Kit.add_arranged(row, cell)
+                            parts.push(dot)
                         }
                         .Words { text } => {
                             let cell = centered(words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false))
                             Kit.add_arranged(row, cell)
-                            cover(row, cell, whole, "", false, mut p)
+                            parts.push(cover(row, cell, whole, "", false, mut p))
                         }
                     }
                 }
+                offer(l.acts, name, parts, mut p)
                 rows.push(draw(.Divider, mut p))
                 rows.push(row)
             }
@@ -563,7 +589,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let gap = make(c"NSView")
             Kit.set_hug(gap, 1.0, 0)
             Kit.add_arranged(head, gap)
-            cover(head, head, plasma.Button.new(if title == "" { "More" } else { title }, message), "", false, mut p)
+            let _ = cover(head, head, plasma.Button.new(if title == "" { "More" } else { title }, message), "", false, mut p)
             Kit.add_arranged(column, head)
             Kit.set_active(Kit.pin(Kit.width(head), Kit.width(column), 0.0), true)
             if open && items.len() > 0 {

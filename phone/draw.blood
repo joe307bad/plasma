@@ -218,7 +218,49 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
     Kit.set_spoken(v, .Some(str_of(said)))
     note_press(v, l.message, p)
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
-    v
+    if l.acts.is_empty() { v } else { slides(v, l.acts, p) }
+}
+
+/// A line that slides to the left, over what can be done with it. UIKit's own swipes belong to a list
+/// that scrolls by itself, and give their answer to a block; this is a scroll view as high as the line,
+/// which `drop` and `rest` leave open or closed.
+fn slides(v: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj needs { Kit } {
+    let scroll = make(c"PlasmaSlide")
+    Kit.set_bar_shown(scroll, false)
+    Kit.set_bounces(scroll, false)
+    Kit.set_delegate(scroll, p.target)
+    let row = line(false, 8.0)
+    // Fill: the buttons are as high as the line.
+    Kit.set_alignment(row, 0)
+    Kit.set_auto(row, false)
+    Kit.add_view(scroll, row)
+    Kit.add_arranged(row, v)
+    Kit.set_active(Kit.pin(Kit.width(v), Kit.width(Kit.frame(scroll)), 0.0), true)
+    let spoken = make(c"NSMutableArray")
+    for a in acts {
+        let look = Kit.filled(class(c"UIButtonConfiguration"))
+        Kit.set_title(look, str_of(a.title))
+        if a.on { Kit.set_image(look, symbol(.Check)); Kit.set_image_gap(look, 6.0) }
+        let b = Kit.button(class(c"UIButton"), look, .None)
+        Kit.set_resist(b, 1000.0, 0)
+        Kit.set_hug(b, 1000.0, 0)
+        Kit.set_active(Kit.at_least(Kit.width(b), SMALLEST_TAP), true)
+        Kit.set_active(Kit.at_least(Kit.height(b), SMALLEST_TAP), true)
+        Kit.set_spoken(b, .Some(str_of(a.said())))
+        // Out of sight at first, so VoiceOver finds it among the line's actions instead.
+        Kit.set_is_spoken(b, false)
+        note_press(b, a.message, p)
+        Kit.attach(b, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
+        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        Kit.add_arranged(row, b)
+        let said = ours(Kit.init_action(Kit.alloc(class(c"UIAccessibilityCustomAction")), str_of(a.said()), p.target, Kit.sel(c"plasmaPress:")))
+        Kit.attach(said, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
+        Kit.push(spoken, said)
+    }
+    Kit.set_spoken_actions(v, spoken)
+    edges(row, Kit.content(scroll))
+    Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
+    scroll
 }
 
 fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {

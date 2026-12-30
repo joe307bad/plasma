@@ -20,6 +20,35 @@ fn blank_cell() -> Obj needs { Calls } { Calls.autorelease(Calls.init(Calls.allo
 @c_fn("plasma_phone_awake") pub fn awake(this: Obj, _cmd: Sel, _scene: Obj) needs { Calls } {
     if Calls.attached(this, Calls.sel(c"plasmaFresh")) is .Some(m) { Calls.later(this, Calls.sel(c"plasmaPress:"), m, 0.3) }
 }
+// A table's line that slides to the left, over what can be done with it. One is open at a time.
+
+/// The line that is open goes back over what it uncovered, unless it is `but`.
+fn shut(this: Obj, but: Option<Obj>) needs { Calls } {
+    let open = Calls.attached(this, Calls.sel(c"plasmaOpen")) ?? return
+    if but is .Some(b) { if same(open, b) { return } }
+    Calls.slide_to(open, Size { width: 0.0, height: 0.0 }, true)
+    Calls.attach(this, Calls.sel(c"plasmaOpen"), .None, 1)
+}
+fn same(a: Obj, b: Obj) -> bool { a.raw == b.raw }
+/// A finger began to drag a line, or the page.
+@c_fn("plasma_phone_drag") pub fn drag(this: Obj, _cmd: Sel, scroll: Obj) needs { Calls } { shut(this, .Some(scroll)) }
+/// It let go, and the line has stopped or will soon.
+@c_fn("plasma_phone_drop") pub fn drop(this: Obj, _cmd: Sel, scroll: Obj, goes_on: bool) needs { Calls } { if !goes_on { settle(this, scroll) } }
+@c_fn("plasma_phone_rest") pub fn rest(this: Obj, _cmd: Sel, scroll: Obj) needs { Calls } { settle(this, scroll) }
+/// Somebody tapped beside everything.
+@c_fn("plasma_phone_close") pub fn close(this: Obj, _cmd: Sel, _tap: Obj) needs { Calls } { shut(this, .None) }
+/// A drag that begins on a line's button is still a drag.
+@c_fn("plasma_phone_yes") pub fn yes(_this: Obj, _cmd: Sel, _view: Obj) -> bool { true }
+
+/// Dragged more than half way it opens; less, and it closes again.
+fn settle(this: Obj, scroll: Obj) needs { Calls } {
+    if !Calls.is_kind(scroll, Calls.class_named(c"PlasmaSlide") ?? return) { return }
+    let most = Calls.content_size(scroll).width - Calls.bounds(scroll).width
+    let open = Calls.scrolled(scroll).width > most / 2.0
+    Calls.slide_to(scroll, Size { width: if open { most } else { 0.0 }, height: 0.0 }, true)
+    if open { Calls.attach(this, Calls.sel(c"plasmaOpen"), .Some(scroll), 1) } else { shut(this, .None) }
+}
+
 /// Has the app told `m`, as if it had been pressed, shortly after each time it comes into view.
 pub fn keep_fresh(this: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(this, Kit.sel(c"plasmaFresh"), .Some(packed(m)), 1) }
 
@@ -53,6 +82,10 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_count(s, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.rows_cb(), c"q@:@q")
         let _ = Kit.add_cell(s, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.row_cb(), c"@@:@@")
         let _ = Kit.add_choose(s, Kit.sel(c"tableView:didSelectRowAtIndexPath:"), c.chosen, c"v@:@@")
+        let _ = Kit.add_press(s, Kit.sel(c"scrollViewWillBeginDragging:"), Kit.drag_cb(), c"v@:@")
+        let _ = Kit.add_drop(s, Kit.sel(c"scrollViewDidEndDragging:willDecelerate:"), Kit.drop_cb(), c"v@:@B")
+        let _ = Kit.add_press(s, Kit.sel(c"scrollViewDidEndDecelerating:"), Kit.rest_cb(), c"v@:@")
+        let _ = Kit.add_press(s, Kit.sel(c"plasmaClose:"), Kit.close_cb(), c"v@:@")
         let _ = Kit.add_tab(s, Kit.sel(c"tabBarController:didSelectViewController:"), Kit.tab_cb(), c"v@:@@")
         if Kit.protocol_named(c"UIWindowSceneDelegate") is .Some(p) { let _ = Kit.conform(s, p) }
         Kit.register(s)
@@ -62,6 +95,10 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         // It is given what to draw again, which is never less than all of it here.
         let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
         Kit.register(v)
+    }
+    if Kit.new_class(class(c"UIScrollView"), c"PlasmaSlide", 0) is .Some(l) {
+        let _ = Kit.add_yes(l, Kit.sel(c"touchesShouldCancelInContentView:"), Kit.yes_cb(), c"B@:@")
+        Kit.register(l)
     }
     Kit.main_loop(0, 0, .None, str_of("PlasmaDelegate"))
 }
@@ -98,6 +135,13 @@ pub fn first_link(options: Obj) -> Option<str> needs { Kit } { link_of(Kit.conte
 pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // Not a control but the message itself: see `keep_fresh`.
     if Kit.is_kind(control, class(c"NSNumber")) { return .Some(unpacked(control)) }
+    if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
+    // While a line is slid aside, a tap anywhere else only puts it back.
+    if Kit.attached(this, Kit.sel(c"plasmaOpen")) is .Some(open) {
+        Kit.attach(this, Kit.sel(c"plasmaOpen"), .None, 1)
+        // One that was drawn again since isn't there any more.
+        if Kit.window(open) is .Some(_) { Kit.slide_to(open, Size { width: 0.0, height: 0.0 }, true); return .None }
+    }
     if toast_message(this, control) is .Some(m) { return .Some(m) }
     // Of the screen on top: the ones below it keep theirs for when it is left.
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None
@@ -167,6 +211,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
     Kit.set_auto(scroll, false)
     Kit.set_bounce(scroll, true)
+    Kit.set_delegate(scroll, this)
     Kit.set_background(page, Kit.color_page(class(c"UIColor")))
     Kit.add_view(page, scroll)
     edges(scroll, page)
@@ -180,6 +225,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         // Links have room of their own above and below, and belong to what follows them.
         if v is .Links { .. } { Kit.set_space_after(body, 4.0, drawn) }
     }
+    let tap = ours(Kit.init_gesture(Kit.alloc(class(c"UITapGestureRecognizer")), this, Kit.sel(c"plasmaClose:")))
+    Kit.set_takes(tap, false)
+    Kit.add_gesture(body, tap)
     Kit.add_view(scroll, body)
     if on_pad() {
         // Lines as long as an iPad is wide are hard to read: UIKit's guide keeps them short, and
