@@ -2,7 +2,8 @@
 # Runs an app in a simulated iPhone, photographs it, and checks the layout of every screen.
 # usage: [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
 # Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
-# PATH is where it opens. Every screen is audited at the smallest, usual and largest text.
+# PATH is where it opens, and PATH?TEXT searches the list there for TEXT.
+# Every screen is audited at the smallest, usual and largest text.
 set -eu
 app=$1 id=$2; mkdir -p "$3"
 # The simulator opens the log files itself, from another folder.
@@ -29,7 +30,11 @@ open_app() {
 shot() { name=$1; shift; xcrun simctl terminate "$phone" "$id" 2>/dev/null || true; open_app "$name" "$@"; sleep 4; xcrun simctl io "$phone" screenshot "$out/$name.png"; }
 for want in "$@"; do
   n=${want%%=*} at=${want#*=}
-  if [ -z "$at" ]; then shot "$n"; else shot "$n" -PlasmaOpen "$at"; fi
+  case $at in
+    '') shot "$n" ;;
+    *\?*) shot "$n" -PlasmaOpen "${at%%\?*}" -PlasmaType "${at#*\?}" ;;
+    *) shot "$n" -PlasmaOpen "$at" ;;
+  esac
 done
 # The guidelines that depend on layout: every screen, at the smallest, usual and largest text.
 bad=0

@@ -142,6 +142,55 @@ Stages something goes through, side by side where there is room. Each has a name
 
 A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed. Without the file yet, the view says so in words.
 
+A Mac program that isn't bundled has no resources folder; the tour's pictures are then beside it, in `records`.
+
+![A large JPEG and a small PNG in the tour](shot:tour-pictures)
+
+## Lists
+
+```blood
+let items: Vec<plasma.Item> = [plasma.Item { title: plant_name(i), note: "No. ${i + 1}", message: plasma.Msg { kind: PLANT, arg: i } } for i in 0..10000]
+s.body.push(.List { label: "Plants", hint: "Search Plants", items, chosen: m.plant })
+```
+
+A long list, with a search over it. Only the lines in sight are built, so 10,000 scroll as ten do. Searching finds the lines that have the words in their title or note, whatever their case and accents, without the app doing anything; an empty `hint` leaves the search out. Choosing a line sends its message, and `chosen` is the line that is marked.
+
+A list scrolls by itself and fills the rest of the page, so it comes last on its screen, and there is one at most. It keeps its place and its search when the screen is drawn again. A Mac draws it with `NSTableView` and `NSSearchField`, an iPhone with `UITableView` and `UISearchController`. For a few lines with columns to compare, use a [table](/tables/).
+
+![Ten thousand plants on a Mac](shot:tour-list)
+![The same list on an iPhone](shot:tour-iphone-list)
+
+## Drawings
+
+```blood
+.Drawing { spoken: .Says { text: "Kilometres walked: 4 on Monday, 7 on Tuesday" }, shapes: [
+    .Box { at: plasma.Point { x: 0.1, y: 0.6 }, wide: 0.2, high: 0.3, color: .Accent }
+    .Line { points: [plasma.Point { x: 0.0, y: 0.9 }, plasma.Point { x: 1.0, y: 0.9 }], thick: 1.0, color: .Secondary }
+    .Words { text: "Mon", at: plasma.Point { x: 0.2, y: 0.95 }, color: .Secondary }
+] }
+```
+
+Something of the app's own, such as a chart. It is made of lines, filled areas, boxes, dots and words. Places and sizes are parts of the drawing, from 0 to 1, with `y` from the top, so it fits any width. Colours are the same [tokens](/tokens/#colours) as everywhere, and change with Dark Mode.
+
+`spoken` says what the drawing shows, as VoiceOver can't read shapes. The audit reports a shape that leaves the frame. On an iPhone the words stop growing at the largest ordinary text size, where they would run into each other, so say in `spoken` or in text what matters.
+
+![Charts the tour draws itself, on a Mac](shot:tour-drawing)
+![The same on an iPhone](shot:tour-iphone-drawing)
+
+## Progress and slow work
+
+```blood
+.Progress { label: "Counting", part: .Some(0.32), reads: "32%, 270000 found" }
+s.work = .Some(plasma.Msg { kind: WORK, arg: m.runs })
+```
+
+`Progress` is how far something is, from 0 to 1, or `.None` when that isn't known, which shows a spinner. When only that has changed, Plasma moves the bar and leaves the rest of the screen alone.
+
+A screen's `work` asks for slow work. Plasma runs it once on another thread, so the screen goes on answering, and tells it to stop when the screen's `work` is something else or `.None`. Keep asking for it on every screen where it should go on. The audit reports a screen whose work shows neither progress, nor a live dot, nor a toast. [Mac](/mac/#slow-work) and [iPhone](/iphone/#slow-work) show how an app hands Plasma its work.
+
+![Counting primes while the rest of the screen answers](shot:tour-waiting)
+![The same on an iPhone](shot:tour-iphone-waiting)
+
 ## Something happening now
 
 ```blood

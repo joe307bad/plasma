@@ -28,7 +28,7 @@ Blood has several ways to put an interface on screen. This page compares Plasma 
 | **Browser** | No | Yes, `ui.web` | Yes, as a preview | No | Through `ui.web` | No | No |
 | **Screen readers** | VoiceOver, through the system's controls | Yes, except on Linux | Not stated | Not stated | Through `ui` | Not stated | Not stated |
 | **Guidelines checked by the compiler** | Yes: 11 rules refused, and an audit in tests | No | No | No | No | No | No |
-| **Custom drawing and animation** | No | Yes: canvas, images, motion | Yes: springs in Blood | Through `ui`, or in HTML | Yes: springs | Yes: charts and widgets | Yes: Metal shaders and particles |
+| **Custom drawing and animation** | Charts and simple shapes; no animation | Yes: canvas, images, motion | Yes: springs in Blood | Through `ui`, or in HTML | Yes: springs | Yes: charts and widgets | Yes: Metal shaders and particles |
 | **Tests without a device** | Yes: screens are data, plus `plasma.audit` | Yes: `ui.FakeShell` | Yes: `native.Test` | Not stated | Yes: headless scene tests | Not stated | Yes, on a Mac: `blood test`, and an offscreen profiler |
 | **Hot reload** | No | Not stated | Yes, with Expo | Not stated | Not stated | Not stated | Not stated |
 | **Inside the app besides Blood** | Nothing | Its renderer; `wgpu-native` on Linux | React Native and Expo: about 30 MB, of which the Blood part is 384 KB | A web view, or `ui` | `ui` | Nothing | Nothing |
@@ -37,7 +37,7 @@ Blood has several ways to put an interface on screen. This page compares Plasma 
 
 ## The trade-offs in Plasma
 
-What Plasma gains comes from one decision: it draws nothing itself.
+What Plasma gains comes from one decision: it draws no control itself.
 
 **It gains**
 

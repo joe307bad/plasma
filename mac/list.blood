@@ -1,0 +1,225 @@
+/// `plasma.View.List` as a table that asks for its rows as they come into sight.
+namespace plasma.mac
+
+/// How high a list's line is, with the room around its words, and the least a list is.
+const LINE: f64 = 20.0
+const LINE_GAP: f64 = 8.0
+const LIST_LEAST: f64 = 200.0
+
+/// The list on the page. The same one stays while the page around it is drawn again, so where it was
+/// scrolled to and what was searched for stay too.
+struct Listed {
+    label: str, hint: str, items: Vec<plasma.Item>, chosen: Option<u64>
+    all: Obj, search: Option<Obj>, count: Obj, scroll: Obj, table: Obj, source: Obj
+    /// What was last searched for, which lines it found, and which of them is selected.
+    query: str, found: Vec<u64>, at: Option<u64>
+    /// Whether the page being drawn has it, how far it was scrolled, and what had the keyboard.
+    drawn: bool, offset: f64, typing: bool, choosing: bool
+}
+
+/// The two columns: a line's title, which takes the room left, and its note at the end.
+fn list_column(table: Obj, name: str, style: plasma.TextStyle, tone: plasma.Color, end: bool) -> Obj needs { Kit } {
+    let c = Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of(name))
+    Kit.attach(c, Kit.sel(c"plasmaFont"), .Some(font(style)), 1)
+    Kit.attach(c, Kit.sel(c"plasmaColor"), .Some(color(tone)), 1)
+    // Any object will do: it is there or not.
+    if end { Kit.attach(c, Kit.sel(c"plasmaEnd"), .Some(table), 0) }
+    Kit.add_column(table, c)
+    c
+}
+
+fn new_list(label: str, hint: str) -> Listed needs { Kit } {
+    let table = make(c"NSTableView")
+    let source = make(c"PlasmaList")
+    Kit.set_header(table, .None)
+    // Inset: a selected line is a rounded bar, as in Mail.
+    Kit.set_style(table, 2)
+    Kit.set_background(table, Kit.color_clear(class(c"NSColor")))
+    Kit.set_row_height(table, LINE)
+    Kit.set_gaps(table, Size { width: 12.0, height: LINE_GAP })
+    Kit.set_spoken(table, .Some(str_of(label)))
+    let first = list_column(table, "title", .Body, .Label, false)
+    let second = list_column(table, "note", .Callout, .Secondary, true)
+    Kit.set_column_width(first, 420.0)
+    Kit.set_column_width(second, 180.0)
+    // The first column takes what the window gives.
+    Kit.set_column_sizing(table, 5)
+    Kit.attach(source, Kit.sel(c"plasmaTitles"), .Some(first), 1)
+    Kit.attach(source, Kit.sel(c"plasmaNotes"), .Some(second), 1)
+    Kit.set_delegate(table, source)
+    Kit.set_source(table, source)
+    let scroll = scroller(table)
+    let count = words("", .Callout, .Secondary, false)
+    let all = make(c"NSView")
+    let search: Option<Obj> = if hint == "" { .None } else {
+        let f = make(c"NSSearchField")
+        Kit.set_hint(f, str_of(hint))
+        Kit.set_spoken(f, .Some(str_of(hint)))
+        .Some(f)
+    }
+    Kit.set_auto(scroll, false)
+    Kit.set_auto(count, false)
+    Kit.add_view(all, count)
+    Kit.add_view(all, scroll)
+    if search is .Some(f) {
+        Kit.set_auto(f, false)
+        Kit.add_view(all, f)
+        for pair in [(Kit.top(f), Kit.top(all), 0.0f64), (Kit.leading(f), Kit.leading(all), 0.0), (Kit.trailing(f), Kit.leading(count), -12.0), (Kit.middle(count), Kit.middle(f), 0.0), (Kit.top(scroll), Kit.bottom(f), 10.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+        Kit.set_hug(f, 1.0, 0)
+    } else { for pair in [(Kit.top(count), Kit.top(all), 0.0f64), (Kit.top(scroll), Kit.bottom(count), 8.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) } }
+    Kit.set_hug(count, 750.0, 0)
+    Kit.set_resist(count, 750.0, 0)
+    for pair in [(Kit.trailing(count), Kit.trailing(all)), (Kit.leading(scroll), Kit.leading(all)), (Kit.trailing(scroll), Kit.trailing(all)), (Kit.bottom(scroll), Kit.bottom(all))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    Kit.set_active(Kit.at_least(Kit.height(scroll), LIST_LEAST), true)
+    // It would be as high as it can, but less than anything else wants to be as high as it is: so it
+    // takes the room the rest of the page leaves.
+    let tall = Kit.exactly(Kit.height(scroll), 10000.0)
+    Kit.set_priority(tall, 200.0)
+    Kit.set_active(tall, true)
+    Listed { label: label.clone(), hint: hint.clone(), items: [], chosen: .None, all, search, count, scroll, table, source, query: "", found: [], at: .None, drawn: true, offset: 0.0, typing: false, choosing: false }
+}
+
+/// Gives the list its lines. The table's callbacks only look things up, so all is attached beforehand.
+fn give_lines(mut l: Listed, items: Vec<plasma.Item>) needs { Kit } {
+    let (titles, notes) = (make(c"NSMutableArray"), make(c"NSMutableArray"))
+    for i in items { Kit.push(titles, str_of(i.title)); Kit.push(notes, str_of(i.note)) }
+    for (column, texts) in [(c"plasmaTitles", titles), (c"plasmaNotes", notes)] {
+        if Kit.attached(l.source, Kit.sel(column)) is .Some(c) { Kit.attach(c, Kit.sel(c"plasmaTexts"), .Some(texts), 1) }
+    }
+    l.items = items.clone()
+    search_list(mut l)
+}
+
+/// A number as this Mac writes it, such as 10,000.
+fn counted(n: u64) -> str needs { Kit } { (Kit.utf8(Kit.localized(class(c"NSNumberFormatter"), Kit.decimal(class(c"NSNumber"), n.to_f64()), 1)).to_str() ?? "$n").clone() }
+
+/// Finds the lines that have what is searched for in their title or note, whatever its case and
+/// accents, and shows those.
+fn search_list(mut l: Listed) needs { Kit } {
+    let found = make(c"NSMutableArray")
+    let number = class(c"NSNumber")
+    l.found.clear()
+    let wanted = str_of(l.query)
+    let titles = Kit.attached(Kit.attached(l.source, Kit.sel(c"plasmaTitles")) ?? return, Kit.sel(c"plasmaTexts")) ?? return
+    let notes = Kit.attached(Kit.attached(l.source, Kit.sel(c"plasmaNotes")) ?? return, Kit.sel(c"plasmaTexts")) ?? return
+    for i in 0..l.items.len() {
+        if l.query == "" || Kit.has_text(Kit.at(titles, i), wanted) || Kit.has_text(Kit.at(notes, i), wanted) {
+            l.found.push(i)
+            Kit.push(found, Kit.whole(number, i))
+        }
+    }
+    Kit.attach(l.source, Kit.sel(c"plasmaFound"), .Some(found), 1)
+    Kit.set_typed(l.count, str_of(if l.query == "" { counted(l.items.len()) } else { "${counted(l.found.len())} of ${counted(l.items.len())}" }))
+    Kit.reload(l.table)
+    settle_list(mut l)
+}
+
+/// Selects the line the app says is chosen, if it is among those found.
+fn settle_list(mut l: Listed) needs { Kit } {
+    l.at = .None
+    if l.chosen is .Some(c) { for r in 0..l.found.len() { if l.found[r] == c { l.at = .Some(r); break } } }
+    if l.at is .Some(r) { if Kit.selected_row(l.table) != r.to_i64() { Kit.select_rows(l.table, Kit.index_set(class(c"NSIndexSet"), r), false) } } else { Kit.deselect_all(l.table, .None) }
+}
+
+/// Draws a list: the one that is there already, if it is the same.
+fn draw_list(label: str, hint: str, items: Vec<plasma.Item>, chosen: Option<u64>, mut p: Pressables) -> Obj needs { Kit } {
+    let kept: Option<Listed> = .None
+    let before = std.mem.replace(mut p.list, .None)
+    if move before is .Some(b) { if b.label == label && b.hint == hint { kept = .Some(b) } }
+    let l = match move kept { .Some(k) => k, .None => new_list(label, hint) }
+    l.drawn = true
+    let again = l.chosen != chosen
+    l.chosen = chosen
+    if l.items != items || l.items.is_empty() { give_lines(mut l, items) } else if again { settle_list(mut l) }
+    let view = l.all
+    p.list = .Some(l)
+    view
+}
+
+/// Before the page is drawn again: remembers where the list is, as taking it off the page forgets.
+fn leave_list(mut p: Pressables, window: Obj) needs { Kit } {
+    if p.list is .Some(_) {
+        let l = std.mem.replace(mut p.list, .None) ?? return
+        l.drawn = false
+        l.offset = Kit.bounds(Kit.content_view(l.scroll)).y
+        l.typing = if l.search is .Some(f) { Kit.editor_of(f) is .Some(_) } else { false }
+        l.choosing = if Kit.first_responder(window) is .Some(r) { Kit.same(r, l.table) } else { false }
+        p.list = .Some(l)
+    }
+}
+
+/// After the page was drawn: the list is where it was, and what had the keyboard has it again.
+fn return_list(mut p: Pressables, window: Obj) needs { Kit } {
+    let l = std.mem.replace(mut p.list, .None) ?? return
+    if !l.drawn { return }
+    // Its columns were made before it had a size: the first takes what is left, with as much room after
+    // the last as before the first.
+    let (first, last) = (Kit.column_at(l.table, 0), Kit.column_at(l.table, 1))
+    let slack = Kit.bounds(Kit.content_view(l.scroll)).width - (last.x + last.width) - first.x
+    if slack > 1.0 || slack < -1.0 { if Kit.attached(l.source, Kit.sel(c"plasmaTitles")) is .Some(c) { Kit.set_column_width(c, std.num.max(first.width + slack, 120.0)) } }
+    if l.offset > 0.0 {
+        let clip = Kit.content_view(l.scroll)
+        Kit.scroll_clip(clip, Size { width: Kit.bounds(clip).x, height: l.offset })
+        Kit.scrolled(l.scroll, clip)
+        l.offset = 0.0
+    }
+    if l.typing { if l.search is .Some(f) {
+        let _ = Kit.focus(window, f)
+        // The keyboard selects all there is; the next letter goes after it instead.
+        if Kit.editor_of(f) is .Some(e) { Kit.select_text(e, Span { from: Kit.length(Kit.string_of(e)), count: 0 }) }
+    } } else if l.choosing { let _ = Kit.focus(window, l.table) }
+    p.list = .Some(l)
+}
+
+/// Looks at the list after each event: searches once other words are typed, and answers the message
+/// of a line that was just chosen, by mouse or arrow keys.
+fn watch_list(mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
+    let l = std.mem.replace(mut p.list, .None) ?? return .None
+    let hit: Option<plasma.Msg> = .None
+    if l.search is .Some(f) {
+        let query = (Kit.utf8(Kit.value_of(f)).to_str() ?? "").trim().clone()
+        if query != l.query {
+            l.query = query
+            search_list(mut l)
+            Kit.scroll_row(l.table, 0)
+        }
+    }
+    let row = Kit.selected_row(l.table)
+    if row >= 0 && row.to_u64() < l.found.len() {
+        let known = if l.at is .Some(r) { r == row.to_u64() } else { false }
+        if !known { l.at = .Some(row.to_u64()); hit = .Some(l.items[l.found[row.to_u64()]].message) }
+    }
+    p.list = .Some(l)
+    hit
+}
+
+/// After a line's message was heard: what is selected is what the app says is chosen.
+fn heard_list(mut p: Pressables) needs { Kit } {
+    let l = std.mem.replace(mut p.list, .None) ?? return
+    settle_list(mut l)
+    p.list = .Some(l)
+}
+
+@c_fn("plasma_list_count") pub fn list_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {
+    match Calls.attached(this, Calls.sel(c"plasmaFound")) { .Some(f) => Calls.count(f).to_i64(), .None => 0 }
+}
+/// One cell of a line in sight: one that went out of sight, with other words, or else a new one.
+@c_fn("plasma_list_cell") pub fn list_cell(this: Obj, _cmd: Sel, table: Obj, column: Option<Obj>, row: i64) -> Option<Obj> needs { Calls } {
+    let c = column ?? return .None
+    let found = Calls.attached(this, Calls.sel(c"plasmaFound")) ?? return .None
+    let texts = Calls.attached(c, Calls.sel(c"plasmaTexts")) ?? return .None
+    if row < 0 || row.to_u64() >= Calls.count(found) { return .None }
+    let i = Calls.whole_of(Calls.at(found, row.to_u64()))
+    if i >= Calls.count(texts) { return .None }
+    let name = Calls.name_of(c)
+    let text = Calls.at(texts, i)
+    if Calls.used_cell(table, name, .None) is .Some(cell) { Calls.set_words(cell, text); return .Some(cell) }
+    let cell = Calls.label(Calls.class_named(c"NSTextField") ?? return .None, text)
+    Calls.set_name(cell, name)
+    Calls.set_break(cell, 4)
+    if Calls.attached(c, Calls.sel(c"plasmaFont")) is .Some(f) { Calls.set_font(cell, f) }
+    if Calls.attached(c, Calls.sel(c"plasmaColor")) is .Some(t) { Calls.set_text_color(cell, t) }
+    // 2 is right on a Mac with Apple silicon, as on an iPhone; there 1 is the middle.
+    if Calls.attached(c, Calls.sel(c"plasmaEnd")) is .Some(_) { Calls.set_text_side(cell, 2) }
+    .Some(cell)
+}

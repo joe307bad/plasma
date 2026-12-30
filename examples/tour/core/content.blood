@@ -1,0 +1,178 @@
+/// The tour's places for what an app shows a lot of, and what takes long: a list of ten thousand
+/// plants, pictures, a chart it draws itself, and slow work that goes on beside the screen.
+namespace tour
+
+const HUES: [str; 20] = ["Amber", "Ashen", "Azure", "Blushing", "Bronze", "Copper", "Crimson", "Dusky", "Golden", "Ivory", "Jade", "Lilac", "Midnight", "Pearl", "Rosy", "Ruby", "Rusty", "Saffron", "Silver", "Violet"]
+const HOMES: [str; 20] = ["Alpine", "Bog", "Canyon", "Cliff", "Coastal", "Desert", "Dune", "Forest", "Garden", "Glacier", "Heath", "Island", "Jungle", "Lake", "Marsh", "Meadow", "Mountain", "Prairie", "River", "Tundra"]
+const KINDS: [str; 25] = ["Aster", "Bellflower", "Birch", "Cedar", "Clover", "Crocus", "Daisy", "Fern", "Foxglove", "Heather", "Iris", "Juniper", "Lavender", "Lily", "Lupin", "Maple", "Moss", "Oak", "Orchid", "Poppy", "Primrose", "Sage", "Thistle", "Tulip", "Willow"]
+
+/// How many plants the list has: every hue of every kind, everywhere.
+pub const PLANTS: u64 = 10000
+
+/// The name of plant `i`, such as "Golden Alpine Fern". No two are the same.
+pub fn plant(i: u64) -> str { "${HUES[i / 500 % 20]} ${HOMES[i / 25 % 20]} ${KINDS[i % 25]}" }
+
+fn list(m: Model, mut s: plasma.Screen) {
+    s.subtitle = if m.plant == 0 { "Ten thousand plants, and a search" } else { "${plant(m.plant - 1)} is chosen" }
+    let items: Vec<plasma.Item> = Vec.with_capacity(PLANTS)
+    for i in 0..PLANTS { items.push(plasma.Item { title: plant(i), note: "No. ${i + 1}", message: plasma.Msg { kind: PLANT, arg: i } }) }
+    s.body.push(.List { label: "Plants", hint: "Search Plants", items, chosen: if m.plant == 0 { .None } else { .Some(m.plant - 1) } })
+}
+
+/// Where a picture that came with the app is, once the app has said where it keeps them.
+fn file_at(m: Model, name: str) -> str { if m.files == "" { "" } else { "${m.files}/$name" } }
+
+fn pictures(m: Model, mut s: plasma.Screen) {
+    s.subtitle = "From files on this device"
+    s.body.push(.Group { title: "As Big as a Photo", items: [
+        .Picture { file: file_at(m, "lake.jpg"), spoken: .Says { text: "A lake between mountains at sunset" } }
+        plasma.note("A JPEG of 12 megapixels, as a phone takes, scaled to fit.")
+    ] })
+    s.body.push(.Group { title: "A Small Picture", items: [
+        .Picture { file: file_at(m, "icon.png"), spoken: .Says { text: "The tour's icon" } }
+        plasma.note("A PNG, whole and never stretched.")
+    ] })
+}
+
+const DAYS: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const WALKED: [u64; 7] = [4, 7, 3, 8, 5, 11, 9]
+const MOST: u64 = 12
+
+/// The bars stand on `FLOOR`, and the highest there could be reaches `TOP`.
+const FLOOR: f64 = 0.88
+const TOP: f64 = 0.06
+fn high(n: f64) -> f64 { FLOOR - (FLOOR - TOP) * n / MOST.to_f64() }
+
+/// Kilometres walked each day, as bars with their numbers over them, a line for the average, and the days.
+fn chart() -> plasma.View {
+    let shapes: Vec<plasma.Shape> = []
+    let said: str = "Kilometres walked: "
+    let total: u64 = 0
+    for i in 0..7 {
+        let (n, middle) = (WALKED[i].to_f64(), (i.to_f64() + 0.5) / 7.0)
+        shapes.push(.Box { at: plasma.Point { x: middle - 0.045, y: high(n) }, wide: 0.09, high: FLOOR - high(n), color: if WALKED[i] >= 8 { .Good } else { .Accent } })
+        shapes.push(.Words { text: "${WALKED[i]}", at: plasma.Point { x: middle, y: high(n) - 0.045 }, color: .Label })
+        shapes.push(.Words { text: DAYS[i].clone(), at: plasma.Point { x: middle, y: 0.95 }, color: .Secondary })
+        said.push("${if i == 0 { "" } else { ", " }}${DAYS[i]} ${WALKED[i]}")
+        total += WALKED[i]
+    }
+    shapes.push(.Line { points: [plasma.Point { x: 0.0, y: FLOOR }, plasma.Point { x: 1.0, y: FLOOR }], thick: 1.0, color: .Secondary })
+    let average = high(total.to_f64() / 7.0)
+    shapes.push(.Line { points: [plasma.Point { x: 0.0, y: average }, plasma.Point { x: 1.0, y: average }], thick: 1.5, color: .Caution })
+    .Drawing { shapes, spoken: .Says { text: said } }
+}
+
+/// How high the walk was, as a line with what is under it filled, and where it was highest.
+fn climb() -> plasma.View {
+    let heights: [f64; 9] = [0.2, 0.28, 0.45, 0.4, 0.62, 0.86, 0.7, 0.5, 0.35]
+    let line: Vec<plasma.Point> = []
+    for i in 0..9 { line.push(plasma.Point { x: i.to_f64() / 8.0, y: 1.0 - heights[i] }) }
+    let under = line.clone()
+    under.push(plasma.Point { x: 1.0, y: 1.0 })
+    under.push(plasma.Point { x: 0.0, y: 1.0 })
+    .Drawing { shapes: [
+        .Area { points: under, color: .Accent }
+        .Line { points: line.clone(), thick: 3.0, color: .Accent }
+        .Dot { at: line[5], size: 12.0, color: .Caution }
+        .Words { text: "860 m", at: plasma.Point { x: line[5].x, y: line[5].y - 0.08 }, color: .Label }
+    ], spoken: .Says { text: "The climb: from 200 metres up to 860, then down to 350" } }
+}
+
+fn drawing(mut s: plasma.Screen) {
+    s.subtitle = "Drawn by the app, in the system's colours"
+    s.body.push(.Group { title: "Kilometres Walked", items: [chart(), plasma.note("The line is the average. Eight or more is green.")] })
+    s.body.push(.Group { title: "The Climb", items: [climb()] })
+}
+
+/// Below this the slow work counts the primes, one by one, in a hundred parts.
+pub const PRIMES_BELOW: u64 = 30000000
+pub const PARTS: u64 = 100
+
+/// How many primes there are from `from` up to but not including `to`, found the slow way.
+pub fn primes_between(from: u64, to: u64) -> u64 {
+    let found: u64 = 0
+    for n in std.num.max(from, 2)..std.num.max(to, 2) {
+        if n % 2 == 0 { if n == 2 { found += 1 }; continue }
+        let d: u64 = 3
+        let prime = true
+        while d * d <= n { if n % d == 0 { prime = false; break }; d += 2 }
+        if prime { found += 1 }
+    }
+    found
+}
+
+/// The slow work: `tell` hears how it goes after each part, and `wanted` says whether to go on. An app
+/// runs this on another thread.
+pub fn count_primes(wanted: || -> bool, tell: |plasma.Msg| -> ()) {
+    let found: u64 = 0
+    for part in 0..PARTS {
+        if !wanted() { return }
+        found += primes_between(PRIMES_BELOW / PARTS * part, PRIMES_BELOW / PARTS * (part + 1))
+        // Both in one number: the parts that are done above the primes found.
+        tell(plasma.Msg { kind: COUNTED, arg: (part + 1) << 24 | found })
+    }
+}
+
+fn waiting(m: Model, mut s: plasma.Screen) {
+    s.subtitle = "Slow work, on a thread of its own"
+    let reads = if m.working { "${m.parts}%, ${m.primes} found" } else if m.parts == PARTS { "${m.primes} found" } else if m.parts > 0 { "Stopped at ${m.parts}%" } else { "Not started" }
+    s.body.push(.Group { title: "Primes Below 30 Million", items: [
+        .Progress { label: if m.working { "Counting" } else if m.parts == PARTS { "Counted" } else { "Count" }, part: if m.working && m.parts == 0 { .None } else { .Some(m.parts.to_f64() / PARTS.to_f64()) }, reads }
+        .Row { space: .Regular, items: [.Press { button: if m.working { plasma.Button.new("Stop", plasma.Msg { kind: STOP }) } else { plasma.Button.new("Count Primes", plasma.Msg { kind: START }) } }] }
+    ] })
+    s.body.push(.Group { title: "Meanwhile", items: [
+        .Stepper { label: "Count", value: m.count, least: 0, most: m.goal, reads: "${m.count} of ${m.goal}", message: plasma.Msg { kind: COUNT } }
+        plasma.note("The screen answers while the primes are counted. Go to another place, and it goes on.")
+    ] })
+}
+
+test "the list has ten thousand plants, all different, and one can be chosen" {
+    let seen = Set.new<str>()
+    for i in 0..PLANTS { let _ = seen.insert(plant(i)) }
+    assert seen.len() == PLANTS
+    let m = Model {}
+    m.go("list")
+    let s = draw(m)
+    assert s.list_at() == .Some(0) && plasma.audit(s) == []
+    if s.body[0] is .List { items, chosen, .. } {
+        assert items.len() == PLANTS && chosen is .None
+        on(mut m, items[4242].message)
+    }
+    assert draw(m).subtitle == "${plant(4242)} is chosen" && plasma.audit(draw(m)) == []
+}
+
+test "the chart says what it shows" {
+    assert chart() is .Drawing { .. }
+    if chart() is .Drawing { spoken, .. } { assert spoken == .Says { text: "Kilometres walked: Mon 4, Tue 7, Wed 3, Thu 8, Fri 5, Sat 11, Sun 9" } }
+}
+
+test "slow work says how far it is, can be stopped, and starts afresh" {
+    assert primes_between(0, 100) == 25 && primes_between(100, 1000) == 143
+    let m = Model {}
+    m.go("waiting")
+    assert draw(m).work is .None
+    on(mut m, plasma.Msg { kind: START })
+    let first = draw(m).work ?? return assert false
+    assert plasma.audit(draw(m)) == []
+    on(mut m, plasma.Msg { kind: COUNTED, arg: 7 << 24 | 1234 })
+    assert "${draw(m).body}".contains("7%, 1234 found")
+    // It goes on in other places, which the dot says.
+    m.place = 0
+    assert draw(m).work == .Some(first) && (draw(m).live ?? return assert false).on && plasma.audit(draw(m)) == []
+    m.go("waiting")
+    on(mut m, plasma.Msg { kind: STOP })
+    assert draw(m).work is .None && "${draw(m).body}".contains("Stopped at 7%")
+    // Too late: it was stopped.
+    on(mut m, plasma.Msg { kind: COUNTED, arg: 8 << 24 | 2000 })
+    assert m.parts == 7
+    on(mut m, plasma.Msg { kind: START })
+    assert draw(m).work != .Some(first) && m.parts == 0
+    on(mut m, plasma.Msg { kind: COUNTED, arg: PARTS << 24 | 1857859 })
+    assert !m.working && "${draw(m).body}".contains("1857859 found")
+}
+
+test "slow work stops when it isn't wanted" {
+    let (asked, told) = (0u64, 0u64)
+    count_primes(|| -> bool { asked += 1; asked < 3 }, |_m: plasma.Msg| { told += 1 })
+    assert told == 2
+}

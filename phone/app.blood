@@ -31,8 +31,10 @@ pub fn soon(this: Obj, m: plasma.Msg) needs { Kit } { Kit.later(this, Kit.sel(c"
 pub fn later(this: Obj, m: plasma.Msg, seconds: f64) needs { Kit } { Kit.forget(class(c"NSObject"), this, Kit.sel(c"plasmaPress:"), packed(m)); Kit.later(this, Kit.sel(c"plasmaPress:"), packed(m), seconds) }
 
 /// The app's callbacks: a window is ready, something was pressed, a place was chosen, and a link
-/// to the app was opened while it ran.
-pub struct Callbacks { pub linked: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub opened: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Obj)>, pub pressed: std.ffi.CFn<fn(Obj, Sel, Obj)>, pub chosen: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)> }
+/// to the app was opened while it ran. `work` does slow work, on a thread of its own, when a screen's
+/// `work` asks for it: `@c_fn("NAME") pub fn work(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, job: plasma.phone.Obj)`.
+/// `job_of` says what to do, `tell` tells the app how it goes, and `wanted` whether to go on.
+pub struct Callbacks { pub linked: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub opened: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, Obj)>, pub pressed: std.ffi.CFn<fn(Obj, Sel, Obj)>, pub chosen: std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>, pub work: Option<std.ffi.CFn<fn(Obj, Sel, Obj)>> = .None }
 
 /// Starts the app; UIKit never returns from this. Info.plist names `PlasmaScene`.
 pub fn start(c: Callbacks) -> i32 needs { Kit } {
@@ -47,12 +49,19 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_choose(s, Kit.sel(c"scene:openURLContexts:"), c.linked, c"v@:@@")
         let _ = Kit.add_press(s, Kit.sel(c"sceneWillEnterForeground:"), Kit.awake_cb(), c"v@:@")
         let _ = Kit.add_press(s, Kit.sel(c"plasmaPress:"), c.pressed, c"v@:@")
+        if c.work is .Some(f) { let _ = Kit.add_press(s, Kit.sel(c"plasmaWork:"), f, c"v@:@") }
         let _ = Kit.add_count(s, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.rows_cb(), c"q@:@q")
         let _ = Kit.add_cell(s, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.row_cb(), c"@@:@@")
         let _ = Kit.add_choose(s, Kit.sel(c"tableView:didSelectRowAtIndexPath:"), c.chosen, c"v@:@@")
         let _ = Kit.add_tab(s, Kit.sel(c"tabBarController:didSelectViewController:"), Kit.tab_cb(), c"v@:@@")
         if Kit.protocol_named(c"UIWindowSceneDelegate") is .Some(p) { let _ = Kit.conform(s, p) }
         Kit.register(s)
+    }
+    define_list()
+    if Kit.new_class(class(c"UIView"), c"PlasmaDrawing", 0) is .Some(v) {
+        // It is given what to draw again, which is never less than all of it here.
+        let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
+        Kit.register(v)
     }
     Kit.main_loop(0, 0, .None, str_of("PlasmaDelegate"))
 }
@@ -109,9 +118,17 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
 
 /// Fills a view controller with a screen's body, title and buttons.
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
-    let messages = make(c"NSMutableArray")
+    // Nothing is kept between calls but what is attached: here, the screen as text but for how far its
+    // progress is. If only that changed, the bar moves, and all else is left alone.
+    let still: str = if s.progress().is_empty() { "" } else { "${s.still()}" }
+    if still != "" && told(Kit.attached(c, Kit.sel(c"plasmaStill"))) == still {
+        if Kit.attached(c, Kit.sel(c"plasmaMoving")) is .Some(m) { move_progress(s, m); return }
+    }
+    let (messages, moving) = (make(c"NSMutableArray"), make(c"NSMutableArray"))
     Kit.attach(c, Kit.sel(c"plasmaMessages"), .Some(messages), 1)
-    let p = Pressables { target: this, messages }
+    Kit.attach(c, Kit.sel(c"plasmaStill"), .Some(str_of(still)), 1)
+    Kit.attach(c, Kit.sel(c"plasmaMoving"), .Some(moving), 1)
+    let p = Pressables { target: this, messages, moving }
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
     if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
@@ -142,6 +159,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
+    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); return }
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Size> = .None
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { if Kit.is_kind(old, class(c"UIScrollView")) { at = .Some(Kit.scrolled(old)) }; Kit.remove_view(old) }
@@ -327,6 +345,7 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     fill(this, c, s)
     Kit.go(nav, c, animated)
     show_toast(this, s.toast)
+    begin_work(this, s.work)
 }
 
 /// Redraws the screen on top, which `m` now leads to.
@@ -335,6 +354,7 @@ pub fn update(this: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
     remember(Kit.top_controller(nav), m)
     fill(this, Kit.top_controller(nav), s)
     show_toast(this, s.toast)
+    begin_work(this, s.work)
 }
 
 /// The row a table reports, once it has stopped being highlighted.
@@ -356,10 +376,10 @@ pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNav
 pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaOpen")) ?? return .None).to_str() ?? return .None).clone()) }
 
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the
-/// screen's field and does what a button with a message of that kind would.
+/// screen's field, or searches its list, and does what a button with a message of that kind would.
 pub fn act_as_asked(this: Obj) needs { Kit } {
     let all = Kit.defaults(class(c"NSUserDefaults"))
-    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) } }
+    if Kit.get(all, str_of("PlasmaType")) is .Some(text) { search_for(this, text); if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) } }
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }
 }

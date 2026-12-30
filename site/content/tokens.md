@@ -90,5 +90,8 @@ Each adapts to light and dark appearance and to increased contrast. Never let a 
 | `.Results` | `chart.bar.doc.horizontal` |
 | `.Plus` | `plus` |
 | `.Gear` | `gearshape` |
+| `.Photo` | `photo` |
+| `.Chart` | `chart.bar` |
+| `.Hourglass` | `hourglass` |
 
 A symbol that isn't here can be added to the enum and to `Symbol.name` in `core/tokens.blood`, in the same pull request as the screen that needs it.

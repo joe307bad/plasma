@@ -85,10 +85,16 @@ name = "Sheets and alerts ask for what's needed"
 [[scenario.case]]
 id = "lists"
 name = "A list of 10,000 rows scrolls smoothly and can be searched"
+about = "Only the lines in sight are built. A search finds the lines that have the words in their title or note."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["Scrolling the tour's list from end to end takes at most 16 ms of work a frame", "Searching it for silver alpine shows 25 of 10,000 lines", "An iPhone shows the same list and search"]
 
 [[scenario.case]]
 id = "images"
 name = "Photos and pictures can be shown"
+about = "From files, scaled to fit, each with what it shows in words for VoiceOver."
+setup = ["blood build tour.mac.main -o target/tour-mac", "mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/icon.png target/records"]
+verify = ["The tour's Pictures shows a JPEG of 12 megapixels and a PNG, on a Mac and an iPhone"]
 
 [[scenario.case]]
 id = "markdown"
@@ -100,10 +106,16 @@ verify = ["blood test core passes", "The tour's Welcome shows three list items, 
 [[scenario.case]]
 id = "custom"
 name = "An app can draw something of its own, such as a chart"
+about = "Lines, areas, boxes, dots and words in the system's colours, with what they show in words for VoiceOver."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["blood test core passes", "The tour's Drawing shows a bar chart and a climb, on a Mac and an iPhone"]
 
 [[scenario.case]]
 id = "waiting"
 name = "Slow work shows progress and never freezes the screen"
+about = "The work runs on another thread, and tells the app how far it is."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["The tour's Waiting counts primes with a moving bar while the rest of the screen answers", "It can be stopped"]
 
 [[scenario.case]]
 id = "ipad"
