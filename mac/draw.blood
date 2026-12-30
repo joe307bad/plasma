@@ -85,7 +85,9 @@ fn typable(box: Obj, label: str, value: str, mut p: Pressables) needs { Kit } {
     if p.old is .Some(old) {
         if Kit.get(old, str_of(label)) is .Some(was) {
             let given = (Kit.utf8(Kit.attached(was, Kit.sel(c"plasmaGiven")) ?? str_of("")).to_str() ?? "").clone()
-            if given == value && Kit.attached(was, Kit.sel(c"plasmaRead")) is .None { shown = text_in(was) }
+            // Typed in again since it was read, it is somebody's typing once more.
+            let read = if Kit.attached(was, Kit.sel(c"plasmaRead")) is .Some(t) { (Kit.utf8(t).to_str() ?? "") == text_in(was) } else { false }
+            if given == value && !read { shown = text_in(was) }
         }
     }
     put_text_in(box, shown)

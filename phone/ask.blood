@@ -38,7 +38,7 @@ fn label_in_use(fields: Obj) -> str needs { Kit } {
     let names = Kit.keys(fields)
     for i in 0..Kit.count(names) {
         let name = Kit.at(names, i)
-        if Kit.get(fields, name) is .Some(box) { let label = told(.Some(name)); if label != "" && Kit.has_focus(box) { return label } }
+        if Kit.get(fields, name) is .Some(box) { let label = told(.Some(name)); if label != "" && Kit.is_kind(box, class(c"UIView")) && Kit.has_focus(box) { return label } }
     }
     ""
 }

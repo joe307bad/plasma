@@ -458,8 +458,9 @@ fn field_named(label: str) -> Option<Obj> needs { Kit } {
 pub fn typed_in(label: str) -> str needs { Kit } {
     let box = field_named(label) ?? return ""
     if Kit.is_kind(box, class(c"NSDatePicker")) { return "" }
-    Kit.attach(box, Kit.sel(c"plasmaRead"), .Some(box), 0)
-    text_in(box)
+    let text = text_in(box)
+    Kit.attach(box, Kit.sel(c"plasmaRead"), .Some(str_of(text)), 1)
+    text
 }
 
 /// What the screen's one field holds now; with several, the last of them. See `typed_in`.

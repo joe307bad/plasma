@@ -411,7 +411,6 @@ fn form(m: Model, mut s: plasma.Screen) {
     s.body.push(.Group { title: "Event", items: [
         .Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
         .Field { label: "Place", value: e.place.clone(), hint: "The roof", kind: .Words }
-        .Editor { label: "Notes", value: e.notes.clone() }
     ] })
     let starts = plasma.Day.from_number(e.starts)
     s.body.push(.Group { title: "When", items: [
@@ -420,6 +419,7 @@ fn form(m: Model, mut s: plasma.Screen) {
         .Date { label: "Ends", value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
         .Menu { label: "Repeat", options: names(REPEATS[..]), chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
     ] })
+    s.body.push(.Group { title: "Details", items: [.Editor { label: "Notes", value: e.notes.clone() }] })
     let who: Vec<plasma.View> = []
     for g in m.guests { who.push(plasma.text(g, .Body)) }
     if who.is_empty() { who.push(plasma.note("Nobody invited yet")) }

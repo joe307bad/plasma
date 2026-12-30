@@ -87,8 +87,9 @@ pub fn browse(page: str) needs { Kit } { if Kit.url_of(class(c"NSURL"), str_of(p
 /// field shows what the app gives it, while those that weren't read keep what was typed.
 pub fn typed_in(this: Obj, label: str) -> str needs { Kit } {
     let box = Kit.get(Kit.attached(on_top(this) ?? return "", Kit.sel(c"plasmaFields")) ?? return "", str_of(label)) ?? return ""
-    Kit.attach(box, Kit.sel(c"plasmaRead"), .Some(box), 0)
-    told(Kit.text(box))
+    let text = told(Kit.text(box))
+    Kit.attach(box, Kit.sel(c"plasmaRead"), .Some(str_of(text)), 1)
+    text
 }
 /// What the screen's one field holds now; with several, the last of them. See `typed_in`.
 pub fn typed(this: Obj) -> str needs { Kit } { typed_in(this, "") }
@@ -146,7 +147,8 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
     let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
     let fields = make(c"NSMutableDictionary")
-    let p = Pressables { target: this, messages, moving, fields, old: if keeps { before } else { .None } }
+    let p = Pressables { target: this, messages, moving, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary") }
+    Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
     Kit.set_title(item, str_of(s.title))
@@ -266,7 +268,7 @@ fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } 
     let i = ours(if b.symbol() is .Some(s) { Kit.init_bar_image(empty, symbol(s), style, p.target, action) } else { Kit.init_bar_title(empty, str_of(b.title()), style, p.target, action) })
     Kit.set_spoken(i, .Some(str_of(b.title())))
     note_press(i, b.message(), p)
-    note_question(i, b)
+    note_question(i, b, p)
     Kit.set_enabled(i, b.is_enabled())
     i
 }
@@ -444,15 +446,18 @@ pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.de
 
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the
 /// screen's field, or searches its list, and does what a button with a message of that kind would. `-PlasmaChoose
-/// LABEL/NUMBER` chooses that option, from 0, of the menu called LABEL, as a tap on it would.
+/// LABEL/NUMBER` chooses that option, from 0, of the menu called LABEL, as a tap on it would, and
+/// `-PlasmaChoose TITLE` presses that button, if it is one that asks first.
 pub fn act_as_asked(this: Obj) needs { Kit } {
     let all = Kit.defaults(class(c"NSUserDefaults"))
     if Kit.get(all, str_of("PlasmaType")) is .Some(text) { search_for(this, text); if Kit.attached(this, Kit.sel(c"plasmaField")) is .Some(box) { Kit.set_text(box, text) } }
     if Kit.get(all, str_of("PlasmaChoose")) is .Some(path) {
         let words = told(.Some(path)).split("/")
-        let items: Option<Obj> = if on_top(this) is .Some(c) { if Kit.attached(c, Kit.sel(c"plasmaFields")) is .Some(f) { Kit.get(f, str_of("menu/${words[0]}")) } else { .None } } else { .None }
+        let found: Option<Obj> = if on_top(this) is .Some(c) { if Kit.attached(c, Kit.sel(c"plasmaChoices")) is .Some(f) { Kit.get(f, str_of(words[0])) } else { .None } } else { .None }
         let i = if words.len() == 2 { std.num.parse_u64(words[1]) ?? 0 } else { 0 }
-        if items is .Some(a) { if i < Kit.count(a) { Kit.choose(Kit.at(a, i), .None, .None) } }
+        if found is .Some(a) {
+            if words.len() == 1 { Kit.later(this, Kit.sel(c"plasmaPress:"), a, 0.0) } else if i < Kit.count(a) { Kit.choose(Kit.at(a, i), .None, .None) }
+        }
     }
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }

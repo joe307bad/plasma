@@ -113,7 +113,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaOpen PATH` | `plasma.phone.asked_for()` | The app opens at `PATH`, as it decides |
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
-| `-PlasmaChoose LABEL/NUMBER` | `plasma.phone.act_as_asked(this)` | Chooses an option, from 0, of the menu with that name |
+| `-PlasmaChoose LABEL/NUMBER` | `plasma.phone.act_as_asked(this)` | Chooses an option, from 0, of the menu with that name. With only a name, presses the button that asks first |
 
 `phone/photograph.sh` uses them to open and photograph every screen, on an iPhone or, with `DEVICE=ipad`, on an iPad. See [Testing](/testing/).
 
@@ -135,4 +135,3 @@ sh plasma/phone/bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD sim OUT_DI
 `sim` links for the simulator and `device` for a phone. Only Apple's linker and asset compiler touch the app; there is no Xcode project. An app icon may not have an alpha channel, even an opaque one, so JPEG is the safe choice. Files named after the icon are copied into the app.
 
 ## What an iPhone can't do yet
-

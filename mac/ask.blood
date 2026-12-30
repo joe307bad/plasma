@@ -181,7 +181,14 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
         Kit.set_key_loop(new, true)
         new
     }
-    Kit.set_content(sheet, all)
+    // The window keeps its view, and only what is in it changes: with another view, a sheet that is up
+    // can stay blank.
+    let holder = Kit.content_view(sheet)
+    if Kit.attached(sheet, Kit.sel(c"plasmaBody")) is .Some(old) { Kit.remove_view(old) }
+    Kit.attach(sheet, Kit.sel(c"plasmaBody"), .Some(all), 1)
+    Kit.set_auto(all, false)
+    Kit.add_view(holder, all)
+    for (a, z) in [(Kit.top(all), Kit.top(holder)), (Kit.leading(all), Kit.leading(holder))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
     Kit.set_size(sheet, Size { width: SHEET_WIDTH, height: size.height })
     if w.sheet is .None {
         w.sheet = .Some(sheet)

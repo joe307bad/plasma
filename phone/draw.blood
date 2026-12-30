@@ -5,7 +5,8 @@ namespace plasma.phone
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
-struct Pressables { target: Obj, messages: Obj, moving: Obj, fields: Obj, old: Option<Obj> }
+/// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
+struct Pressables { target: Obj, messages: Obj, moving: Obj, fields: Obj, old: Option<Obj>, asks: Obj }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -68,12 +69,13 @@ fn note_press(control: Obj, m: plasma.Msg, p: Pressables) needs { Kit } {
 }
 
 /// Has a press of `control` ask first, when the button says so: see `message_of`.
-fn note_question(control: Obj, b: plasma.Button) needs { Kit } {
+fn note_question(control: Obj, b: plasma.Button, p: Pressables) needs { Kit } {
     if b.confirmation() is .Some(c) {
         let (asks, detail, confirm) = c.parts()
         let words = make(c"NSMutableArray")
         for w in [asks, detail, confirm] { Kit.push(words, str_of(w)) }
         Kit.attach(control, Kit.sel(c"plasmaAsks"), .Some(words), 1)
+        Kit.put(p.asks, control, str_of(b.title()))
     }
 }
 
@@ -82,7 +84,11 @@ fn note_question(control: Obj, b: plasma.Button) needs { Kit } {
 fn typable(box: Obj, label: str, value: str, p: Pressables) needs { Kit } {
     let shown = value.clone()
     if p.old is .Some(old) { if Kit.get(old, str_of(label)) is .Some(was) {
-        if told(Kit.attached(was, Kit.sel(c"plasmaGiven"))) == value && Kit.attached(was, Kit.sel(c"plasmaRead")) is .None { shown = told(Kit.text(was)) }
+        if told(Kit.attached(was, Kit.sel(c"plasmaGiven"))) == value {
+            // Typed in again since it was read, it is somebody's typing once more.
+            let read = if Kit.attached(was, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == told(Kit.text(was)) } else { false }
+            if !read { shown = told(Kit.text(was)) }
+        }
     } }
     Kit.set_text(box, str_of(shown))
     Kit.set_spoken(box, .Some(str_of(label)))
@@ -101,7 +107,7 @@ fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
     if b.symbol() is .Some(s) { Kit.set_image(look, symbol(s)) }
     let v = Kit.button(class(c"UIButton"), look, .None)
     note_press(v, b.message(), p)
-    note_question(v, b)
+    note_question(v, b, p)
     Kit.set_spoken(v, .Some(str_of(b.title())))
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
     Kit.set_enabled(v, b.is_enabled())
@@ -390,6 +396,10 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
             typable(box, label, value, p)
             Kit.set_scales(box, true)
+            // An edge like a field's: without it nothing says where to type.
+            Kit.set_line(Kit.layer(box), 1.0)
+            Kit.set_line_color(Kit.layer(box), Kit.cg_color(Kit.color_line(class(c"UIColor"))))
+            Kit.set_radius(Kit.layer(box), 6.0)
             Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
             Kit.add_arranged(all, box)
             all
@@ -535,8 +545,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let v = Kit.button(class(c"UIButton"), look, .None)
             Kit.set_menu(v, Kit.menu(class(c"UIMenu"), str_of(""), items))
             Kit.set_menu_opens(v, true)
-            // Where `-PlasmaChoose` finds it; no field's name begins so.
-            Kit.put(p.fields, items, str_of("menu/$label"))
+            Kit.put(p.asks, items, str_of(label))
             Kit.set_spoken(v, .Some(str_of("$label: $now")))
             Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
             setting(label, v, .None)

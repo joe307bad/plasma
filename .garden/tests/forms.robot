@@ -19,7 +19,7 @@ A form has several fields, and room for long text
     ...                a switch and a menu change the page, and each field is read by its name when it is saved.
     [Tags]    case:plasma/production/fields
     ${was}=    Use The Tour    form    fields
-    ...    type Title=Launch party; type Place=The roof; type Notes=Bring cake\\nand juice\\nand chairs; choose Actions/All day; choose Actions/Repeat/Every Week
+    ...    type Title=Launch party; type Place=The roof; type Notes=Bring cake\\nand juice\\nand chairs; choose Actions/All day; choose Actions/Repeat/Every Week; choose Actions/Edit Notes
     Should Contain    ${was}    typed Title: Launch party
     Should Contain    ${was}    typed Place: The roof
     Should Contain    ${was}    typed Notes: Bring cake\nand juice\nand chairs
