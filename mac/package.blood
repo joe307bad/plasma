@@ -7,7 +7,7 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
-            "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:",
+            "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:",
             "objc_*", "class_addMethod", "sel_registerName", "plasma_*", "NS*", "@indirect",
             "activateIgnoringOtherApps:", "setWantsLayer:", "layer", "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "accessibilityDisplayShouldReduceMotion", "addArrangedSubview:", "addButtonWithTitle:", "addItem:",
             "addItemWithTitle:action:keyEquivalent:", "addObject:", "addSplitViewItem:", "addSubview:",

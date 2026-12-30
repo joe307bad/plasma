@@ -262,6 +262,15 @@ pub extern service Kit {
     @objc("setDuration:") fn set_duration(a: Obj, seconds: f64)
     @objc("setRepeatCount:") fn set_repeats(a: Obj, times: f32)
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
+    fn ellipse(move r: Rect, change: Option<Obj>) -> Obj = "CGPathCreateWithEllipseInRect"
+    fn free_path(p: Obj) = "CGPathRelease"
+    @objc("setPath:") fn set_path(l: Obj, p: Obj)
+    @objc("setLineWidth:") fn set_stroke(l: Obj, points: f64)
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
+    @objc("setFillColor:") fn set_filling(l: Obj, c: Option<Obj>)
+    @objc("setStrokeEnd:") fn set_stroke_end(l: Obj, part: f64)
+    @objc("setLineCap:") fn set_cap(l: Obj, name: Obj)
+    @objc("setBeginTime:") fn set_begin(a: Obj, seconds: f64)
     @objc("numberWithDouble:") fn decimal(c: Obj, n: f64) -> Obj
     @objc("CGColor") fn cg_color(c: Obj) -> Obj
     @objc("setFrame:") fn set_layer_frame(l: Obj, move r: Rect)

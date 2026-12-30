@@ -123,7 +123,7 @@ pub struct Choice { pub label: str, pub picks: Vec<Pick>, pub chosen: u64 = 0, p
 pub struct Order { pub by: Choice, pub rising: bool, pub flip: Msg }
 pub struct Part { pub title: str, pub message: Msg }
 pub struct Column { pub title: str, pub about: str = "" }
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg> }, Words { text: str } }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false }, Words { text: str } }
 pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub message: Msg }
 pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
 pub struct Point { pub x: f64, pub y: f64 }
