@@ -84,7 +84,10 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         let msg = plasma.phone.message_of(this, control) ?? return
         if msg.kind == AUDIT { audit(this, msg.arg); return }
         let m = load()
-        if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else { tour.on(mut m, msg) }
+        if msg.kind == tour.GREET { tour.greet(mut m, plasma.phone.typed(this)) } else {
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.phone.typed_in(this, name)) }
+            tour.on(mut m, msg)
+        }
         m.tab = 0
         keep(m)
         // The slow work tells how it goes wherever the person is; the list of places doesn't show it.
@@ -120,11 +123,19 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
         problems = plasma.phone.audit(this)
         plasma.phone.turn(this, 0)
     } else {
-        // As a tap on the sidebar does, where there is one.
-        if !plasma.phone.choose(this, all[i].arg) { go(this, all[i].arg, false) }
+        if all[i].kind == tour.GO {
+            // As a tap on the sidebar does, where there is one.
+            if !plasma.phone.choose(this, all[i].arg) { go(this, all[i].arg, false) }
+        } else {
+            // Something on the screen that is there already, such as its sheet.
+            let m = load()
+            tour.on(mut m, all[i])
+            keep(m)
+            plasma.phone.update(this, at(m.place), shown(m))
+        }
         problems = plasma.phone.audit(this)
     }
-    for p in problems { std.sys.Stdio.eprintln("audit: ${if all[i].kind == tour.TAB { "settings" } else { "${all[i].arg}" }}: $p") }
+    for p in problems { std.sys.Stdio.eprintln("audit: ${if all[i].kind == tour.TAB { "settings" } else if all[i].kind == tour.GO { "${all[i].arg}" } else { "the sheet" }}: $p") }
     plasma.phone.soon(this, plasma.Msg { kind: AUDIT, arg: (found + problems.len()) << 16 | i + 1 })
 }
 

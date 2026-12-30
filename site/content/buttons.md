@@ -31,7 +31,7 @@ plasma.Button.destructive("Delete", plasma.Msg { kind: DELETE }, ask)
 
 `Confirmation.new` takes the question, a detail under it, and the words on the confirming button. On a Mac, pressing the button shows a system alert with that button marked destructive and Cancel beside it; the message is sent only if the person confirms.
 
-> An iPhone can't ask yet, so a destructive button stays disabled there.
+An iPhone asks in the same way. The menu item that a Mac has for the button asks too.
 
 ## Turning a button off
 

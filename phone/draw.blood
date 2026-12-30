@@ -4,7 +4,9 @@ namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
-struct Pressables { target: Obj, messages: Obj, moving: Obj }
+/// `fields` holds what can be typed in by its name, and `old` what was there before.
+/// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
+struct Pressables { target: Obj, messages: Obj, moving: Obj, fields: Obj, old: Option<Obj>, asks: Obj }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -66,17 +68,49 @@ fn note_press(control: Obj, m: plasma.Msg, p: Pressables) needs { Kit } {
     Kit.set_tag(control, Kit.count(p.messages).to_i64())
 }
 
-/// A button's look and message. A press that destroys something stays off until this renderer can
-/// ask first: an unasked question must not become a yes.
+/// Has a press of `control` ask first, when the button says so: see `message_of`.
+fn note_question(control: Obj, b: plasma.Button, p: Pressables) needs { Kit } {
+    if b.confirmation() is .Some(c) {
+        let (asks, detail, confirm) = c.parts()
+        let words = make(c"NSMutableArray")
+        for w in [asks, detail, confirm] { Kit.push(words, str_of(w)) }
+        Kit.attach(control, Kit.sel(c"plasmaAsks"), .Some(words), 1)
+        Kit.put(p.asks, control, str_of(b.title()))
+    }
+}
+
+/// Fills in what can be typed in and keeps it by its name. What somebody has typed stays when the
+/// screen is drawn again, until the app reads it or gives the field something else.
+fn typable(box: Obj, label: str, value: str, p: Pressables) needs { Kit } {
+    let shown = value.clone()
+    if p.old is .Some(old) { if Kit.get(old, str_of(label)) is .Some(was) {
+        if told(Kit.attached(was, Kit.sel(c"plasmaGiven"))) == value {
+            // Typed in again since it was read, it is somebody's typing once more.
+            let read = if Kit.attached(was, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == told(Kit.text(was)) } else { false }
+            if !read { shown = told(Kit.text(was)) }
+        }
+    } }
+    Kit.set_text(box, str_of(shown))
+    Kit.set_spoken(box, .Some(str_of(label)))
+    Kit.attach(box, Kit.sel(c"plasmaGiven"), .Some(str_of(value)), 1)
+    Kit.put(p.fields, box, str_of(label))
+    // Under no name, the last one: what `typed` reads.
+    Kit.put(p.fields, box, str_of(""))
+}
+
+fn date_for(d: plasma.Day) -> Obj needs { Kit } { Kit.date_of(class(c"NSDate"), d.seconds()) }
+
+/// A button's look and message.
 fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
     let look = Kit.glass(class(c"UIButtonConfiguration"))
     Kit.set_title(look, str_of(b.title()))
     if b.symbol() is .Some(s) { Kit.set_image(look, symbol(s)) }
     let v = Kit.button(class(c"UIButton"), look, .None)
     note_press(v, b.message(), p)
+    note_question(v, b, p)
     Kit.set_spoken(v, .Some(str_of(b.title())))
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-    Kit.set_enabled(v, b.is_enabled() && b.confirmation() is .None)
+    Kit.set_enabled(v, b.is_enabled())
     // Touch up inside.
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
     v
@@ -334,21 +368,23 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             all
         }
         .Press { button } => press(button, p)
-        .Field { label, value, hint } => {
+        .Field { label, value, hint, kind } => {
             let all = line(true, 6.0)
             Kit.add_arranged(all, words(label, .Callout, .Secondary))
             let box = make(c"UITextField")
             Kit.set_border(box, 3)
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_text(box, str_of(value))
             Kit.set_hint(box, str_of(hint))
-            // For addresses and the like: no capitals, no corrections, the keyboard with slashes.
-            Kit.set_keyboard(box, 3)
-            Kit.set_capitals(box, 0)
-            Kit.set_correction(box, 1)
-            Kit.set_spoken(box, .Some(str_of(label)))
+            // The keyboard: the usual one, with slashes, or with an @. Capitals: none, words, sentences.
+            Kit.set_keyboard(box, match kind { .Web => 3, .Email => 7, _ => 0 })
+            Kit.set_capitals(box, match kind { .Words => 2, .Name => 1, _ => 0 })
+            Kit.set_correction(box, if kind == .Words { 0 } else { 1 })
+            Kit.set_secret(box, kind == .Secret)
+            // UITextContentType's names.
+            let offers = match kind { .Name => "name", .Email => "email", .Secret => "password", .Words | .Web => "" }
+            if offers != "" { Kit.set_offers(box, str_of(offers)) }
+            typable(box, label, value, p)
             Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
-            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
             Kit.add_arranged(all, box)
             all
         }
@@ -400,10 +436,13 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.add_arranged(all, words(label, .Callout, .Secondary))
             let box = make(c"UITextView")
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_text(box, str_of(value))
-            Kit.set_spoken(box, .Some(str_of(label)))
+            typable(box, label, value, p)
+            Kit.set_scales(box, true)
+            // An edge like a field's: without it nothing says where to type.
+            Kit.set_line(Kit.layer(box), 1.0)
+            Kit.set_line_color(Kit.layer(box), Kit.cg_color(Kit.color_line(class(c"UIColor"))))
+            Kit.set_radius(Kit.layer(box), 6.0)
             Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
-            Kit.attach(p.target, Kit.sel(c"plasmaField"), .Some(box), 1)
             Kit.add_arranged(all, box)
             all
         }
@@ -528,6 +567,45 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let messages: Vec<plasma.Msg> = []
             for i in 0..options.len() { messages.push(plasma.Msg { kind: message.kind, arg: i }) }
             segmented(label, options, chosen, messages, p)
+        }
+        .Menu { label, options, chosen, message } => {
+            let items = make(c"NSMutableArray")
+            for i in 0..options.len() {
+                let item = Kit.menu_item(class(c"UIAction"), str_of(options[i]), .None, .None, on_answer())
+                Kit.set_state(item, if i == chosen { 1 } else { 0 })
+                means(item, plasma.Msg { kind: message.kind, arg: i }, p.target)
+                Kit.push(items, item)
+            }
+            let now = if chosen < options.len() { options[chosen].clone() } else { "" }
+            let look = Kit.plain(class(c"UIButtonConfiguration"))
+            Kit.set_title(look, str_of(now))
+            Kit.set_image(look, symbol(.Down))
+            Kit.set_image_side(look, 8)
+            Kit.set_image_gap(look, 6.0)
+            small_arrow(look)
+            Kit.set_insets(look, Insets { top: 10.0, leading: 8.0, bottom: 10.0, trailing: 0.0 })
+            let v = Kit.button(class(c"UIButton"), look, .None)
+            Kit.set_menu(v, Kit.menu(class(c"UIMenu"), str_of(""), items))
+            Kit.set_menu_opens(v, true)
+            Kit.put(p.asks, items, str_of(label))
+            Kit.set_spoken(v, .Some(str_of("$label: $now")))
+            Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
+            setting(label, v, .None)
+        }
+        .Date { label, value, message, least, most } => {
+            let d = make(c"UIDatePicker")
+            // A day, as a compact button that opens a calendar.
+            Kit.set_picker_mode(d, 1)
+            Kit.set_picker_style(d, 2)
+            Kit.set_calendar(d, Kit.calendar(class(c"NSCalendar"), str_of("gregorian")))
+            Kit.set_zone(d, Kit.zone(class(c"NSTimeZone"), 0))
+            if least is .Some(l) { Kit.set_first_date(d, date_for(l)) }
+            if most is .Some(m) { Kit.set_last_date(d, date_for(m)) }
+            Kit.set_date(d, date_for(value))
+            Kit.set_spoken(d, .Some(str_of(label)))
+            note_press(d, message, p)
+            Kit.on_press(d, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+            setting(label, d, .None)
         }
         .Slider { label, value, least, most, reads, message } => {
             let all = line(true, 6.0)

@@ -112,7 +112,7 @@ Package {
 }
 ```
 
-`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
+`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
 
 ## A screen in Plasma
 
@@ -207,13 +207,12 @@ These apps do more than a small Plasma app does. The comparison shows that Plasm
 
 ## Project status
 
-Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, long lists, drawings, progress for slow work, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers and contrast checks. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
+Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, forms with fields, editors, switches, menus and dates, sheets and alerts, a menu item for every control on a Mac, markdown, pictures and video, long lists, drawings, progress for slow work, the 13 compile-time rules and the run-time audit. Not yet: contrast checks. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 
 - Blood is pre-alpha and Apple's APIs change every year.
 - Linking an app needs a Mac with Xcode 26. `plasma` itself, and type-checking everything, run anywhere.
-- A destructive press stays disabled on iPhone, because that renderer can't ask for confirmation yet.
 - Passing these checks isn't the same as passing App Store review.
 
 The full documentation is at [plasma.joebad.com](https://plasma.joebad.com), built from [`site/`](site).

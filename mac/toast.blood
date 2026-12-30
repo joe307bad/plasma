@@ -75,8 +75,8 @@ fn after_toast(t: Option<plasma.Toast>) -> Option<(plasma.Msg, f64)> {
     }
 }
 
-/// The same screen without its toast, to tell whether only the toast changed.
-fn without_toast(s: plasma.Screen) -> plasma.Screen { let out = s.clone(); out.toast = .None; out }
+/// The same screen without what floats over it, to tell whether the page itself changed.
+fn page_of(s: plasma.Screen) -> plasma.Screen { let out = s.clone(); out.toast = .None; out.sheet = .None; out.alert = .None; out }
 
 /// When, on the monotonic clock, `seconds` from now is.
 fn deadline(seconds: f64) -> u64 { std.perf.now_ns() + (seconds * 1.0e9).to_u64() }

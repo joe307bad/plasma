@@ -66,7 +66,7 @@ plasma.Line {
 }
 ```
 
-A Mac shows them in a menu when the line is clicked with the right button, or with Control and Return from the keyboard. On an iPhone, dragging the line to the left uncovers them; letting go early, or tapping elsewhere, puts it back. VoiceOver offers them as the line's actions. One that is `on` has a check mark.
+A Mac shows them in a menu when the line is clicked with the right button, or with Control and Return from the keyboard. They are in the Actions menu too. On an iPhone, dragging the line to the left uncovers them; letting go early, or tapping elsewhere, puts it back. VoiceOver offers them as the line's actions. One that is `on` has a check mark.
 
 They are out of sight, so say somewhere that they are there, or offer the same another way.
 

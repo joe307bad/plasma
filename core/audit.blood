@@ -118,6 +118,15 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
             if label == "" || reads == "" { out.push(Finding { rule: "progress says what is going on, and how far it is", about: label.clone() }) }
             if part is .Some(n) { if !(n >= 0.0 && n <= 1.0) { out.push(Finding { rule: "progress is between nothing and all of it", about: label.clone() }) } }
         }
+        .Menu { label, options, chosen, .. } => {
+            if label == "" { out.push(Finding { rule: "every control has a name", about: "Menu" }) }
+            if options.len() < 2 || chosen >= options.len() { out.push(Finding { rule: "a menu has two options or more, one of them chosen", about: label.clone() }) }
+            for o in options { if o == "" { out.push(Finding { rule: "a menu's options have names", about: label.clone() }) } }
+        }
+        .Date { label, value, least, most, .. } => {
+            if label == "" { out.push(Finding { rule: "every control has a name", about: "Date" }) }
+            if (least ?? value).number() > value.number() || (most ?? value).number() < value.number() { out.push(Finding { rule: "a value stays inside its scale", about: label.clone() }) }
+        }
         .Slider { label, value, least, most, reads, .. } => scale("Slider", label, value, least, most, reads, mut out)
         .Stepper { label, value, least, most, reads, .. } => scale("Stepper", label, value, least, most, reads, mut out)
         .Divider | .Gap => {}
@@ -125,6 +134,26 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
 }
 
 const LIST_LAST: str = "a list is last on its screen, and fills it"
+
+/// The names of everything that is typed in or dated, by which it is read and found.
+fn fields(v: View, mut out: Vec<str>) {
+    match v {
+        .Field { label, .. } => out.push(label.clone())
+        .Editor { label, .. } => out.push(label.clone())
+        .Date { label, .. } => out.push(label.clone())
+        .Row { items, .. } => for i in items { fields(i, mut out) }
+        .Column { items, .. } => for i in items { fields(i, mut out) }
+        .Group { items, .. } => for i in items { fields(i, mut out) }
+        .Fold { items, open, .. } => if open { for i in items { fields(i, mut out) } }
+        .Sections { body, .. } => for i in body { fields(i, mut out) }
+        _ => {}
+    }
+}
+fn told_apart(all: [View], mut out: Vec<Finding>) {
+    let names: Vec<str> = []
+    for v in all { fields(v, mut names) }
+    for i in 0..names.len() { for j in 0..i { if names[i] != "" && names[i] == names[j] { out.push(Finding { rule: "fields have different names", about: names[i].clone() }); break } } }
+}
 
 pub fn audit(s: Screen) -> Vec<Finding> {
     let out: Vec<Finding> = []
@@ -155,6 +184,20 @@ pub fn audit(s: Screen) -> Vec<Finding> {
     if s.work is .Some(_) {
         let live = if s.live is .Some(l) { l.on } else { false }
         if !live && !(s.toast is .Some(.Working { .. })) && s.progress().is_empty() { out.push(Finding { rule: "slow work shows that it goes on", about: s.title.clone() }) }
+    }
+    told_apart(s.body.view_of(), mut out)
+    if s.sheet is .Some(sheet) {
+        button(sheet.confirm, mut out)
+        if sheet.body.is_empty() { out.push(Finding { rule: "a sheet asks for something", about: sheet.title.clone() }) }
+        for v in sheet.body {
+            view(v, 0, mut out)
+            if v is .List { label, .. } { out.push(Finding { rule: LIST_LAST, about: label.clone() }) }
+        }
+        told_apart(sheet.body.view_of(), mut out)
+    }
+    if s.alert is .Some(a) {
+        button(a.confirm, mut out)
+        if a.question.len() > MAX_TOAST { out.push(Finding { rule: "an alert asks one short question", about: a.question.clone() }) }
     }
     if s.live is .Some(l) { if l.title == "" || l.title.len() > MAX_TOAST { out.push(Finding { rule: "what is live has a short name", about: s.title.clone() }) } }
     if s.toast is .Some(t) {
@@ -219,6 +262,32 @@ test "switches, segments, sliders and steppers are named and stay on their scale
     s.body.push(.Slider { label: "Far", value: 30, least: 5, most: 20, reads: "", message: Msg { kind: 3 } })
     s.body.push(.Stepper { label: "Upside down", value: 1, least: 4, most: 2, reads: "1", message: Msg { kind: 4 } })
     assert audit(s).len() == 5
+}
+
+test "menus, dates and several fields are named, and a day stays in its range" {
+    let s = Screen.new("Form", Primary.none())
+    s.body.push(.Field { label: "Name", value: "", hint: "", kind: .Name })
+    s.body.push(.Editor { label: "Notes", value: "" })
+    s.body.push(.Menu { label: "Repeat", options: ["Never", "Daily"], chosen: 1, message: Msg { kind: 1 } })
+    let day = Day.new(2026, 5, 1)
+    s.body.push(.Date { label: "Ends", value: day, least: .Some(day), message: Msg { kind: 2 } })
+    assert audit(s) == []
+    s.body.push(.Group { title: "Again", items: [.Field { label: "Name", value: "", hint: "" }] })
+    s.body.push(.Menu { label: "", options: ["", "One"], chosen: 2, message: Msg { kind: 1 } })
+    s.body.push(.Date { label: "Late", value: day, most: .Some(Day.new(2026, 4, 30)), message: Msg { kind: 2 } })
+    assert audit(s).len() == 5
+}
+
+test "a sheet and an alert are audited too" {
+    let s = Screen.new("Form", Primary.none())
+    s.body.push(.Field { label: "Name", value: "", hint: "" })
+    // A sheet's fields may be called what the screen's are: only one of them can be typed in.
+    s.sheet = .Some(Sheet.new("Add Guest", [View.Field { label: "Name", value: "", hint: "" }], Button.new("Add", Msg { kind: 1 }), Msg { kind: 2 }))
+    s.alert = .Some(Alert.asks("Leave without saving?", "", Button.new("Leave", Msg { kind: 3 }), Msg { kind: 4 }))
+    assert audit(s) == []
+    s.sheet = .Some(Sheet.new("Nothing", [], Button.new("go on", Msg { kind: 1 }), Msg { kind: 2 }))
+    s.alert = .Some(Alert.tells("x".repeat(81), "", Msg { kind: 3 }))
+    assert audit(s).len() == 3
 }
 
 test "a line of links and a fold have names, and say how they stand" {
