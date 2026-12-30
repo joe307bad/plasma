@@ -12,16 +12,20 @@ ${ROOT}           ${CURDIR}/../..
 ${TOUR}           ${ROOT}/target/tour-mac
 ${SHOTS}          ${ROOT}/target/shots
 # One round of the tour, as the messages in examples/tour/core: each place in the sidebar, and there each
-# button, stepper, line, filter, sort, fold, toast and section, then Settings and back.
-${ROUND}          1:0 1:1 2 2 13:7 4 3 1:2 6:0 6:1 8:1 8:2 8:0 18:1 18:0 19:1 19:0 14 15 16 17 1:3 5:1 5:2 5:0 1:4 20:17 1:5 1:6 1:7 7:1 10:0 11:5 9:12 10:1 7:0
-# The first rounds fill what macOS keeps for later, such as fonts and symbols. 56 more rounds are 2,016
+# button, stepper, line, filter, sort, fold, toast and section, the form with its alert and its sheet, then
+# Settings and back.
+${ROUND}          1:0 1:1 2 2 13:7 4 3 1:2 6:0 6:1 8:1 8:2 8:0 18:1 18:0 19:1 19:0 14 15 16 17 1:3 5:1 5:2 5:0 1:4 20:17 1:5 1:6 1:7 1:8 25 25 28:2 28:0 29 36 32 33:1 33:0 35 7:1 10:0 11:5 9:12 10:1 7:0
+# The first rounds fill what macOS keeps for later, such as fonts and symbols. 44 more rounds are 2,068
 # presses: one every 14 seconds for 8 hours.
 ${WARM}           10
 # Where memory is measured: on the same screen, once AppKit has had a moment to take down what was there.
 ${IDLE}           1:0 pause:5000
-${DAY}            46
-# The rounds timed at the start of the day and again at its end, which are part of it.
-${FEW}            5
+${DAY}            24
+# The last rounds of the day are timed one by one, beside a fresh tour that plays the same at the same time.
+${TIMED}          20
+${FRESH}          10
+# How many times as much work an answer may take after the day as in the fresh tour.
+${SLOWER}         ${1.5}
 ${PRESSES}        ${2000}
 # What may be left of a day, in kB. AppKit notes on the window's own views what was ever in them, some 3 kB
 # a press, and offers no way to clear that: about 7 MB. Pages that stayed would leave more than 3 GB.
@@ -41,9 +45,18 @@ After a day of use the app is as small and as quick as it was
     [Tags]    case:plasma/production/steady    case:plasma/production/lists    case:plasma/production/waiting
     Build The Tour
     ${file}=    Set Variable    ${SHOTS}/day.txt
-    ${script}=    Set Variable    ${WARM}* ${ROUND}; 1:4 scroll; ${IDLE}; ${FEW}* ${ROUND}; ${DAY}* ${ROUND}; ${FEW}* ${ROUND}; 1:4 scroll; ${IDLE}; 1:7 21; 5* 2 3 pause:20
+    ${rounds}=    Evaluate    '; '.join([$ROUND] * int($TIMED))
+    ${new}=    Evaluate    '3* ' + '; '.join([$ROUND] * (int($FRESH) + 1)) + '; 1:0 pause:600000'
+    ${script}=    Set Variable    ${WARM}* ${ROUND}; 1:4 scroll; ${IDLE}; ${DAY}* ${ROUND}; ${rounds}; 1:4 scroll; ${IDLE}; 1:7 21; 5* 2 3 pause:20
     Start Process    ${TOUR}    alias=day    stderr=${file}    env:PLASMA_BEHIND=1    env:PLASMA_PLAY=${script}
-    Wait Until Keyword Succeeds    15 min    2s    Is Over    day    ${file}    play: scene 10 over
+    Wait Until Keyword Succeeds    15 min    1s    Is Over    day    ${file}    play: scene 4 over
+    Start Process    ${TOUR}    alias=fresh    stderr=${SHOTS}/fresh.txt    env:PLASMA_BEHIND=1    env:PLASMA_PLAY=${new}
+    ${last}=    Evaluate    int($TIMED) + 8
+    ${last_fresh}=    Evaluate    int($FRESH) + 1
+    Wait Until Keyword Succeeds    15 min    2s    Is Over    fresh    ${SHOTS}/fresh.txt    play: scene ${last_fresh} over
+    Process Should Be Running    fresh    the fresh app crashed
+    Terminate Process    fresh
+    Wait Until Keyword Succeeds    15 min    2s    Is Over    day    ${file}    play: scene ${last} over
     Process Should Be Running    day    the app crashed
     Wait Until Keyword Succeeds    2 min    2s    Is Over    day    ${file}    pace: work ended
     Sleep    3s
@@ -53,12 +66,12 @@ After a day of use the app is as small and as quick as it was
     ${pid}=    Get Process Id    day
     ${held}=    Run Process    footprint    -p    ${pid}
     Log    ${held.stdout}
-    # Scenes 3 and 8 are the idle moments before the day and after it.
+    # Scene 3 and the third from the end are the idle moments before the day and after it.
     ${scenes}=    Get Regexp Matches    ${said}    play: scene (\\d+) over, (\\d+) messages, (\\d+) kB in (\\d+) pieces, longest \\d+ ms, work (\\d+) ms    1    2    3    4    5
-    Length Should Be    ${scenes}    10
-    ${presses}=    Evaluate    int($scenes[7][1]) - int($scenes[2][1])
-    ${more_kb}=    Evaluate    int($scenes[7][2]) - int($scenes[2][2])
-    ${more_pieces}=    Evaluate    int($scenes[7][3]) - int($scenes[2][3])
+    Length Should Be    ${scenes}    ${last}
+    ${presses}=    Evaluate    int($scenes[-3][1]) - int($scenes[2][1])
+    ${more_kb}=    Evaluate    int($scenes[-3][2]) - int($scenes[2][2])
+    ${more_pieces}=    Evaluate    int($scenes[-3][3]) - int($scenes[2][3])
     Log    ${presses} presses left ${more_kb} kB in ${more_pieces} pieces    console=True
     Should Be True    ${presses} >= ${PRESSES}
     Should Be True    ${more_kb} <= ${KB}    a day left ${more_kb} kB
@@ -70,9 +83,17 @@ After a day of use the app is as small and as quick as it was
     END
     # The page that shows has some, or this looked in the wrong place.
     Should Contain    ${alive.stdout}    NSStackView
-    # The slowest answer is a big page opening. The same rounds, before and after: no slower for the day.
-    Log    the slowest answer took ${scenes}[3][4] ms of work at the start of the day, ${scenes}[4][4] in it and ${scenes}[5][4] at its end    console=True
-    Should Be True    ${scenes}[5][4] <= max(${WAIT}, ${scenes}[3][4] * 1.5)    after the day an answer took ${scenes}[5][4] ms of work, and ${scenes}[3][4] before
+    # The slowest answer of a round is a big page opening. How much work that is depends on what else the Mac
+    # does, so it is compared with a fresh app at the same time, and by the median of the rounds.
+    ${other}=    Get File    ${SHOTS}/fresh.txt
+    Log    ${other}
+    ${after}=    Evaluate    [int(s[4]) for s in $scenes[4:4 + int($TIMED)]]
+    ${beside}=    Evaluate    [int(w) for w in re.findall(r'play: scene \\d+ over.* work (\\d+) ms', $other)][1:]    modules=re
+    Length Should Be    ${beside}    ${FRESH}
+    ${used}=    Evaluate    statistics.median($after)    modules=statistics
+    ${unused}=    Evaluate    statistics.median($beside)    modules=statistics
+    Log    a round's slowest answer took ${used} ms of work after the day, and ${unused} in a fresh app; the slowest of the day took ${scenes}[3][4]    console=True
+    Should Be True    ${used} <= ${unused} * ${SLOWER}    after the day a round's slowest answer took ${used} ms of work, and ${unused} in a fresh app
     ${lists}=    Get Regexp Matches    ${said}    pace: scrolled (\\d+) lines, (\\d+) frames
     Length Should Be    ${lists}    2
     ${scrolls}=    Get Regexp Matches    ${said}    pace: scrolled 10000 lines, (\\d+) frames, longest \\d+ ms, work (\\d+) ms    1    2
@@ -80,10 +101,10 @@ After a day of use the app is as small and as quick as it was
     Should Be True    ${scrolls}[1][0] > 900
     Should Be True    ${scrolls}[1][1] <= ${FRAME}    after the day a frame took ${scrolls}[1][1] ms of work
     # The presses of the last scene were answered while the work went on, well before it ended.
-    Should Be True    ${scenes}[9][4] <= ${WAIT}    while work ran an answer took ${scenes}[9][4] ms
-    ${order}=    Evaluate    $said.index('play: scene 10 over') < $said.index('pace: work ended')
+    Should Be True    ${scenes}[-1][4] <= ${WAIT}    while work ran an answer took ${scenes}[-1][4] ms
+    ${order}=    Evaluate    $said.index('play: scene ${last} over') < $said.index('pace: work ended')
     Should Be True    ${order}    the presses waited for the work
-    [Teardown]    Terminate Process    day
+    [Teardown]    Terminate All Processes
 
 *** Keywords ***
 Build The Tour
