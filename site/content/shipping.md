@@ -6,7 +6,7 @@ description: Mac and iPhone bundles, the sandbox, signing in the cloud, TestFlig
 The scripts on this page live in Plasma's repository, not in its packages. Check out the same tag your `package.lock` uses, beside your build:
 
 ```sh
-git clone --depth 1 --branch v0.0.10 https://github.com/joe307bad/plasma.git plasma
+git clone --depth 1 --branch v0.0.12 https://github.com/joe307bad/plasma.git plasma
 ```
 
 They find their own files from where they are, and build your packages from the folder you run them in.
