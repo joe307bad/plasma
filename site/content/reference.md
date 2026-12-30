@@ -166,13 +166,15 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 |---|---|
 | `start(c: Callbacks) -> i32` | Starts UIKit with the app's callbacks. Never returns |
 | `open(this, scene, name, screens)` | Shows the first screen of each main view |
-| `enter(this, msg, screen, animated)` | Pushes a screen |
+| `enter(this, msg, screen, animated)` | Pushes a screen, or opens one of an iPad's sidebar's places beside it |
 | `update(this, msg, screen)` | Redraws the screen on top |
 | `showing_toast(this) -> Option<plasma.Toast>` | The toast on screen now, for an app that draws its screens again from what it stored |
 | `renew(this, i, name, screen)` | Redraws main view `i`'s first screen |
 | `turn(this, i)` | Changes main view |
+| `layout(this) -> Layout` | How big the window is, and how wide the sidebar beside the page: 0 without one |
+| `choose(this, i) -> bool` | For tests: does what tapping row `i` of the sidebar would |
 | `home(this)` | Goes back to the first screen |
-| `is_deep(this)` | Whether a screen is pushed |
+| `is_deep(this)` | Whether a screen is pushed, or shows beside a sidebar |
 | `here(this)` | The message the top screen was opened with |
 | `message_of(this, control)` | The message a pressed control carries |
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
@@ -183,7 +185,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
 | `link_of(contexts)`, `first_link(options)` | A link that opened the app |
 | `browse(page)`, `app_folder()` | As on a Mac |
-| `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone](/iphone/#launch-options-for-tests) |
+| `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone and iPad](/iphone/#launch-options-for-tests) |
 
 ## plasma.window
 

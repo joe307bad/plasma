@@ -121,6 +121,25 @@ pub extern service Kit {
     @objc("absoluteString") fn address(u: Obj) -> Obj
     @objc("setViewControllers:") fn set_roots(t: Obj, all: Obj)
     @objc("viewControllers") fn roots(t: Obj) -> Obj
+    @objc("currentDevice") fn device(c: Obj) -> Obj
+    @objc("userInterfaceIdiom") fn idiom(d: Obj) -> i64
+    @objc("initWithStyle:") fn init_split(s: Obj, style: i64) -> Obj
+    @objc("setViewController:forColumn:") fn set_column(s: Obj, c: Obj, column: i64)
+    @objc("setPreferredDisplayMode:") fn set_display(s: Obj, mode: i64)
+    @objc("setPreferredSplitBehavior:") fn set_behavior(s: Obj, how: i64)
+    @objc("displayMode") fn display(s: Obj) -> i64
+    @objc("isCollapsed") fn is_collapsed(s: Obj) -> bool
+    @objc("showColumn:") fn show_column(s: Obj, column: i64)
+    @objc("sidebarCellConfiguration") fn sidebar_content(c: Obj) -> Obj
+    @objc("listSidebarCellConfiguration") fn sidebar_backing(c: Obj) -> Obj
+    @objc("setBackgroundConfiguration:") fn set_cell_backing(c: Obj, b: Obj)
+    @objc("setSeparatorStyle:") fn set_lines_between(t: Obj, style: i64)
+    @objc("clearColor") fn color_clear(c: Obj) -> Obj
+    @objc("readableContentGuide") fn readable(v: Obj) -> Obj
+    @objc("indexPathForRow:inSection:") fn path_of(c: Obj, row: i64, section: i64) -> Obj
+    @objc("indexPathForSelectedRow") fn selected_path(t: Obj) -> Option<Obj>
+    @objc("selectRowAtIndexPath:animated:scrollPosition:") fn select(t: Obj, path: Obj, animated: bool, at: i64)
+    @objc("tableView:didSelectRowAtIndexPath:") fn tell_chosen(delegate: Obj, t: Obj, path: Obj)
     @objc("setSelectedIndex:") fn set_tab(t: Obj, i: u64)
     @objc("initWithTitle:image:tag:") fn init_tab(i: Obj, title: Obj, image: Option<Obj>, tag: i64) -> Obj
     @objc("tabBar") fn tab_bar(t: Obj) -> Obj
@@ -321,7 +340,6 @@ pub extern service Kit {
     @objc("setSearchController:") fn set_search(i: Obj, s: Option<Obj>)
     @objc("setHidesSearchBarWhenScrolling:") fn set_search_hides(i: Obj, yes: bool)
     @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
-    @objc("clearColor") fn color_clear(c: Obj) -> Obj
     @objc("setObject:forKey:") fn put(d: Obj, o: Obj, key: Obj)
     @objc("initWithString:attributes:") fn init_styled(o: Obj, text: Obj, how: Obj) -> Obj
     @objc("preferredContentSizeCategory") fn text_size(app: Obj) -> Obj

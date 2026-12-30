@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs an app in a simulated iPhone, photographs it, and checks the layout of every screen.
-# usage: [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
+# Runs an app in a simulated iPhone, or with DEVICE=ipad an iPad, photographs it, and checks the layout of every screen.
+# usage: [DEVICE=iphone|ipad] [APPEARANCE=light|dark] photograph.sh APP IDENTIFIER OUT_DIR [NAME=PATH ...]
 # Each NAME=PATH is a photograph of the screen at PATH (what the app's -PlasmaOpen takes); an empty
 # PATH is where it opens, and PATH?TEXT searches the list there for TEXT.
 # Every screen is audited at the smallest, usual and largest text.
@@ -11,7 +11,7 @@ out=$(cd "$3" && pwd); shift 3; name=$(basename "$app" .app)
 # The newest iOS 26 or later, on an iPhone 17 Pro or, where that is gone, the newest Pro.
 runtime=$(xcrun simctl list runtimes ios | awk '/^iOS (2[6-9]|[3-9][0-9])/ && !/unavailable/{id=$NF} END{print id}')
 [ -n "$runtime" ] || { echo "photograph.sh: no iOS 26 or later simulator; install one with: xcodebuild -downloadPlatform iOS" >&2; exit 1; }
-model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone 17 Pro [(]/{m=$1} END{print m}')
+model=$(xcrun simctl list devicetypes | awk -F' [(]' -v on="${DEVICE:-iphone}" 'on == "ipad" && /^iPad Pro 13-inch/{m=$NF; sub(/[)]$/, "", m)} on == "iphone" && /^iPhone 17 Pro [(]/{m=$1} END{print m}')
 [ -n "$model" ] || model=$(xcrun simctl list devicetypes | awk -F' [(]' '/^iPhone [0-9]+ Pro [(]/{m=$1} END{print m}')
 phone=$(xcrun simctl create Plasma "$model" "$runtime"); trap 'xcrun simctl delete "$phone"' EXIT
 xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null

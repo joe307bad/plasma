@@ -52,7 +52,7 @@ A guideline that can be checked while compiling is a compile error: a button wit
 ## Why Plasma
 
 - **Apple's controls, not look-alikes.** Every button, sidebar, toolbar and table is the system's own, so the app keeps up with each new macOS and iOS without being redrawn.
-- **One description, two systems.** A screen is a value of type `plasma.Screen`. `plasma.mac` and `plasma.phone` each draw it the way their platform expects: a sidebar beside the content on a Mac, a navigation stack on an iPhone.
+- **One description, two systems.** A screen is a value of type `plasma.Screen`. `plasma.mac` and `plasma.phone` each draw it the way their platform expects: a sidebar beside the content on a Mac and an iPad, a navigation stack on an iPhone.
 - **Guidelines you can't forget.** Semantic colours, text styles, spacing tokens, labelled images and one primary action per screen are in the types. What depends on layout or real text is checked by an audit that runs in `blood test`.
 - **Small and fast.** No runtime beyond Blood's. An app built with it opens faster than TextEdit and uses less memory ([Performance](#performance)).
 - **Testable anywhere.** Screens are data, so an app's whole interface can be tested on Linux, without a simulator.
@@ -207,7 +207,7 @@ These apps do more than a small Plasma app does. The comparison shows that Plasm
 
 ## Project status
 
-Works today: the Mac and iPhone renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, long lists, drawings, progress for slow work, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers, contrast checks and an iPad layout. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
+Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, fields, editors, markdown, pictures and video, long lists, drawings, progress for slow work, the 11 compile-time rules and the run-time audit. Not yet: alerts, sheets, menus, date pickers and contrast checks. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 

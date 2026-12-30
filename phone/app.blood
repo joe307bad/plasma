@@ -1,4 +1,4 @@
-/// The app's life on iPhone. UIKit owns the main loop, so an app keeps no state of its own
+/// The app's life on iPhone and iPad. UIKit owns the main loop, so an app keeps no state of its own
 /// between events: each screen remembers the message that opened it, and is drawn from that.
 namespace plasma.phone
 
@@ -14,7 +14,7 @@ namespace plasma.phone
 fn blank_cell() -> Obj needs { Calls } { Calls.autorelease(Calls.init(Calls.alloc(Calls.class_named(c"UITableViewCell") ?? Obj { raw: 0 }))) }
 
 /// Another main view was chosen: from now on its screens are the ones on top.
-@c_fn("plasma_phone_tab") pub fn tab(this: Obj, _cmd: Sel, _tabs: Obj, chosen: Obj) needs { Calls } { Calls.attach(this, Calls.sel(c"plasmaNavigation"), .Some(chosen), 1) }
+@c_fn("plasma_phone_tab") pub fn tab(this: Obj, _cmd: Sel, _tabs: Obj, chosen: Obj) needs { Calls } { Calls.attach(this, Calls.sel(c"plasmaNavigation"), .Some(Calls.attached(chosen, Calls.sel(c"plasmaPage")) ?? chosen), 1) }
 
 /// The app is about to be seen, at first or again: a good moment for what `keep_fresh` asked for.
 @c_fn("plasma_phone_awake") pub fn awake(this: Obj, _cmd: Sel, _scene: Obj) needs { Calls } {
@@ -181,8 +181,16 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         if v is .Links { .. } { Kit.set_space_after(body, 4.0, drawn) }
     }
     Kit.add_view(scroll, body)
-    edges(body, Kit.content(scroll))
-    Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    if on_pad() {
+        // Lines as long as an iPad is wide are hard to read: UIKit's guide keeps them short, and
+        // clear of the sidebar.
+        let (content, readable) = (Kit.content(scroll), Kit.readable(page))
+        for pair in [(Kit.top(body), Kit.top(content)), (Kit.bottom(body), Kit.bottom(content)), (Kit.leading(body), Kit.leading(readable)), (Kit.trailing(body), Kit.trailing(readable))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+        Kit.set_active(Kit.pin(Kit.width(content), Kit.width(Kit.frame(scroll)), 0.0), true)
+    } else {
+        edges(body, Kit.content(scroll))
+        Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    }
     if at is .Some(was) { Kit.lay_out(page); Kit.scroll_to(scroll, was) }
 }
 
@@ -243,21 +251,31 @@ fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } 
     // UINavigationItemLargeTitleDisplayModeInline. Only here: beside a Back button UIKit would make
     // the title large again.
     if s.title_in_bar { Kit.set_title_mode(Kit.item(first), 3) }
+    // A large title starts at an iPad's edge, far from a page of readable width.
+    if on_pad() && s.places.is_empty() && s.choices.is_empty() { Kit.set_title_mode(Kit.item(first), 2) }
     if s.places.is_empty() && s.choices.is_empty() { fill(this, first, s) } else {
         let cells = make(c"NSMutableArray")
+        let beside = on_pad()
         for (title, picture) in listed(s) {
             let cell = make(c"UITableViewCell")
-            let content = Kit.cell_content(cell)
+            let content = if beside { Kit.sidebar_content(class(c"UIListContentConfiguration")) } else { Kit.cell_content(cell) }
             Kit.set_text(content, str_of(title))
             Kit.set_image(content, symbol(picture))
+            // Room enough that a row is as high as a finger needs, also when text is small.
+            if beside { Kit.set_margins(content, Insets { top: 14.0, leading: 32.0, bottom: 14.0, trailing: 32.0 }) }
             Kit.set_cell_content(cell, content)
-            Kit.set_accessory(cell, 1)
+            // In a sidebar the row that is open is filled in; on an iPhone each leads somewhere.
+            if beside { sidebar_look(cell) } else { Kit.set_accessory(cell, 1) }
             Kit.push(cells, cell)
         }
-        // Inset grouped.
-        let table = ours(Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 2))
+        let rows = make(c"NSMutableArray")
+        for i in 0..Kit.count(cells) { if row_message(s, i) is .Some(m) { Kit.push(rows, packed(m)) } }
+        // Inset grouped, or in a sidebar plain, where it shows the sidebar's own glass through.
+        let table = ours(Kit.init_table(Kit.alloc(class(c"UITableView")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, if beside { 0 } else { 2 }))
         // Each list has its own cells, as more than one main view may have places. It needs them before it asks.
         Kit.attach(table, Kit.sel(c"plasmaCells"), .Some(cells), 1)
+        Kit.attach(table, Kit.sel(c"plasmaRows"), .Some(rows), 1)
+        if beside { Kit.set_background(table, Kit.color_clear(class(c"UIColor"))); Kit.set_lines_between(table, 0) }
         if s.tabs.len() > 0 { remember(table, s.tabs[s.tab].message) }
         Kit.set_source(table, this)
         Kit.set_delegate(table, this)
@@ -287,26 +305,40 @@ pub fn row_message(s: plasma.Screen, i: u64) -> Option<plasma.Msg> {
 fn title_of(name: str, s: plasma.Screen) -> str { if s.tabs.is_empty() { name.clone() } else { s.tabs[s.tab].title.clone() } }
 
 fn first_screen(this: Obj, name: str, s: plasma.Screen) -> Obj needs { Kit } {
-    let first = make(c"UIViewController")
-    fill_first(this, first, name, s)
-    let nav = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first))
-    Kit.set_large(Kit.bar(nav), true)
+    let root = if on_pad() && !(s.places.is_empty() && s.choices.is_empty()) { split_screen(this, name, s) } else {
+        let first = make(c"UIViewController")
+        fill_first(this, first, name, s)
+        if s.tabs.len() > 0 { remember(first, s.tabs[s.tab].message) }
+        let nav = ours(Kit.init_navigation(Kit.alloc(class(c"UINavigationController")), first))
+        Kit.set_large(Kit.bar(nav), true)
+        nav
+    }
     if s.tabs.len() > 0 {
         let t = s.tabs[s.tab]
-        remember(first, t.message)
-        Kit.set_tab_item(nav, ours(Kit.init_tab(Kit.alloc(class(c"UITabBarItem")), str_of(t.title), symbol(t.symbol), s.tab.to_i64())))
+        Kit.set_tab_item(root, ours(Kit.init_tab(Kit.alloc(class(c"UITabBarItem")), str_of(t.title), symbol(t.symbol), s.tab.to_i64())))
     }
-    nav
+    root
 }
 
-/// Draws the first screen of main view `i` again, wherever the person is.
+/// What holds the screens of a main view: itself, or on an iPad the page beside its sidebar.
+fn page_of(root: Obj) -> Obj needs { Kit } { Kit.attached(root, Kit.sel(c"plasmaPage")) ?? root }
+
+/// Draws the first screen of main view `i` again, wherever the person is. Beside a sidebar that is
+/// the sidebar alone, as the page is a place of its own; see `update`.
 pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
-    let nav = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { let all = Kit.roots(tabs); if i >= Kit.count(all) { return }; Kit.at(all, i) } else { Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return }
-    fill_first(this, Kit.at(Kit.roots(nav), 0), title_of(name, s), s)
+    let nav = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { let all = Kit.roots(tabs); if i >= Kit.count(all) { return }; page_of(Kit.at(all, i)) } else { Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return }
+    if Kit.attached(nav, Kit.sel(c"plasmaFirst")) is .Some(first) {
+        fill_first(this, first, title_of(name, s), s)
+        if Kit.attached(Kit.at(Kit.roots(nav), 0), Kit.sel(c"plasmaHere")) is .Some(m) { mark_place(nav, unpacked(m)) }
+    } else { fill_first(this, Kit.at(Kit.roots(nav), 0), title_of(name, s), s) }
     show_toast(this, s.toast)
 }
-/// Whether the person has gone deeper than the first screen.
-pub fn is_deep(this: Obj) -> bool needs { Kit } { Kit.count(Kit.roots(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return false)) > 1 }
+/// Whether the person has gone deeper than the first screen. Beside a sidebar they always have: the
+/// page is one of its places.
+pub fn is_deep(this: Obj) -> bool needs { Kit } {
+    let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return false
+    Kit.count(Kit.roots(nav)) > 1 || sidebar_of(nav) is .Some(_)
+}
 
 /// Opens the app's window with the first screen of each main view, in the order of their tabs. An
 /// app with one view gives one screen, and gets no tab bar.
@@ -322,9 +354,11 @@ pub fn open(this: Obj, scene: Obj, name: str, screens: Vec<plasma.Screen>) needs
         Kit.attach(this, Kit.sel(c"plasmaTabs"), .Some(tabs), 1)
     }
     Kit.attach(this, Kit.sel(c"plasmaWindow"), .Some(w), 1)
-    Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(Kit.at(roots, 0)), 1)
+    Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(page_of(Kit.at(roots, 0))), 1)
     Kit.show(w)
     show_toast(this, screens[0].toast)
+    // Beside a sidebar the first place is open already, with what it does.
+    if sidebar_of(page_of(Kit.at(roots, 0))) is .Some(_) { begin_work(this, screens[0].work) }
 }
 
 /// Turns to main view `i`.
@@ -333,12 +367,14 @@ pub fn turn(this: Obj, i: u64) needs { Kit } {
     let roots = Kit.roots(tabs)
     if i >= Kit.count(roots) { return }
     Kit.set_tab(tabs, i)
-    Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(Kit.at(roots, i)), 1)
+    Kit.attach(this, Kit.sel(c"plasmaNavigation"), .Some(page_of(Kit.at(roots, i))), 1)
 }
 
-/// Goes one level deeper, to the screen `m` leads to.
+/// Goes one level deeper, to the screen `m` leads to. A place in an iPad's sidebar opens beside it
+/// instead, whichever button or link led there.
 pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs { Kit } {
     let nav = Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return
+    if row_of(nav, m) is .Some(_) { open_place(this, nav, m, s); show_toast(this, s.toast); begin_work(this, s.work); return }
     let c = make(c"UIViewController")
     Kit.set_title_mode(Kit.item(c), 2)
     remember(c, m)
@@ -357,8 +393,8 @@ pub fn update(this: Obj, m: plasma.Msg, s: plasma.Screen) needs { Kit } {
     begin_work(this, s.work)
 }
 
-/// The row a table reports, once it has stopped being highlighted.
-pub fn chosen_row(table: Obj, path: Obj) -> u64 needs { Kit } { Kit.deselect(table, path, true); std.num.max(Kit.row(path), 0).to_u64() }
+/// The row a table reports, once it has stopped being highlighted. In a sidebar it stays so.
+pub fn chosen_row(table: Obj, path: Obj) -> u64 needs { Kit } { if !on_pad() { Kit.deselect(table, path, true) }; std.num.max(Kit.row(path), 0).to_u64() }
 
 /// The message of the main view whose list this is, in an app with several.
 pub fn list_view(table: Obj) -> Option<plasma.Msg> needs { Kit } {
@@ -369,7 +405,7 @@ pub fn list_view(table: Obj) -> Option<plasma.Msg> needs { Kit } {
 /// The folder of files that came with the app.
 pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.bundle_path(Kit.bundle(class(c"NSBundle")))).to_str() ?? "." }
 
-/// Back to the first screen.
+/// Back to the first screen, or beside a sidebar to the place that is open.
 pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { let _ = Kit.pop_all(nav, false) } }
 
 /// What to open at once, for tests and screenshots: `-PlasmaOpen WHAT` when launching.

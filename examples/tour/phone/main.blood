@@ -1,4 +1,4 @@
-/// The Plasma Tour on an iPhone. UIKit owns the main loop and calls the functions below; the
+/// The Plasma Tour on an iPhone and an iPad. UIKit owns the main loop and calls the functions below; the
 /// app keeps nothing between calls, so each reads the model from a file, changes it and draws.
 ///
 /// For tests, which can't tap: `-PlasmaOpen PLACE` opens at a place, such as `table`, and
@@ -35,14 +35,12 @@ fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(sa
 /// The message that leads to a place's screen.
 fn at(place: u64) -> plasma.Msg { plasma.Msg { kind: tour.GO, arg: place } }
 
-/// The first screen of the Tour tab: the places, as a list.
+/// The first screen of the Tour tab: the places, as a list. An iPad shows the first beside them.
 fn first(m: tour.Model) -> plasma.Screen {
     let home = m.clone()
     home.place = 0
     home.tab = 0
-    let s = tour.draw(home)
-    s.title = tour.NAME
-    s
+    tour.draw(home)
 }
 
 /// The tour's screens, in its first tab.
@@ -109,7 +107,11 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
 fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, plasma.phone.Kit } {
     let (i, found) = (arg & 0xffff, arg >> 16)
     let all = tour.everywhere()
-    if i == 0 { std.sys.Stdio.eprintln("audit: begins") }
+    if i == 0 {
+        std.sys.Stdio.eprintln("audit: begins")
+        let l = plasma.phone.layout(this)
+        std.sys.Stdio.eprintln("audit: the window is ${l.width.to_i64()} by ${l.height.to_i64()} points, its sidebar ${l.sidebar.to_i64()}")
+    }
     if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
     plasma.phone.home(this)
     let problems: Vec<str> = []
@@ -118,7 +120,8 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
         problems = plasma.phone.audit(this)
         plasma.phone.turn(this, 0)
     } else {
-        go(this, all[i].arg, false)
+        // As a tap on the sidebar does, where there is one.
+        if !plasma.phone.choose(this, all[i].arg) { go(this, all[i].arg, false) }
         problems = plasma.phone.audit(this)
     }
     for p in problems { std.sys.Stdio.eprintln("audit: ${if all[i].kind == tour.TAB { "settings" } else { "${all[i].arg}" }}: $p") }

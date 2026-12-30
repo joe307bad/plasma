@@ -14,6 +14,7 @@ ${TOUR}           ${ROOT}/target/tour-mac
 ${PHONE_APP}      ${ROOT}/target/phone/Plasma Tour.app
 ${PHONE_ID}       com.joebad.plasmatour
 ${SHOTS}          ${ROOT}/target/shots
+${CHROME}         /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 
 *** Test Cases ***
 Breaking one of Apple's guidelines doesn't compile
@@ -24,6 +25,7 @@ Breaking one of Apple's guidelines doesn't compile
     Should Be Equal As Integers    ${r.rc}    0
     Should Contain    ${r.stdout}    ok       control compiles
     Should Not Contain    ${r.stdout}    WRONG
+    Photograph What It Said    refusals    sh refusals/check.sh    ${r.stdout}
 
 Every screen of the tour keeps Plasma's rules
     [Documentation]    The tour's tests audit every screen it can draw.
@@ -95,3 +97,17 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
 Build The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
+
+Photograph What It Said
+    [Documentation]    A picture of what a command printed, for a test that opens no window. Without Google Chrome there is none.
+    [Arguments]    ${name}    ${command}    ${said}
+    ${there}=    Run Keyword And Return Status    File Should Exist    ${CHROME}
+    IF    not ${there}    RETURN
+    ${text}=    Evaluate    html.escape('$ ' + $command + '\\n' + $said)    modules=html
+    Create File    ${ROOT}/target/said/${name}.html    <meta charset="utf-8"><body style="margin:24px;background:#fff;color:#111"><pre style="font:15px/1.6 Menlo,monospace">${text}</pre>
+    Create Directory    ${SHOTS}
+    Remove File    ${SHOTS}/${name}.png
+    ${r}=    Run Process    ${CHROME}    --headless    --disable-gpu    --hide-scrollbars    --window-size\=720,400    --user-data-dir\=${ROOT}/target/said/chrome
+    ...    --screenshot\=${SHOTS}/${name}.png    file://${ROOT}/target/said/${name}.html    stderr=STDOUT    timeout=60s
+    File Should Exist    ${SHOTS}/${name}.png    ${r.stdout}
+    Log    <img src="${SHOTS}/${name}.png" width="720">    html=yes

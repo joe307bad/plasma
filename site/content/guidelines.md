@@ -71,14 +71,15 @@ Audit every screen your app can show, not only the first. [Testing](/testing/) s
 
 ## Checked on a real screen
 
-`phone/photograph.sh` opens every screen of an app in a simulated iPhone, at the smallest, usual and largest text sizes, and checks that:
+`phone/photograph.sh` opens every screen of an app in a simulated iPhone, or with `DEVICE=ipad` an iPad, at the smallest, usual and largest text sizes, and checks that:
 
 - no text is cut off or outside the screen
 - every control is at least 44 by 44 points. UIKit fixes the size of a switch and a stepper below that, so for those two the line they sit on must be 44 points high, as in Settings
 - every control has a name for VoiceOver
+- an iPad's sidebar shows which place is open
 
 A toast can't break the rest of its rules, because they are types: a failed one always has a Dismiss button, and a done one always goes away.
 
 ## Not checked
 
-Contrast ratios, whether the words make sense, whether an app asks before collecting data, and everything about iPad. Passing every check isn't the same as passing App Store review.
+Contrast ratios, whether the words make sense, whether an app asks before collecting data, and how an app looks in an iPad's smaller windows. Passing every check isn't the same as passing App Store review.

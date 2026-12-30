@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: Unit tests and audits of every screen, the refusal checks, use-case tests with Robot Framework, and checks on a simulated iPhone.
+description: Unit tests and audits of every screen, the refusal checks, use-case tests with Robot Framework, and checks on a simulated iPhone and iPad.
 ---
 
 ## Four levels
@@ -104,10 +104,10 @@ play: scene 3 over, 1531 messages, 25149 kB in 192265 pieces, longest 60 ms, wor
 
 End the first and the last scene on the same page, and compare the two. The first rounds fill what macOS keeps for later, such as fonts and symbols, so play a few before you measure, and end the scene with `pause:5000`: AppKit takes a page down once there is nothing else to do. It keeps about 3 kB of notes of its own for each press, which nothing can clear. `.garden/tests/steady.robot` does this with the tour and two thousand presses.
 
-## On a simulated iPhone
+## On a simulated iPhone or iPad
 
 ```sh
 sh phone/photograph.sh build/MyApp.app com.example.myapp shots welcome= table=table
 ```
 
-Each `NAME=PATH` photographs the screen at `PATH`, which the app receives as `-PlasmaOpen`; an empty path is where it opens. `NAME=PATH?TEXT` also searches the list there for `TEXT`. Every screen is also audited on the device at three text sizes. The script needs Xcode 26 and a booted or bootable iPhone simulator.
+Each `NAME=PATH` photographs the screen at `PATH`, which the app receives as `-PlasmaOpen`; an empty path is where it opens. `NAME=PATH?TEXT` also searches the list there for `TEXT`. Every screen is also audited on the device at three text sizes. The script needs Xcode 26 and a booted or bootable iPhone simulator. `DEVICE=ipad` before it uses an iPad Pro instead.
