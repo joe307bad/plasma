@@ -1,0 +1,83 @@
+/// Where the reader had scrolled to on the pages behind and ahead of the one that shows.
+namespace plasma
+
+/// How a page came to show in place of another.
+@derive(Copy, Eq, Show)
+pub enum Way { Back, Forward, Pressed, Itself }
+
+@derive(Eq, Show)
+pub struct Left { pub at: str, pub y: f64 }
+
+@derive(Eq, Show)
+pub struct Trail { pub behind: Vec<Left> = [], pub ahead: Vec<Left> = [] }
+
+/// The page `at` is part of: what follows a `#` is only which part of it shows, as in a web address.
+fn page_of(at: str) -> str { at[..at.find("#") ?? at.len()].clone() }
+
+/// Which way pressing something with the message `m` leads from `s`.
+pub fn Screen.way(s: Screen, m: Msg) -> Way {
+    if s.back == .Some(m) { .Back } else if s.forward == .Some(m) { .Forward } else { .Pressed }
+}
+
+/// `next` takes the place of `was`, which was scrolled to `y`. Gives how far to scroll `next`.
+/// Screens that don't say where they are `at` stay put if the title is the same, or if nobody pressed anything.
+pub fn Trail.moved(mut t: Trail, was: Screen, y: f64, way: Way, next: Screen) -> f64 {
+    let same = next.title == was.title && next.tab == was.tab
+    if was.at == "" || next.at == "" { return if way == .Itself || same { y } else { 0.0 } }
+    if was.at == next.at { return y }
+    let left = Left { at: was.at.clone(), y }
+    match way {
+        .Back => { t.ahead.push(left); return found(mut t.behind, next.at) }
+        .Forward => { t.behind.push(left); return found(mut t.ahead, next.at) }
+        .Pressed => { t.behind.push(left); t.ahead.clear() }
+        .Itself => {}
+    }
+    if page_of(was.at) == page_of(next.at) { y } else { 0.0 }
+}
+
+/// Where the page `at` was left the last time, and forgets that and all that came after it. A page that
+/// isn't there, as its name changed since, starts at its top.
+fn found(mut all: Vec<Left>, at: str) -> f64 {
+    for back in 0..all.len() {
+        let i = all.len() - 1 - back
+        if all[i].at == at { let y = all[i].y; all.truncate(i); return y }
+    }
+    0.0
+}
+
+fn page(at: str) -> Screen { let s = Screen.new("Page", Primary.none()); s.at = at.clone(); s.back = .Some(Msg { kind: 1 }); s.forward = .Some(Msg { kind: 2 }); s }
+
+test "Back and Forward return each page to where it was left" {
+    let t = Trail {}
+    assert t.moved(page("list"), 300.0, .Pressed, page("one")) == 0.0
+    assert t.moved(page("one"), 50.0, .Pressed, page("list")) == 0.0
+    assert t.moved(page("list"), 700.0, .Pressed, page("two")) == 0.0
+    // The list was visited twice, and each visit has its own place.
+    assert t.moved(page("two"), 20.0, .Back, page("list")) == 700.0
+    assert t.moved(page("list"), 700.0, .Back, page("one")) == 50.0
+    assert t.moved(page("one"), 60.0, .Back, page("list")) == 300.0
+    assert t.moved(page("list"), 310.0, .Forward, page("one")) == 60.0
+    assert t.moved(page("one"), 60.0, .Back, page("list")) == 310.0
+    // Somewhere new forgets what was ahead.
+    assert t.moved(page("list"), 5.0, .Pressed, page("three")) == 0.0 && t.ahead.is_empty()
+}
+
+test "a page that changes by itself stays, and one that was opened starts at its top" {
+    let t = Trail {}
+    assert t.moved(page("list"), 300.0, .Itself, page("list")) == 300.0
+    // Another part of the same page stays, and has a place of its own on the way back.
+    assert t.moved(page("case"), 90.0, .Pressed, page("case#results")) == 90.0
+    assert t.moved(page("case#results"), 10.0, .Back, page("case")) == 90.0
+    // A link leads elsewhere without a press, and is no step of the way.
+    assert t.moved(page("case"), 90.0, .Itself, page("team")) == 0.0 && t.behind.is_empty()
+    // What was left is gone by now.
+    assert t.moved(page("team"), 0.0, .Back, page("other")) == 0.0
+}
+
+test "an app that doesn't name its pages keeps the place of one with the same title" {
+    let (t, other) = (Trail {}, Screen.new("Other", Primary.none()))
+    assert t.moved(page(""), 30.0, .Pressed, page("")) == 30.0
+    assert t.moved(page(""), 30.0, .Back, other) == 0.0
+    assert t.moved(page(""), 30.0, .Itself, other) == 30.0
+    assert page("").way(Msg { kind: 1 }) == .Back && page("").way(Msg { kind: 2 }) == .Forward && page("").way(Msg { kind: 3 }) == .Pressed
+}
