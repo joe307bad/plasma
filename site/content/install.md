@@ -39,10 +39,10 @@ sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour targ
 
 ## Add Plasma to a project
 
-Plasma is an ordinary Blood package. Every commit to `main` that passes its tests is released with a tag, `v0.0.1`, `v0.0.2` and so on, and the [releases](https://github.com/joe307bad/plasma/releases) list what changed. Name the packages you use with a tag and the folder each lives in:
+Plasma is an ordinary Blood package. Releases have tags, `v0.0.1`, `v0.0.2` and so on, each made after all of its tests passed, and the [releases](https://github.com/joe307bad/plasma/releases) list what changed. Name the packages you use with a tag and the folder each lives in:
 
 ```blood
-Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
+Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }
 ```
 
 `blood pkg lock` fetches it and records the commit and a hash of what it fetched in `package.lock`, so every build uses exactly that Plasma. Until you run it, Blood refuses to build or test. To move to a newer one, change the tag and lock again.
@@ -56,7 +56,7 @@ Package {
     name: "myapp"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }]
 }
 ```
 
@@ -70,24 +70,15 @@ Package {
     caps: []
     deps: [
         Dep { name: "myapp" }
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "mac" } }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_draw", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "mac" } }
     ]
 }
 ```
 
-`allow_ffi` lets `plasma.mac` call AppKit, and `allow_callbacks` names the functions AppKit calls back: a table's rows, the toolbar's items and links opened from elsewhere. Blood refuses to build until both are granted, so no dependency reaches the system without your say. An iPhone app depends on `plasma.phone` the same way, with `path: "phone"` and:
+`allow_ffi` lets `plasma.mac` call AppKit, and `allow_callbacks` names the functions AppKit calls back: the rows of tables and lists, drawings, the toolbar's items and links opened from elsewhere. Blood refuses to build until both are granted, so no dependency reaches the system without your say. An iPhone app depends on `plasma.phone` the same way, with `path: "phone"` and:
 
 ```blood
-allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]
-```
-
-A version after v0.0.8 also draws lists and drawings, so it calls more. With one, add these to the names above:
-
-```blood
-// plasma.mac
-"plasma_draw", "plasma_list_cell", "plasma_list_count"
-// plasma.phone
-"plasma_phone_draw", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title"
+allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_close", "plasma_phone_drag", "plasma_phone_draw", "plasma_phone_drop", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_ready", "plasma_phone_rest", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab", "plasma_phone_yes"]
 ```
 

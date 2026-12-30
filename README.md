@@ -1,6 +1,5 @@
 # Plasma
 
-[![ci](https://github.com/joe307bad/plasma/actions/workflows/ci.yml/badge.svg)](https://github.com/joe307bad/plasma/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Blood 0.0.23](https://img.shields.io/badge/Blood-0.0.23-8a2be2.svg)](https://github.com/anomalyco/blood)
 
@@ -92,7 +91,7 @@ Package {
     name: "myapp"
     src: "."
     caps: []
-    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }]
+    deps: [Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }]
 }
 ```
 
@@ -106,13 +105,13 @@ Package {
     caps: []
     deps: [
         Dep { name: "myapp" }
-        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_links", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.8", path: "mac" } }
+        Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "core" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_draw", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.12", path: "mac" } }
     ]
 }
 ```
 
-`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_ready", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab"]`. [Install](https://plasma.joebad.com/install/) has the details.
+`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_close", "plasma_phone_drag", "plasma_phone_draw", "plasma_phone_drop", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_ready", "plasma_phone_rest", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab", "plasma_phone_yes"]`. [Install](https://plasma.joebad.com/install/) has the details.
 
 ## A screen in Plasma
 

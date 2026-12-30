@@ -203,13 +203,15 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 
 | Function | Does |
 |---|---|
-| `run<S>(name, move state, draw, on, link = .None, work = .None)` | Runs the app until its window closes |
+| `run<S>(name, move state, draw, on, link = .None, work = .None, news = .None)` | Runs the app until its window closes |
 | `typed_in(label)` | What the field or editor of that name holds |
 | `typed()` | What the screen's one field or editor holds |
 | `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
+| `wake()` | Has `run` send its `news` message, from [any thread](/mac/#news-from-another-thread). Needs `plasma.mac.Waker` instead |
 | `autosaved()` | Says below the editor that its text is kept, with the time |
 | `opened_link()` | The link that opened the app, once |
 | `browse(page)` | Opens a web page |
+| `copy(words)` | Puts words on the clipboard |
 | `app_folder()` | The bundle's resources folder |
 
 ## plasma.phone

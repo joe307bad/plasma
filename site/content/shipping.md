@@ -6,7 +6,7 @@ description: Mac and iPhone bundles, the sandbox, signing in the cloud, TestFlig
 The scripts on this page live in Plasma's repository, not in its packages. Check out the same tag your `package.lock` uses, beside your build:
 
 ```sh
-git clone --depth 1 --branch v0.0.8 https://github.com/joe307bad/plasma.git plasma
+git clone --depth 1 --branch v0.0.12 https://github.com/joe307bad/plasma.git plasma
 ```
 
 They find their own files from where they are, and build your packages from the folder you run them in.
@@ -70,6 +70,6 @@ gh secret set ASC_KEY_P8 < ~/Downloads/AuthKey_XXXXXXXXXX.p8
 
 Given an `OUT_DIR`, `testflight.sh` signs the Mac app with a Developer ID instead, for people to download. `mac/release.sh APP IDENTIFIER ZIP NOTES` goes on to have it notarized by Apple and makes the zip. If the key isn't allowed to notarize, the app is signed only for itself, and the notes tell people how to open it from System Settings.
 
-## In CI
+## From your own Mac
 
-Garden, the first app built with Plasma, uploads both of its apps on every merge to `main` that changes them. Its workflow builds on GitHub's macOS 26 runners and uses these scripts unchanged. A missing signing key skips the upload with a warning, so forks still pass.
+Garden, the first app built with Plasma, is released from a Mac on somebody's desk, with one script that uploads both of its apps and makes the download. It needs Xcode with iOS and the signing key, and no CI.
