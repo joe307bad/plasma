@@ -62,6 +62,10 @@ class App:
         how.SetLanguage(self.lldb.eLanguageTypeObjC_plus_plus)
         how.SetPrefix('struct Two { double x, y; }; struct Four { double x, y, width, height; };')
         how.SetTimeoutInMicroSeconds(20000000)
+        # A signal left from stopping the app would interrupt what is asked; this harmless call takes it instead.
+        for _ in range(5):
+            if not self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).EvaluateExpression('(int)getpid()', how).GetError().Fail():
+                break
         v = self.p.GetThreadAtIndex(0).GetFrameAtIndex(0).EvaluateExpression(code + answer[0] + answer[1], how)
         said, wrong = v.GetObjectDescription(), v.GetError()
         self.go()
