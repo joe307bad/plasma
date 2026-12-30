@@ -5,8 +5,8 @@ namespace plasma.mac
 /// can be typed in by its name, and `old` what was there before the page was drawn again. `named` is
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
-/// `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], editors: Vec<Editor> = [], held: Obj }
+/// `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -23,6 +23,14 @@ fn move_progress(s: plasma.Screen, p: Pressables) needs { Kit } {
         }
     }
 }
+
+/// What is left to put at the end of a long stack: see `extend`.
+struct Items { stack: Obj, left: Vec<plasma.View>, inset: f64 }
+/// How many items a stack begins with, and gets at a time.
+const FEW: u64 = 9
+/// A button that nobody sees, over (or `behind`) what is in `row`, with `menu` for the right button. At `frame`, as in a table, or as big as `over`.
+/// Making these takes longer than drawing what they cover, so they come once the page shows: see `add_covers`.
+struct Cover { row: Obj, over: Obj, frame: Option<Rect> = .None, how: u64 = 0, button: plasma.Button, tip: str, spoken: str = "", behind: bool = false, menu: Option<Obj> = .None }
 struct Press { message: plasma.Msg, confirm: Option<plasma.Confirmation> }
 
 /// How tall a picture or a video is drawn: enough to read a screenshot, and room for more below.
@@ -42,8 +50,27 @@ fn font(s: plasma.TextStyle) -> Obj needs { Kit } {
     Kit.font(class(c"NSFont"), Kit.string(class(c"NSString"), name), Kit.dictionary(class(c"NSDictionary")))
 }
 
+/// A button without a border. `buttonWithTitle` first works out the size of one with a border, which takes
+/// longer than all the rest of making it.
+fn borderless(kind: std.ffi.CStr, title: str) -> Obj needs { Kit } {
+    let b = ours(Kit.init_view(Kit.alloc(class(kind)), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }))
+    Kit.set_bordered(b, false)
+    Kit.set_title(b, str_of(title))
+    b
+}
+
+/// The same picture again is the same object: AppKit keeps a drawn one with it, for each size and colour.
 fn symbol(s: plasma.Symbol, spoken: str) -> Option<Obj> needs { Kit } {
-    Kit.symbol(class(c"NSImage"), str_of(s.name()), if spoken == "" { .None } else { .Some(str_of(spoken)) })
+    let app = Kit.app(class(c"NSApplication"))
+    let kept = Kit.attached(app, Kit.sel(c"plasmaSymbols")) ?? make(c"NSMutableDictionary")
+    let key = str_of("${s.name()} $spoken")
+    if Kit.get(kept, key) is .Some(i) { return .Some(i) }
+    let i = Kit.symbol(class(c"NSImage"), str_of(s.name()), if spoken == "" { .None } else { .Some(str_of(spoken)) }) ?? return .None
+    // What it says may be a title, and there is no end to those.
+    if Kit.count(kept) > 400 { kept = make(c"NSMutableDictionary") }
+    Kit.put(kept, i, key)
+    Kit.attach(app, Kit.sel(c"plasmaSymbols"), .Some(kept), 1)
+    .Some(i)
 }
 
 fn words(text: str, style: plasma.TextStyle, tone: plasma.Color, wraps: bool) -> Obj needs { Kit } {
@@ -150,28 +177,6 @@ const SECTIONS_WIDTH: f64 = 170.0
 /// How wide each of a table's columns after the first is.
 const CELL_WIDTH: f64 = 72.0
 
-/// A table's line: its first column, which takes the room left, then its cells.
-fn table_row(first: Obj) -> Obj needs { Kit } {
-    let row = make(c"NSStackView")
-    Kit.set_way(row, 0)
-    Kit.set_alignment(row, 10)
-    // Fill: the first column takes what the cells leave, so every line's cells sit under the names.
-    Kit.set_distribution(row, 0)
-    Kit.set_spacing(row, 4.0)
-    Kit.set_insets(row, Insets { top: 20.0, left: 4.0, bottom: 20.0, right: 4.0 })
-    Kit.set_hug(first, 1.0, 0)
-    Kit.set_resist(first, 250.0, 0)
-    Kit.add_arranged(row, first)
-    row
-}
-/// One cell, in the middle of its column.
-fn centered(v: Obj) -> Obj needs { Kit } {
-    let cell = make(c"NSStackView")
-    Kit.add_in_gravity(cell, v, 2)
-    Kit.set_active(Kit.exactly(Kit.width(cell), CELL_WIDTH), true)
-    cell
-}
-
 /// How wide a `busy` dot's outline is drawn, and how far from the dot.
 const OUTLINE: f64 = 1.5
 const OUTLINE_GAP: f64 = 2.0
@@ -209,8 +214,26 @@ fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
 
 /// Makes all of `over`, which is in `row`, lead where its title does. The title itself is what the
 /// keyboard and VoiceOver use, so they pass this by. `behind` leaves what is in it to be pressed.
-fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: Pressables) -> Obj needs { Kit } {
-    let c = Kit.button(class(c"PlasmaLink"), str_of(""), .None, .None)
+fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: Pressables) { p.covers.push(Cover { row, over, button: b.clone(), tip: tip.clone(), behind }) }
+
+/// Lets everything that was drawn be pressed.
+fn add_covers(mut p: Pressables) needs { Kit } {
+    let all = std.mem.replace(mut p.covers, [])
+    for c in all { add_cover(c, mut p) }
+}
+
+fn add_cover(k: Cover, mut p: Pressables) needs { Kit } {
+    let (row, over, tip) = (k.row, k.over, k.tip.clone())
+    let c = borderless(c"PlasmaLink", "")
+    if k.frame is .Some(at) {
+        if tip != "" { Kit.set_tip(c, str_of(tip)) }
+        if k.spoken == "" { Kit.set_unseen(c, true); Kit.set_skipped(c, true); Kit.set_is_spoken(c, false) } else { Kit.set_spoken(c, .Some(str_of(k.spoken))) }
+        wire(c, k.button, mut p)
+        if k.spoken == "" { p.named.truncate(p.named.len() - 1) }
+        put(row, c, at, k.how)
+        if k.menu is .Some(m) { Kit.set_context(c, m) }
+        return
+    }
     Kit.set_unseen(c, true)
     // It takes the size of what it covers, and never gives it its own.
     Kit.set_hug(c, 1.0, 0)
@@ -220,19 +243,19 @@ fn cover(row: Obj, over: Obj, b: plasma.Button, tip: str, behind: bool, mut p: P
     Kit.set_skipped(c, true)
     Kit.set_is_spoken(c, false)
     if tip != "" { Kit.set_tip(c, str_of(tip)) }
-    wire(c, b, mut p)
+    wire(c, k.button, mut p)
     // The keyboard goes to the title.
     p.named.truncate(p.named.len() - 1)
     Kit.set_auto(c, false)
-    if behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
+    if k.behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
     for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
-    c
+    if k.menu is .Some(m) { Kit.set_context(c, m) }
 }
 
-/// Puts what can be done with a table's line in a menu for the right button on each of `parts`, and
-/// among VoiceOver's actions for `name`, its title, which the keyboard also stops at.
-fn offer(acts: Vec<plasma.Act>, name: Obj, parts: Vec<Obj>, mut p: Pressables) needs { Kit } {
-    if acts.is_empty() { return }
+/// What can be done with a table's line, as a menu for the right button, which everything in the line has. It
+/// is also among VoiceOver's actions for `name`, its title, which the keyboard also stops at.
+fn offer(acts: Vec<plasma.Act>, name: Obj, mut p: Pressables) -> Option<Obj> needs { Kit } {
+    if acts.is_empty() { return .None }
     let (menu, spoken, held) = (make(c"NSMenu"), make(c"NSMutableArray"), make(c"NSMutableArray"))
     for a in acts {
         let b = plasma.Button.new(if a.title == "" { "More" } else { a.title }, a.message)
@@ -247,24 +270,19 @@ fn offer(acts: Vec<plasma.Act>, name: Obj, parts: Vec<Obj>, mut p: Pressables) n
     }
     Kit.attach(name, Kit.sel(c"plasmaActs"), .Some(held), 1)
     Kit.set_spoken_actions(name, spoken)
-    for v in parts { Kit.set_context(v, menu) }
+    Kit.set_context(name, menu)
+    .Some(menu)
 }
 
 /// How wide a table's dot is drawn.
 const CELL_DOT: f64 = 13.0
 
-/// Puts the outline of a `busy` dot around it. It lies behind the dot, so the dot is what is
-/// pressed, and it takes no room.
-fn behind_dot(cell: Obj, dot: Obj) needs { Kit } {
-    let v = make(c"NSView")
-    Kit.set_auto(v, false)
+/// The outline of a `busy` dot in the middle of `at`, to be put in `row` before the dot, so the dot is what is
+/// pressed.
+fn put_outline(row: Obj, at: Rect, how: u64) needs { Kit } {
+    let (v, side) = (make(c"NSView"), outlined(CELL_DOT))
     Kit.set_layered(v, true)
-    Kit.add_behind(cell, v, -1, .None)
-    let side = outlined(CELL_DOT)
-    Kit.set_active(Kit.exactly(Kit.width(v), side), true)
-    Kit.set_active(Kit.exactly(Kit.height(v), side), true)
-    Kit.set_active(Kit.pin(Kit.middle_x(v), Kit.middle_x(dot), 0.0), true)
-    Kit.set_active(Kit.pin(Kit.middle(v), Kit.middle(dot), 0.0), true)
+    put(row, v, Rect { x: at.x + (at.width - side) / 2.0, y: at.y + (at.height - side) / 2.0, width: side, height: side }, how)
     outline(Kit.layer(v), side, Kit.still(Kit.workspace(class(c"NSWorkspace"))))
 }
 
@@ -277,7 +295,11 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     Kit.set_alignment(s, if vertical { 5 } else { 10 })
     Kit.set_spacing(s, space)
     Kit.set_insets(s, Insets { top: inset, left: inset, bottom: inset, right: inset })
-    if vertical { add_parts(s, items, inset, mut p) } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
+    if vertical {
+        let n = if items.len() > FEW + 2 { FEW } else { items.len() }
+        add_parts(s, items.slice(0, n), inset, mut p)
+        if n < items.len() { p.more.push(Items { stack: s, left: items.slice(n, items.len()), inset }) }
+    } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
     s
 }
 
@@ -369,8 +391,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spacing(side, 2.0)
             for i in 0..items.len() {
                 let t = items[i]
-                let b = Kit.button(class(c"PlasmaLink"), str_of(t.title), .None, .None)
-                Kit.set_bordered(b, false)
+                let b = borderless(c"PlasmaLink", t.title)
                 Kit.set_font(b, font(if i == chosen { .Headline } else { .Body }))
                 Kit.set_tint(b, color(if i == chosen { .Accent } else { .Secondary }))
                 if i == chosen { Kit.set_spoken(b, .Some(str_of("${t.title}, open"))) }
@@ -407,8 +428,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_spacing(row, 8.0)
             Kit.add_arranged(row, draw(plasma.View.Image { symbol: s, color: tone, spoken: spoken.clone() }, mut p))
             let b = plasma.Button.new(if title == "" { "More" } else { title }, message)
-            let name = Kit.button(class(c"PlasmaLink"), str_of(b.title()), .None, .None)
-            Kit.set_bordered(name, false)
+            let name = borderless(c"PlasmaLink", b.title())
             // Without a colour of its own, a title without a border looks disabled.
             Kit.set_tint(name, color(.Label))
             Kit.set_font(name, font(.Body))
@@ -453,77 +473,14 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             row
         }
         .Table { first, columns, lines } => {
-            let all = make(c"NSStackView")
-            Kit.set_way(all, 1)
-            Kit.set_alignment(all, 5)
-            Kit.set_spacing(all, 0.0)
-            let rows: Vec<Obj> = []
-            let head = table_row(words(first, .Caption, .Secondary, false))
-            for c in columns {
-                let name = words(c.title, .Caption, .Secondary, true)
-                if c.about != "" { Kit.set_tip(name, str_of(c.about)); Kit.set_spoken(name, .Some(str_of(c.about))) }
-                Kit.add_arranged(head, centered(name))
-            }
-            rows.push(head)
-            for l in lines {
-                let title = make(c"NSStackView")
-                Kit.set_way(title, 1)
-                Kit.set_alignment(title, 5)
-                Kit.set_spacing(title, 4.0)
-                let b = plasma.Button.new(l.title, l.message)
-                let name = Kit.button(class(c"PlasmaLink"), str_of(b.title()), .None, .None)
-                Kit.set_bordered(name, false)
-                Kit.set_tint(name, color(.Label))
-                Kit.set_font(name, font(.Headline))
-                Kit.set_break(name, 4)
-                Kit.set_tip(name, str_of(l.title))
-                wire(name, b, mut p)
-                Kit.add_arranged(title, name)
-                if l.note != "" { let n = words(l.note, .Footnote, .Secondary, false); Kit.set_break(n, 4); Kit.add_arranged(title, n) }
-                let row = table_row(title)
-                let whole = plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message)
-                // Everything in the line that can be clicked, which has the same menu.
-                let parts: Vec<Obj> = [row, name]
-                parts.push(cover(row, row, whole, "", true, mut p))
-                parts.push(cover(row, title, whole, l.title, false, mut p))
-                for i in 0..l.cells.len() {
-                    let said = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
-                    match l.cells[i] {
-                        .Dot { color: tone, spoken, message, busy, .. } => {
-                            // A dot that leads somewhere is a plain button with the dot as its picture.
-                            let dot = match message {
-                                .Some(m) => {
-                                    let b = Kit.button(class(c"PlasmaLink"), str_of(""), .None, .None)
-                                    Kit.set_image(b, symbol(.Dot, "$said: $spoken"))
-                                    Kit.set_image_position(b, 1)
-                                    Kit.set_bordered(b, false)
-                                    Kit.set_tint(b, color(tone))
-                                    Kit.set_active(Kit.exactly(Kit.width(b), CELL_WIDTH), true)
-                                    wire(b, plasma.Button.icon(.Dot, "$said: $spoken", m), mut p)
-                                    b
-                                }
-                                .None => draw(plasma.View.Image { symbol: .Dot, color: tone, spoken: .Says { text: "$said: $spoken" } }, mut p)
-                            }
-                            Kit.set_tip(dot, str_of("$said: $spoken"))
-                            let cell = centered(dot)
-                            if busy { behind_dot(cell, dot) }
-                            Kit.add_arranged(row, cell)
-                            parts.push(dot)
-                        }
-                        .Words { text } => {
-                            let cell = centered(words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false))
-                            Kit.add_arranged(row, cell)
-                            parts.push(cover(row, cell, whole, "", false, mut p))
-                        }
-                    }
-                }
-                offer(l.acts, name, parts, mut p)
-                rows.push(draw(.Divider, mut p))
-                rows.push(row)
-            }
-            for r in rows {
-                Kit.add_arranged(all, r)
-                Kit.set_active(Kit.pin(Kit.width(r), Kit.width(all), 0.0), true)
+            let all = table(first, columns, lines.len())
+            let at: u64 = 0
+            while at < lines.len() {
+                let end = std.num.min(at + ROWS, lines.len())
+                let part: Vec<plasma.Line> = []
+                for l in lines.slice(at, end) { part.push(l.clone()) }
+                p.later.push(Rows { table: all, at, columns: columns.clone(), lines: part })
+                at = end
             }
             all
         }
@@ -597,8 +554,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                     Kit.add_arranged(row, rule)
                 }
                 if t.lead != "" { Kit.add_arranged(row, words(t.lead, .Callout, .Secondary, false)) }
-                let b = Kit.button(class(c"PlasmaLink"), str_of(t.title), .None, .None)
-                Kit.set_bordered(b, false)
+                let b = borderless(c"PlasmaLink", t.title)
                 Kit.set_font(b, font(.Callout))
                 Kit.set_tint(b, color(if t.on { .Label } else { .Secondary }))
                 if t.caret is .Some(up) { Kit.set_image(b, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down }, "")); Kit.set_image_position(b, 3) }
@@ -632,8 +588,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let head = make(c"NSStackView")
             Kit.set_way(head, 0)
             Kit.set_spacing(head, 8.0)
-            let b = Kit.button(class(c"PlasmaLink"), str_of(title), .None, .None)
-            Kit.set_bordered(b, false)
+            let b = borderless(c"PlasmaLink", title)
             Kit.set_font(b, font(.Title3))
             Kit.set_tint(b, color(.Label))
             Kit.set_image(b, symbol(if open { plasma.Symbol.Down } else { plasma.Symbol.Forward }, ""))
@@ -647,7 +602,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let gap = make(c"NSView")
             Kit.set_hug(gap, 1.0, 0)
             Kit.add_arranged(head, gap)
-            let _ = cover(head, head, plasma.Button.new(if title == "" { "More" } else { title }, message), "", false, mut p)
+            cover(head, head, plasma.Button.new(if title == "" { "More" } else { title }, message), "", false, mut p)
             Kit.add_arranged(column, head)
             Kit.set_active(Kit.pin(Kit.width(head), Kit.width(column), 0.0), true)
             if open && items.len() > 0 {

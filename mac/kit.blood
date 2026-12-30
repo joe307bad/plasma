@@ -83,6 +83,9 @@ pub extern service Kit {
     @objc("setContentSize:") fn set_size(w: Obj, move s: Size)
     @objc("setContentMinSize:") fn set_min_size(w: Obj, move s: Size)
     @objc("center") fn center(w: Obj)
+    @objc("removeItemAtIndex:") fn remove_tool(bar: Obj, i: u64)
+    @objc("insertItemWithItemIdentifier:atIndex:") fn insert_tool(bar: Obj, name: Obj, i: u64)
+    @objc("removeLastObject") fn pop(a: Obj)
     @objc("setToolbar:") fn set_toolbar(w: Obj, t: Obj)
     @objc("setToolbarStyle:") fn set_toolbar_style(w: Obj, style: i64)
     @objc("setTitleVisibility:") fn set_title_visibility(w: Obj, hidden: i64)
@@ -172,6 +175,8 @@ pub extern service Kit {
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("layoutSubtreeIfNeeded") fn lay_out(v: Obj)
     @objc("contentView") fn content_view(o: Obj) -> Obj
+    @objc("hitTest:") fn under(v: Obj, move at: Size) -> Option<Obj>
+    @objc("performClick:") fn perform_click(b: Obj, from: Option<Obj>)
     @objc("setContentView:") fn set_content(o: Obj, v: Obj)
     @objc("setDrawsBackground:") fn set_draws(o: Obj, yes: bool)
     @objc("setHasVerticalScroller:") fn set_scroller(o: Obj, yes: bool)
@@ -266,6 +271,16 @@ pub extern service Kit {
     @objc("colorWithAlphaComponent:") fn faint(c: Obj, a: f64) -> Obj
     @objc("setCornerRadius:") fn set_corner(o: Obj, radius: f64)
     @objc("displayIfNeeded") fn display_now(w: Obj)
+    @objc("setFrame:") fn set_frame(v: Obj, move at: Rect)
+    @objc("setAutoresizingMask:") fn set_resizing(v: Obj, how: u64)
+    @objc("setAlignment:") fn set_text_alignment(v: Obj, how: i64)
+    @objc("flush") fn flush(c: Obj)
+    fn write(to: i32, bytes: [u8]) -> i64 = "write"
+    /// Nanoseconds of work the calling thread has done, with clock 16.
+    fn thread_time(clock: i32) -> u64 = "clock_gettime_nsec_np"
+    @objc("convertRect:toView:") fn in_view(v: Obj, move r: Rect, other: Option<Obj>) -> Rect
+    @objc("scrollToPoint:") fn scroll_clip(c: Obj, move to: Size)
+    @objc("reflectScrolledClipView:") fn scrolled_clip(s: Obj, c: Obj)
     @objc("setBezelStyle:") fn set_bezel(b: Obj, style: u64)
     @objc("setKeyEquivalent:") fn set_key(b: Obj, key: Obj)
     @objc("setImagePosition:") fn set_image_position(b: Obj, where: u64)
@@ -294,7 +309,6 @@ pub extern service Kit {
     @objc("setValueWraps:") fn set_wraps(s: Obj, yes: bool)
     @objc("integerValue") fn integer_value(c: Obj) -> i64
 
-    fn write(to: i32, bytes: [u8]) -> i64 = "write"
     fn clock(which: i32) -> u64 = "clock_gettime_nsec_np"
     @c_symbol("plasma_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
     @c_symbol("plasma_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>, i64) -> Option<Obj>>
@@ -315,7 +329,6 @@ pub extern service Kit {
     @objc("setWidth:") fn set_column_width(c: Obj, points: f64)
     @objc("rectOfColumn:") fn column_at(t: Obj, i: i64) -> Rect
     @objc("scrollRowToVisible:") fn scroll_row(t: Obj, row: i64)
-    @objc("scrollToPoint:") fn scroll_clip(c: Obj, move to: Size)
     @objc("reflectScrolledClipView:") fn scrolled(s: Obj, clip: Obj)
     @objc("currentEditor") fn editor_of(f: Obj) -> Option<Obj>
     @objc("firstResponder") fn first_responder(w: Obj) -> Option<Obj>
@@ -495,6 +508,18 @@ pub extern service Calls {
     @objc("setLineCapStyle:") fn set_ends(p: Obj, style: u64)
     @objc("fill") fn fill(p: Obj)
     @objc("stroke") fn stroke(p: Obj)
+}
+/// What `wake` needs, which other threads may use.
+@target(os: "macos")
+pub shareable extern service Waker {
+    fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
+    fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
+    fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
+    @objc("sharedApplication") fn app(c: Obj) -> Obj
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, one: i64, two: i64) -> Obj
+    @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
 }
 @c_fn("plasma_row_count") pub fn row_count(this: Obj, _cmd: Sel, _table: Obj) -> i64 needs { Calls } {
     match Calls.attached(this, Calls.sel(c"plasmaRows")) { .Some(rows) => Calls.count(rows).to_i64(), .None => 0 }

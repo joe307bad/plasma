@@ -102,7 +102,7 @@ With `PLASMA_BEHIND=1` in the environment the window opens behind all others and
 PLASMA_BEHIND=1 PLASMA_DO='type Title=Launch; choose Actions/Repeat/Every Week; date Starts=2027-03-01; choose Actions/Save; answer; say /tmp/shown.txt' target/tour-mac --show form
 ```
 
-`type` fills in a field, `date` sets a date, `choose` takes a menu item, `answer` and `cancel` press an alert's buttons, and `say` writes what the screen is, what was typed, where the keyboard is and every menu item to a file. A step that can't be taken, such as a dimmed item, ends the app.
+`type` fills in a field, `date` sets a date, `choose` takes a menu item, `answer` and `cancel` press an alert's buttons, `size 720x200` makes the window that big, and `say` writes what the screen is, what was typed, where the keyboard is and every menu item to a file. A step that can't be taken, such as a dimmed item, ends the app.
 
 ## Without a bundle
 

@@ -1,0 +1,2 @@
+#!/bin/sh
+# In place of the real one while steps/xcrun stands in for a simulator: nothing is worth waiting for.

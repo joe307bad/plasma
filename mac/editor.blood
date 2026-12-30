@@ -368,8 +368,8 @@ fn tend_these(mut w: Window, mut p: Pressables, saved: Option<str>, mut out: Vec
     let i: u64 = 0
     while i < p.editors.len() {
         let e = p.editors[i].clone()
-        if Kit.window_under(e.slot) is .None {
-            // Its page is gone.
+        // Its page is gone, or only waits to be taken apart until the next one shows.
+        if !is_drawn(e, p) {
             let _ = p.editors.remove(i) ?? e.clone()
             let_go(mut w, mut e, p)
             continue
@@ -378,6 +378,12 @@ fn tend_these(mut w: Window, mut p: Pressables, saved: Option<str>, mut out: Vec
         p.editors[i] = e
         i += 1
     }
+}
+
+/// Whether the page or the sheet that shows has it.
+fn is_drawn(e: Editor, p: Pressables) -> bool needs { Kit } {
+    for n in p.named { if Kit.same(n.control, e.view) { return Kit.window_under(e.slot) is .Some(_) } }
+    false
 }
 
 /// Gives an editor back, and the window if it was filling it.
@@ -442,6 +448,8 @@ fn render(mut e: Editor) needs { Kit } {
     if e.shown is .Some(old) { Kit.remove_view(old) }
     let none = pressables(e.queue, 0)
     let body = stack([plasma.markdown_with(e.text, e.pictures)], true, 0.0, 16.0, mut none)
+    // It scrolls by itself, so nothing here is built later.
+    build_all(mut none)
     hold(e.page, body, 0.0)
     e.shown = .Some(body)
     e.rendered = .Some(e.text.clone())

@@ -3,11 +3,12 @@
 namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
+/// `later` holds the lines of tables that aren't made yet: see `grow`.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
 /// `screen` is the view controller being filled.
 /// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
-struct Pressables { target: Obj, messages: Obj, moving: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj }
+struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -36,6 +37,53 @@ fn style_name(s: plasma.TextStyle) -> Obj needs { Kit } {
 }
 
 fn symbol(s: plasma.Symbol) -> Option<Obj> needs { Kit } { Kit.symbol(class(c"UIImage"), str_of(s.name())) }
+
+/// The arrow at the end of a row, drawn once: UIKit draws a symbol anew for each view, whenever a page with it
+/// slides in or out, and a long list has many.
+fn arrow() -> Obj needs { Kit } {
+    let (kept, all) = (Kit.sel(c"plasmaArrow"), class(c"UIImage"))
+    let i = match Kit.attached(all, kept) {
+        .Some(i) => i
+        .None => {
+            let made = flat(symbol(.Forward))
+            Kit.attach(all, kept, made, 1)
+            made ?? make(c"UIImage")
+        }
+    }
+    let v = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i)))
+    Kit.set_tint(v, color(.Secondary))
+    v
+}
+
+/// The same picture in dots, which takes the colour of the view it is in.
+fn flat(i: Option<Obj>) -> Option<Obj> needs { Kit } {
+    let i = i ?? return .None
+    let size = Kit.image_size(i)
+    Kit.begin_picture(Size { width: size.width, height: size.height }, false, 0.0)
+    Kit.draw_image(i, Rect { x: 0.0, y: 0.0, width: size.width, height: size.height })
+    let made = Kit.picture()
+    Kit.end_picture()
+    if made is .Some(p) { .Some(Kit.as_template(p, 2)) } else { .None }
+}
+
+/// A dot in a table's line, with an outline if it is `busy`. A view with round corners costs next to nothing,
+/// unlike a symbol.
+fn dot(tone: Obj, busy: bool) -> Obj needs { Kit } {
+    let d = make(c"UIView")
+    Kit.set_background(d, tone)
+    Kit.set_radius(Kit.layer(d), CELL_DOT / 2.0)
+    Kit.set_active(Kit.exactly(Kit.width(d), CELL_DOT), true)
+    Kit.set_active(Kit.exactly(Kit.height(d), CELL_DOT), true)
+    if busy {
+        // Around the dot and past its edges, so it takes no room.
+        let around = Kit.layer(class(c"CALayer"))
+        let side = outlined(CELL_DOT)
+        Kit.set_layer_frame(around, Rect { x: (CELL_DOT - side) / 2.0, y: (CELL_DOT - side) / 2.0, width: side, height: side })
+        outline(around, side, Kit.still())
+        Kit.add_layer(Kit.layer(d), around)
+    }
+    d
+}
 
 /// Makes the arrow in a control's look small, beside words in the body's size.
 fn small_arrow(look: Obj) needs { Kit } { Kit.set_look_symbol_size(look, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Caption))) }
@@ -162,9 +210,9 @@ fn segmented(label: str, titles: Vec<str>, chosen: u64, messages: Vec<plasma.Msg
 }
 
 /// How wide a table's dot is drawn.
-const CELL_DOT: f64 = 12.0
-/// How wide the circle in it is: the symbol leaves a little room around itself.
-const CELL_CIRCLE: f64 = 9.6
+const CELL_DOT: f64 = 9.6
+/// The space between dots, and before the arrow.
+const DOT_GAP: f64 = 10.4
 /// How wide a `busy` dot's outline is drawn, and how far from the dot.
 const OUTLINE: f64 = 1.5
 const OUTLINE_GAP: f64 = 2.0
@@ -201,84 +249,91 @@ fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
 }
 
 /// One line of a table on an iPhone: a row of a list, with its name and note, its dots at the end
-/// and an arrow, the whole row pressed at once. Only an `own` dot is a button beside that one, over it.
-fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj needs { Kit } {
+/// and an arrow, the whole row pressed at once. Only an `own` dot is a button beside that one, over it. This is all that is needed to make it, as objects
+/// that wait beside the screen: its title, its note, what VoiceOver says, its dots, its message, whether it is the first in `card`, and what else can be done with it.
+fn line_parts(l: plasma.Line, columns: Vec<plasma.Column>, card: Obj, first: bool) -> Obj needs { Kit } {
     let note: str = l.note.clone()
     let said: str = l.title.clone()
     if l.note != "" { said.push(", ${l.note}") }
-    let dots: Vec<(plasma.Color, bool, Option<Obj>)> = []
-    let wide: f64 = 0.0
+    let dots = make(c"NSMutableArray")
     for i in 0..std.num.min(l.cells.len(), columns.len()) {
         let name = if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }
         match l.cells[i] {
             .Dot { color: tone, spoken, message, busy, own } => {
-                let alone: Option<Obj> = .None
-                if own { if message is .Some(m) {
-                    let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
-                    Kit.set_spoken(b, .Some(str_of("${l.title}, $name: $spoken")))
-                    note_press(b, m, p)
-                    Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
-                    alone = .Some(b)
-                } }
+                let d = make(c"NSMutableArray")
+                for o in [color(tone), str_of(if busy { "busy" } else { "" })] { Kit.push(d, o) }
+                // One that is pressed by itself also has what VoiceOver says for it, and its message.
+                if own { if message is .Some(m) { Kit.push(d, str_of("${l.title}, $name: $spoken")); Kit.push(d, packed(m)) } }
                 // Four at most, but never without the one that is pressed by itself.
-                if dots.len() < 4 || alone is .Some(_) { dots.push((tone, busy, alone)); wide += if alone is .Some(_) { SMALLEST_TAP + 8.0 } else { 20.0 } }
+                if Kit.count(dots) < 4 || Kit.count(d) > 2 { Kit.push(dots, d) }
                 said.push(", $name: $spoken")
             }
             .Words { text } => if text != "" { note.push(if note == "" { text.clone() } else { " · $text" }); said.push(", $name: $text") }
         }
     }
+    let all = make(c"NSMutableArray")
+    for o in [card, str_of(l.title), str_of(note), str_of(said), dots, packed(l.message), packed(plasma.Msg { kind: if first { 1 } else { 0 } })] { Kit.push(all, o) }
+    let acts = make(c"NSMutableArray")
+    for a in l.acts { let one = make(c"NSMutableArray"); Kit.push(one, str_of(a.title)); Kit.push(one, packed(a.message)); if a.on { Kit.push(one, str_of("on")) }; Kit.push(acts, one) }
+    Kit.push(all, acts)
+    all
+}
+fn unpacked_acts(all: Obj) -> Vec<plasma.Act> needs { Kit } {
+    let out: Vec<plasma.Act> = []
+    for i in 0..Kit.count(all) { let a = Kit.at(all, i); out.push(plasma.Act { title: told(.Some(Kit.at(a, 0))), message: unpacked(Kit.at(a, 1)), on: Kit.count(a) > 2 }) }
+    out
+}
+
+/// How many parts a screen has at least when it opens, and how many lines are added at a time after: a
+/// screen of hundreds shows at once, and each addition is too short to be noticed.
+const FIRST_PARTS: u64 = 2
+const MORE_LINES: u64 = 6
+
+fn add_line(parts: Obj, p: Pressables) needs { Kit } {
+    let (card, note, dots) = (Kit.at(parts, 0), told(.Some(Kit.at(parts, 2))), Kit.at(parts, 4))
+    if unpacked(Kit.at(parts, 6)).kind == 0 { Kit.add_arranged(card, draw(.Divider, p)) }
+    // Room for the dots; one that is pressed by itself takes a finger's.
+    let wide: f64 = 0.0
+    for i in 0..Kit.count(dots) { wide += (if Kit.count(Kit.at(dots, i)) > 2 { SMALLEST_TAP } else { CELL_DOT }) + DOT_GAP }
     let look = Kit.plain(class(c"UIButtonConfiguration"))
-    Kit.set_title(look, str_of(l.title))
-    if note != "" { Kit.set_subtitle(look, str_of(note)) }
+    Kit.set_title(look, Kit.at(parts, 1))
+    if note != "" { Kit.set_subtitle(look, Kit.at(parts, 2)) }
     Kit.set_text_color_base(look, color(.Label))
     Kit.set_title_gap(look, 4.0)
     Kit.set_insets(look, Insets { top: 8.0, leading: 0.0, bottom: 8.0, trailing: 32.0 + wide })
     let v = Kit.button(class(c"UIButton"), look, .None)
     // The dots and the arrow, at the end.
-    let end = line(false, 8.0)
+    let end = line(false, DOT_GAP)
     Kit.set_auto(end, false)
     Kit.set_is_spoken(end, false)
     let alone: Vec<(Obj, Obj)> = []
-    for (tone, busy, own) in dots {
-        let d = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Dot)))
-        Kit.set_tint(d, color(tone))
-        Kit.set_content_mode(d, 1)
-        Kit.set_active(Kit.exactly(Kit.width(d), CELL_DOT), true)
-        Kit.set_active(Kit.exactly(Kit.height(d), CELL_DOT), true)
-        if busy {
-            // Around the dot and past its edges, so it takes no room.
-            let around = Kit.layer(class(c"CALayer"))
-            let side = outlined(CELL_CIRCLE)
-            Kit.set_layer_frame(around, Rect { x: (CELL_DOT - side) / 2.0, y: (CELL_DOT - side) / 2.0, width: side, height: side })
-            outline(around, side, Kit.still())
-            Kit.add_layer(Kit.layer(d), around)
-        }
-        match own {
-            .None => Kit.add_arranged(end, d)
-            .Some(b) => {
-                // As wide as a finger, with the dot in the middle.
-                let room = make(c"UIView")
-                Kit.set_active(Kit.exactly(Kit.width(room), SMALLEST_TAP), true)
-                Kit.set_active(Kit.exactly(Kit.height(room), CELL_DOT), true)
-                Kit.set_auto(d, false)
-                Kit.add_view(room, d)
-                Kit.set_active(Kit.pin(Kit.trailing(d), Kit.trailing(room), 0.0 - (SMALLEST_TAP - CELL_DOT) / 2.0), true)
-                Kit.set_active(Kit.pin(Kit.middle(d), Kit.middle(room), 0.0), true)
-                Kit.add_arranged(end, room)
-                alone.push((b, room))
-            }
-        }
+    for i in 0..Kit.count(dots) {
+        let parts = Kit.at(dots, i)
+        let d = dot(Kit.at(parts, 0), told(.Some(Kit.at(parts, 1))) == "busy")
+        if Kit.count(parts) <= 2 { Kit.add_arranged(end, d); continue }
+        let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
+        Kit.set_spoken(b, .Some(Kit.at(parts, 2)))
+        note_press(b, unpacked(Kit.at(parts, 3)), p)
+        Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+        // As wide as a finger, with the dot in the middle.
+        let room = make(c"UIView")
+        Kit.set_active(Kit.exactly(Kit.width(room), SMALLEST_TAP), true)
+        Kit.set_active(Kit.exactly(Kit.height(room), CELL_DOT), true)
+        Kit.set_auto(d, false)
+        Kit.add_view(room, d)
+        Kit.set_active(Kit.pin(Kit.trailing(d), Kit.trailing(room), 0.0 - (SMALLEST_TAP - CELL_DOT) / 2.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(d), Kit.middle(room), 0.0), true)
+        Kit.add_arranged(end, room)
+        alone.push((b, room))
     }
-    let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
-    Kit.set_tint(on, color(.Secondary))
-    Kit.add_arranged(end, on)
+    Kit.add_arranged(end, arrow())
     Kit.add_view(v, end)
     Kit.set_active(Kit.pin(Kit.trailing(end), Kit.trailing(v), 0.0), true)
     Kit.set_active(Kit.pin(Kit.middle(end), Kit.middle(v), 0.0), true)
     Kit.set_across(v, 4)
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-    Kit.set_spoken(v, .Some(str_of(said)))
-    note_press(v, l.message, p)
+    Kit.set_spoken(v, .Some(Kit.at(parts, 3)))
+    note_press(v, unpacked(Kit.at(parts, 5)), p)
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
     let all = v
     if !alone.is_empty() {
@@ -297,7 +352,8 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, p: Pressables) -> Obj
         }
         all = both
     }
-    if l.acts.is_empty() { all } else { slides(all, v, l.acts, p) }
+    let acts = unpacked_acts(Kit.at(parts, 7))
+    Kit.add_arranged(card, if acts.is_empty() { all } else { slides(all, v, acts, p) })
 }
 
 /// A line that slides to the left, over what can be done with it. UIKit's own swipes belong to a list
@@ -341,6 +397,35 @@ fn slides(v: Obj, pressed: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj nee
     edges(row, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
     scroll
+}
+
+/// Adds up to `most` of the lines that wait beside the screen `c`, or its next part, and says whether any are left.
+fn grow(this: Obj, c: Obj, most: u64) -> bool needs { Kit } {
+    let later = Kit.attached(c, Kit.sel(c"plasmaLater")) ?? return false
+    let parts = Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return false
+    let p = Pressables { target: this, messages: Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return false, moving: Kit.attached(c, Kit.sel(c"plasmaMoving")) ?? return false, later, fields: Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return false, old: .None, asks: Kit.attached(c, Kit.sel(c"plasmaChoices")) ?? return false, screen: c }
+    if lines_next(c) { for _ in 0..most { if !lines_next(c) { break }; add_line(Kit.at(later, 0), p); Kit.drop_at(later, 0) } } else { add_part(c) }
+    Kit.count(later) + Kit.count(parts) > 0
+}
+
+/// Whether what comes next on the screen `c` is a line of a card that is there. If not, it is a part.
+fn lines_next(c: Obj) -> bool needs { Kit } {
+    let later = Kit.attached(c, Kit.sel(c"plasmaLater")) ?? return false
+    let page = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return false
+    Kit.count(later) > 0 && Kit.is_within(Kit.at(Kit.at(later, 0), 0), page)
+}
+
+/// Puts the next drawn part at the end of the screen `c`. Laying a part out takes longer than drawing it, so
+/// those below what shows wait.
+fn add_part(c: Obj) needs { Kit } {
+    let parts = Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return
+    let stack = Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return
+    if Kit.count(parts) == 0 { return }
+    let (v, close) = (Kit.at(Kit.at(parts, 0), 0), Kit.count(Kit.at(parts, 0)) > 1)
+    Kit.add_arranged(stack, v)
+    // Links have room of their own above and below, and belong to what follows them.
+    if close { Kit.set_space_after(stack, 4.0, v) }
+    Kit.drop_at(parts, 0)
 }
 
 fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
@@ -436,8 +521,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.set_insets(look, Insets { top: 6.0, leading: 0.0, bottom: 6.0, trailing: 28.0 })
             let v = Kit.button(class(c"UIButton"), look, .None)
             // Says that this leads somewhere, as a list's rows do.
-            let on = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(.Forward)))
-            Kit.set_tint(on, color(.Secondary))
+            let on = arrow()
             Kit.set_auto(on, false)
             Kit.add_view(v, on)
             Kit.set_active(Kit.pin(Kit.trailing(on), Kit.trailing(v), 0.0), true)
@@ -478,10 +562,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             // No room for columns: a list of rows in a card, each with its dots at the end.
             if lines.is_empty() { return words("Nothing to show", .Callout, .Secondary) }
             let c = card(0.0, 4.0)
-            for k in 0..lines.len() {
-                if k > 0 { Kit.add_arranged(c, draw(.Divider, p)) }
-                Kit.add_arranged(c, table_line(lines[k], columns, p))
-            }
+            for k in 0..lines.len() { Kit.push(p.later, line_parts(lines[k], columns, c, k == 0)) }
             c
         }
         .Steps { items } => {

@@ -45,6 +45,34 @@ What is written in the editor is kept when its page is left
     Should Contain    ${back}    title: Writing, subtitle:
     Should Contain    ${back}    typed Notes: A thought\nthat nobody saved
 
+What was typed below the window's end is kept and saved
+    [Documentation]    A page is built as far as it shows, but always as far as its last field. The notes are typed, the
+    ...                window is made so low that they are out of sight, and the page is drawn again twice before it is saved.
+    [Tags]    case:plasma/production/fields
+    ${was}=    Use The Tour    form    fields-below
+    ...    type Title=Launch party; type Notes=Bring cake; size 720x200; choose Actions/All day; choose Actions/Repeat/Every Week
+    Should Contain    ${was}    typed Notes: Bring cake
+    ${saved}=    Use The Tour    form    fields-below-saved
+    ...    type Title=Launch party; type Notes=Bring cake; size 720x200; choose Actions/All day; choose Actions/Save; answer
+    Should Contain    ${saved}    subtitle: Saved
+    Should Contain    ${saved}    label: Notes, value: Bring cake
+
+Words written in an editor below the window's end are kept and saved
+    [Documentation]    The window is made low before anything is written, and the page is drawn again in it, so the editor
+    ...                begins out of sight. What is typed there stays while the page is drawn once more, the keyboard
+    ...                still finds it, and it is saved as it was written.
+    [Tags]    case:plasma/production/fields
+    ${was}=    Use The Tour    form    editor-below
+    ...    size 720x200; choose Actions/All day; type Notes=# Bring\\n- **cake**; choose Actions/Repeat/Every Week; choose Actions/Edit Notes
+    Should Contain    ${was}    chosen: 2
+    Should Contain    ${was}    typed Notes: # Bring\n- **cake**
+    Should Contain    ${was}    keyboard: Notes
+    ${saved}=    Use The Tour    form    editor-below-saved
+    ...    size 720x200; choose Actions/All day; type Title=Launch party; type Notes=# Bring\\n- **cake**; choose Actions/Repeat/Every Week; choose Actions/Save; answer
+    Should Contain    ${saved}    subtitle: Saved
+    Should Contain    ${saved}    label: Notes, value: # Bring\n- **cake**
+    Should Contain    ${saved}    typed Notes: # Bring\n- **cake**
+
 Switches, menus and dates can be chosen
     [Documentation]    A switch is turned, a menu chosen from and two dates set, and an event can't end before it starts.
     [Tags]    case:plasma/production/choices

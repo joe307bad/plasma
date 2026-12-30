@@ -1,0 +1,57 @@
+/// Presses at set times, for benchmarks, which can't use the pointer: somebody may be working here.
+namespace plasma.mac
+
+/// How often a screen's `follow` is told, in seconds.
+const FOLLOW: f64 = 2.0
+
+/// Not a message of the app: scrolls the page to `arg` points from its top.
+const SCROLL: u32 = 0
+/// Nor this: puts the words of PLASMA_TYPE in the page's field. Written as `type`.
+const TYPE: u32 = 0xfffffffb
+/// Clicks what is really at a point of the window: `arg` is how far from its left edge, times 10000, plus how
+/// far from its top. Written as `tap`.
+const TAP: u32 = 0xfffffffc
+
+struct Click { pause: u64, message: plasma.Msg }
+/// `due` is when the next one is.
+struct Clicks { all: Vec<Click>, done: u64 = 0, due: u64 = 0, worked: u64 = 0 }
+fn Clicks.wait(c: Clicks) -> f64 { if c.done < c.all.len() { seconds_until(c.due) } else { 1.0e9 } }
+
+/// `PLASMA_CLICKS="MS KIND ARG, MS KIND ARG"` when launching: so many milliseconds after the page before it
+/// showed, what a button with that message would do; KIND 0 scrolls to ARG, and
+/// `type` types, `tap` clicks a point. How long each took goes to standard error, as
+/// `click KIND ARG MICROSECONDS drawn WORK`, or `same` if it changed nothing: see `told_click`. `WORK` is how many
+/// of the microseconds the window's thread was working itself, which other programs hardly change. After each comes
+/// `scrolled Y`: how far from its top the page is now.
+fn asked_clicks() -> Clicks needs { Kit } {
+    let out = Clicks { all: [] }
+    for one in (told("PLASMA_CLICKS") ?? return out).split(",") {
+        let parts = one.trim().split(" ")
+        if parts.len() != 3 { continue }
+        let ms = std.num.parse_u64(parts[0]) ?? continue
+        out.all.push(Click { pause: ms * 1000000, message: plasma.Msg { kind: if parts[1] == "type" { TYPE } else if parts[1] == "tap" { TAP } else { std.num.parse_u32(parts[1]) ?? continue }, arg: std.num.parse_u64(parts[2]) ?? continue } })
+    }
+    if out.all.len() > 0 { out.due = std.perf.now_ns() + out.all[0].pause }
+    out
+}
+
+/// Clicks the button at a point of the window without the pointer, or nothing if there is none.
+fn tap(window: Obj, arg: u64) needs { Kit } {
+    // A point and a size are the same two numbers to AppKit.
+    let all = Kit.content_view(window)
+    let at = Size { width: (arg / 10000).to_f64(), height: Kit.bounds(Kit.clip_of(all)).height - (arg % 10000).to_f64() }
+    let v = Kit.under(all, at) ?? return
+    if Kit.is_kind(v, class(c"NSButton")) { Kit.perform_click(v, .None) }
+}
+
+/// Has the window drawn, then says how long it is since the press was due, not since the app got round to
+/// it: an app that was busy with something else made the person wait too.
+fn told_click(window: Obj, page: Obj, mut c: Clicks, drawn: bool) needs { Kit } {
+    Kit.display_now(window)
+    Kit.flush(class(c"CATransaction"))
+    let m = c.all[c.done].message
+    let line = "click ${m.kind} ${m.arg} ${(std.perf.now_ns() - c.due) / 1000} ${if drawn { "drawn" } else { "same" }} ${(Kit.thread_time(16) - c.worked) / 1000}\nscrolled ${std.num.max(Kit.bounds(Kit.clip_of(page)).y, 0.0).to_u64()}\n"
+    let _ = Kit.write(2, std.bytes.of_str(line))
+    c.done += 1
+    if c.done < c.all.len() { c.due = std.perf.now_ns() + c.all[c.done].pause }
+}
