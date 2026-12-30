@@ -18,6 +18,7 @@ pub extern service Calls {
     fn attached(o: Obj, key: Sel) -> Option<Obj> = "objc_getAssociatedObject"
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("count") fn count(a: Obj) -> u64
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("row") fn row(path: Obj) -> i64
@@ -89,6 +90,7 @@ pub extern service Kit {
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
     @objc("UTF8String") fn utf8(s: Obj) -> std.ffi.CStr
     @objc("mainBundle") fn bundle(c: Obj) -> Obj
@@ -332,7 +334,10 @@ pub extern service Kit {
 
 /// Every class named here ships with iOS 26.
 fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }
-fn make(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.init(Kit.alloc(class(name))) }
+fn make(name: std.ffi.CStr) -> Obj needs { Kit } { ours(Kit.init(Kit.alloc(class(name)))) }
+/// Lets go of what was just made with `alloc`, once UIKit is done with this event: by then what it was given to keeps it.
+/// Everything from `alloc` goes through here, or it would stay in memory for good.
+fn ours(o: Obj) -> Obj needs { Kit } { Kit.autorelease(o) }
 
 fn str_of(text: str) -> Obj needs { Kit } {
     let end = std.bytes.find_byte(text, 0, text.len(), 0)

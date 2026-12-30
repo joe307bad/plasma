@@ -19,7 +19,7 @@ struct Listed {
 
 /// The two columns: a line's title, which takes the room left, and its note at the end.
 fn list_column(table: Obj, name: str, style: plasma.TextStyle, tone: plasma.Color, end: bool) -> Obj needs { Kit } {
-    let c = Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of(name))
+    let c = ours(Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of(name)))
     Kit.attach(c, Kit.sel(c"plasmaFont"), .Some(font(style)), 1)
     Kit.attach(c, Kit.sel(c"plasmaColor"), .Some(color(tone)), 1)
     // Any object will do: it is there or not.
@@ -76,6 +76,10 @@ fn new_list(label: str, hint: str) -> Listed needs { Kit } {
     let tall = Kit.exactly(Kit.height(scroll), 10000.0)
     Kit.set_priority(tall, 200.0)
     Kit.set_active(tall, true)
+    // It outlives the page it is on, to be there on the next, so the app keeps it, until there is another
+    // list. A table keeps neither its delegate nor its source.
+    Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaList"), .Some(all), 1)
+    Kit.attach(all, Kit.sel(c"plasmaSource"), .Some(source), 1)
     Listed { label: label.clone(), hint: hint.clone(), items: [], chosen: .None, all, search, count, scroll, table, source, query: "", found: [], at: .None, drawn: true, offset: 0.0, typing: false, choosing: false }
 }
 

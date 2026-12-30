@@ -14,7 +14,7 @@ Package {
             "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",
             "objc_*", "class_addMethod", "class_addProtocol", "sel_registerName", "UIApplicationMain", "UTF8String", "mainBundle", "bundlePath", "plasma_phone_*", "@indirect",
             "addArrangedSubview:", "addObject:", "addSubview:", "addTarget:action:forControlEvents:",
-            "alloc", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
+            "alloc", "autorelease", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
             "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentLayoutGuide", "count",
             "defaultContentConfiguration", "deselectRowAtIndexPath:animated:", "frameLayoutGuide", "glassButtonConfiguration",
             "heightAnchor", "init", "initWithFrame:style:", "initWithImage:",

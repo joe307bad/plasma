@@ -25,14 +25,14 @@ fn command(menu: Obj, title: std.ffi.CStr, action: std.ffi.CStr, key: std.ffi.CS
 /// do nothing; close and minimize.
 fn menus(app: Obj, name: str) needs { Kit } {
     let bar = make(c"NSMenu")
-    let (first, own) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(name)))
+    let (first, own) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(name))))
     let _ = Kit.add_command(own, str_of("About $name"), .Some(Kit.sel(c"orderFrontStandardAboutPanel:")), str_of(""))
     Kit.add_item_to(own, Kit.separator(class(c"NSMenuItem")))
     let _ = Kit.add_command(own, str_of("Hide $name"), .Some(Kit.sel(c"hide:")), str_of("h"))
     let _ = Kit.add_command(own, str_of("Quit $name"), .Some(Kit.sel(c"terminate:")), str_of("q"))
     Kit.set_submenu(first, own)
     Kit.add_item_to(bar, first)
-    let (edit, text) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Edit")))
+    let (edit, text) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Edit"))))
     command(text, c"Undo", c"undo:", c"z")
     command(text, c"Cut", c"cut:", c"x")
     command(text, c"Copy", c"copy:", c"c")
@@ -40,7 +40,7 @@ fn menus(app: Obj, name: str) needs { Kit } {
     command(text, c"Select All", c"selectAll:", c"a")
     Kit.set_submenu(edit, text)
     Kit.add_item_to(bar, edit)
-    let (second, window) = (make(c"NSMenuItem"), Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Window")))
+    let (second, window) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Window"))))
     command(window, c"Close", c"performClose:", c"w")
     command(window, c"Minimize", c"performMiniaturize:", c"m")
     Kit.set_submenu(second, window)
@@ -105,7 +105,7 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
     Kit.set_background(table, Kit.color_clear(class(c"NSColor")))
     Kit.set_header(table, .None)
     Kit.set_row_size(table, 2)
-    Kit.add_column(table, Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of("place")))
+    Kit.add_column(table, ours(Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of("place"))))
     Kit.set_delegate(table, delegate)
     Kit.set_source(table, delegate)
 
@@ -150,7 +150,7 @@ fn open_window(p: Pressables) -> Window needs { Kit } {
 
     // titled, closable, miniaturizable, resizable: the toolbar spans the window, and the sidebar
     // and page both start below it
-    let w = Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: 980.0, height: 576.0 }, 15, 2, false)
+    let w = ours(Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: 980.0, height: 576.0 }, 15, 2, false))
     Kit.keep_when_closed(w, false)
     Kit.set_controller(w, split)
     Kit.set_size(w, Size { width: 980.0, height: 576.0 }) // 660 with the toolbar
@@ -181,7 +181,7 @@ fn tools_of(s: plasma.Screen) -> str {
 /// A choice as a menu that drops down below its title, which is the chosen pick, with no border:
 /// it reads as a heading that can be clicked rather than as a control.
 fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) -> Obj needs { Kit } {
-    let menu = Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true)
+    let menu = ours(Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true))
     // Through the menu: the button's own way of adding drops an item with the same title, and the
     // title is always one of the picks.
     let items = Kit.menu_of(menu)
@@ -293,7 +293,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         w.fixed = p.buttons.len()
         Kit.attach(w.delegate, Kit.sel(c"plasmaNames"), .Some(names), 1)
         Kit.attach(w.delegate, Kit.sel(c"plasmaItems"), .Some(items), 1)
-        let bar = Kit.init_named(Kit.alloc(class(c"NSToolbar")), str_of("main"))
+        let bar = ours(Kit.init_named(Kit.alloc(class(c"NSToolbar")), str_of("main")))
         Kit.set_delegate(bar, w.delegate)
         Kit.set_display(bar, 2)
         Kit.set_toolbar(w.window, bar)
@@ -304,7 +304,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
 /// The dot that pulses beside the views while something is happening.
 fn live_dot(l: plasma.Live, names: Obj, items: Obj, mut p: Pressables) needs { Kit } {
     let name = str_of("live")
-    let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
+    let i = ours(Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name))
     Kit.set_label(i, str_of(l.title))
     let b = Kit.button(class(if l.message is .Some(_) { c"PlasmaLink" } else { c"NSButton" }), str_of(""), .None, .None)
     Kit.set_bordered(b, false)
@@ -358,7 +358,7 @@ const LIVE_DOT: f64 = 10.0
 
 fn tool(b: plasma.Button, main: bool, names: Obj, items: Obj, mut p: Pressables) -> Obj needs { Kit } {
     let name = str_of("tool-${p.buttons.len()}")
-    let i = Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name)
+    let i = ours(Kit.init_tool(Kit.alloc(class(c"NSToolbarItem")), name))
     Kit.set_label(i, str_of(b.title()))
     Kit.set_tip(i, str_of(b.title()))
     if b.symbol() is .Some(s) { Kit.set_image(i, symbol(s, b.title())) } else { Kit.set_title(i, str_of(b.title())) }
@@ -512,6 +512,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let press: Option<plasma.Msg> = .None
     let turn: u64 = 0
     let pace = asked_pace()
+    let play = asked_play()
+    let scene_ends = false
     begin_work(w.delegate, .None, s.work, work is .Some(_))
     let working = s.work
     while Kit.visible(w.window) {
@@ -525,7 +527,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let follow_at = if s.follow is .Some(_) { 2.0 } else { 1.0e9 }
         let wait = if pending is .Some((_, when)) { std.num.min(seconds_until(when), follow_at) } else { follow_at }
         // One frame after another, while a test scrolls.
-        if hurry || pace.scrolls { wait = 0.0 } else if pace.on { wait = std.num.min(wait, 1.0) }
+        if hurry || pace.scrolls { wait = 0.0 } else if pace.on { wait = std.num.min(wait, if play.goes_on() || scene_ends { seconds_until(play.due) } else { 1.0 }) }
         let until = if wait < 1.0e9 { Kit.date_in(class(c"NSDate"), wait) } else { Kit.distant_future(class(c"NSDate")) }
         let event = Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true)
         // Waiting for something to happen isn't keeping anybody waiting.
@@ -539,6 +541,12 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         } else if s.follow is .Some(m) && !hurry && !pace.on {
             on(mut state, m)
             changed = true
+        } else if !hurry && !pace.scrolls {
+            // Once the last move of a scene is drawn, and its pause or scrolling is over.
+            if scene_ends { if seconds_until(play.due) <= 0.0 { scene_ends = false; scene_over(play, mut pace) } } else if play.next() is .Some((now, last)) {
+                scene_ends = last
+                match now { .Press { message } => { on(mut state, message); changed = true }, .Scroll => begin_scroll(mut pace, p), .Pause { .. } => {} }
+            }
         }
         Kit.update_windows(app)
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }

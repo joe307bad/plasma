@@ -13,7 +13,7 @@ struct Pace {
     on: bool, scrolls: bool, opened: bool = false
     from: u64 = 0, busy: u64 = 0, longest: u64 = 0, work: u64 = 0
     turns: u64 = 0, frames: u64 = 0, messages: u64 = 0, next: u64 = 0
-    query: str = "", working: bool = false, began: u64 = 0
+    query: str = "", working: bool = false, began: u64 = 0, afresh: bool = false
 }
 
 /// How far each frame scrolls, in points: ten lines, faster than a person reads.
@@ -21,7 +21,7 @@ const STRIDE: f64 = 280.0
 
 fn asked_pace() -> Pace needs { Kit } {
     let scrolls = told("PLASMA_SCROLL") is .Some(_)
-    Pace { on: scrolls || told("PLASMA_PACE") is .Some(_), scrolls, next: deadline(1.0) }
+    Pace { on: scrolls || told("PLASMA_PACE") is .Some(_) || told("PLASMA_PLAY") is .Some(_), scrolls, next: deadline(1.0) }
 }
 fn say(line: str) needs { Kit } { let _ = Kit.write(2, std.bytes.of_str("$line\n").view_of()) }
 fn ms(ns: u64) -> u64 { (ns + 999_999) / 1_000_000 }
@@ -47,7 +47,7 @@ fn stride(p: Pressables) -> bool needs { Kit } {
 /// A turn ends: the window is drawn now, so that its time counts, and what was measured is said.
 fn end_turn(mut t: Pace, window: Obj, p: Pressables, working: bool) needs { Kit } {
     if !t.on { return }
-    let more = if t.scrolls { stride(p) } else { false }
+    let more = if t.scrolls && t.afresh { true } else if t.scrolls { stride(p) } else { false }
     Kit.display_now(window)
     let work = busy_for() - t.busy
     if working && !t.working { t.began = t.from }
@@ -58,10 +58,12 @@ fn end_turn(mut t: Pace, window: Obj, p: Pressables, working: bool) needs { Kit 
     let so_far = "longest ${ms(t.longest)} ms, work ${ms(t.work)} ms"
     if p.list is .Some(l) {
         if l.query != t.query { t.query = l.query.clone(); say("pace: searched, ${l.found.len()} of ${l.items.len()} lines, work ${ms(work)} ms") }
-        if more { t.frames += 1 } else if t.scrolls { say("pace: scrolled ${l.found.len()} lines, ${t.frames} frames, $so_far") }
+        if more { if !t.afresh { t.frames += 1 } } else if t.scrolls { say("pace: scrolled ${l.found.len()} lines, ${t.frames} frames, $so_far") }
     }
     if !more { t.scrolls = false }
     if t.working && !working { say("pace: work ended after ${ms(std.perf.now_ns() - t.began)} ms, ${t.messages} messages, $so_far") }
     t.working = working
+    // What comes before a script's scrolling isn't part of it.
+    if t.afresh { t.afresh = false; t.longest = 0; t.work = 0; t.frames = 0 }
     if seconds_until(t.next) <= 0.0 { t.next = deadline(1.0); say("pace: ${t.turns} turns, $so_far") }
 }

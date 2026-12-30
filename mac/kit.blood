@@ -1,8 +1,9 @@
 /// The AppKit calls Plasma makes, and the three small delegate methods AppKit calls back.
 namespace plasma.mac
 
-/// An Objective-C object. Views and windows live until the app quits; what each event creates is
-/// released with its autorelease pool.
+/// An Objective-C object. What is made belongs to what it is given to, such as a view to the one it is
+/// in, and goes with it. Nothing else keeps it past the event it was made in, when that event's
+/// autorelease pool is emptied. What is made before the first event, as the window is, stays until the app quits.
 @derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Pool { priv raw: u64 }
@@ -12,6 +13,7 @@ namespace plasma.mac
 @target(os: "macos")
 pub extern service Kit {
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
+    fn memory() -> Memory = "mstats"
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
@@ -36,6 +38,7 @@ pub extern service Kit {
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
     @objc("init") fn init(o: Obj) -> Obj
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
     @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
     @objc("count") fn count(a: Obj) -> u64
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
@@ -328,7 +331,12 @@ pub extern service Kit {
 
 /// The class called `name`. Every name used here ships with macOS 26.
 fn class(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.class_named(name) ?? Obj { raw: 0 } }
-fn make(name: std.ffi.CStr) -> Obj needs { Kit } { Kit.init(Kit.alloc(class(name))) }
+fn make(name: std.ffi.CStr) -> Obj needs { Kit } { ours(Kit.init(Kit.alloc(class(name)))) }
+/// Lets go of what was just made with `alloc`, once this event is over: by then what it was given to keeps it.
+/// Everything from `alloc` goes through here, or it would stay in memory for good.
+fn ours(o: Obj) -> Obj needs { Kit } { Kit.autorelease(o) }
+/// The same for what can fail to be made, such as a picture from a file.
+fn kept(o: Option<Obj>) -> Option<Obj> needs { Kit } { .Some(ours(o ?? return .None)) }
 
 /// Text as an `NSString`. A NUL can't cross, so text after one is dropped.
 fn str_of(text: str) -> Obj needs { Kit } {
