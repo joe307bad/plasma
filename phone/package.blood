@@ -43,7 +43,7 @@ Package {
             "setContentHuggingPriority:forAxis:", "setCornerRadius:", "tintedButtonConfiguration", "setCornerStyle:", "background", "setBackgroundInsets:", "setDataSource:", "setDelegate:",
             "setDirectionalLayoutMargins:", "setEnabled:", "setFont:", "setImage:",
             "setIsAccessibilityElement:", "setLargeTitleDisplayMode:", "setLayoutMarginsRelativeArrangement:", "setNumberOfLines:",
-            "setPreferredSymbolConfiguration:", "setPreferredSymbolConfigurationForImage:", "setPrefersLargeTitles:", "setProgress:", "setProgressTintColor:",
+            "setPreferredSymbolConfiguration:", "setPreferredSymbolConfigurationForImage:", "setPrefersLargeTitles:", "setAdditionalSafeAreaInsets:", "setProgress:", "setProgressTintColor:",
             "setRightBarButtonItems:", "setRootViewController:", "setSpacing:", "setCustomSpacing:afterView:", "setTitlePadding:", "setSubtitle:",
             "setTag:", "setText:", "setTextColor:", "setTintColor:",
             "setTitle:", "setTranslatesAutoresizingMaskIntoConstraints:", "standardUserDefaults", "stringWithUTF8String:",
