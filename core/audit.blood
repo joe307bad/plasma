@@ -132,7 +132,10 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
         }
         .Slider { label, value, least, most, reads, .. } => scale("Slider", label, value, least, most, reads, mut out)
         .Stepper { label, value, least, most, reads, .. } => scale("Stepper", label, value, least, most, reads, mut out)
-        .Divider | .Gap => {}
+        .Quoted { items } => { if items.is_empty() { out.push(Finding { rule: "no empty groups", about: "Quoted" }) }; for i in items { view(i, depth + 1, mut out) } }
+        .Grid { head, .. } => if head.is_empty() { out.push(Finding { rule: "a table names its columns", about: "Grid" }) }
+        // What somebody wrote, which may be empty.
+        .Rich { .. } | .Item { .. } | .Code { .. } | .Divider | .Gap => {}
     }
 }
 
@@ -347,4 +350,11 @@ test "a page knows all that is typed in on it, however deep, and leaves a sheet'
     s.body.push(.Fold { title: "Open", note: "", open: true, message: Msg { kind: 2 }, items: [.Editor { label: "Notes", value: "" }] })
     s.sheet = .Some(Sheet.new("Add Guest", [View.Field { label: "Name", value: "", hint: "" }], Button.new("Add", Msg { kind: 3 }), Msg { kind: 4 }))
     assert s.typed_names() == ["Title", "Starts", "Notes"]
+}
+
+test "each of two editors with one label, or none, counts on its page" {
+    let s = Screen.new("Ticket", Primary.none())
+    for name in ["plan", "notes"] { s.body.push(.Editor { label: "Text", value: "", name: name.clone() }) }
+    s.body.push(.Editor { label: "", value: "", name: "more" })
+    assert s.typed_names() == ["Text", "Text", ""]
 }

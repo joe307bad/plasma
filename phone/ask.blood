@@ -93,6 +93,7 @@ fn show_asks(this: Obj, s: plasma.Screen) needs { Kit } {
 fn show_sheet(this: Obj, sheet: Option<plasma.Sheet>, animated: bool) needs { Kit } {
     let s = sheet ?? {
         if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { Kit.dismiss(n, animated, .None) }
+        if Kit.attached(this, Kit.sel(c"plasmaSheet")) is .Some(c) { close_editors(c) }
         Kit.attach(this, Kit.sel(c"plasmaSheet"), .None, 1)
         Kit.attach(this, Kit.sel(c"plasmaSheetBar"), .None, 1)
         return

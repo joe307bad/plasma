@@ -76,9 +76,14 @@ pub enum View {
     /// A page in parts: a list of them down the side, one chosen, and what that one shows beside
     /// it. An iPhone puts the list above.
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
-    /// Several lines of text that can be typed in, under its name, such as markdown. Like a field,
-    /// what it holds is read by its name when something is pressed.
-    Editor { label: str, value: str }
+    /// A markdown editor under its name, like EasyMDE: a toolbar, text that looks like what it says
+    /// while its signs stay visible, a preview, and a line below that counts. Like a field, what it holds
+    /// is read by its name when something is pressed. While somebody types, `draft` is sent whenever
+    /// there is something new to keep: keep it, and then say so with `autosaved`.
+    /// `name` says what is being written: while it stays the same, drawing again keeps what was typed,
+    /// and `value` is only what it began with. Without one, `value` is what it is for any other field.
+    /// `pictures` are the addresses of pictures in the text and where they are on this device.
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
     /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
     /// and 0 for off.
     Switch { label: str, on: bool, message: Msg }
@@ -103,6 +108,18 @@ pub enum View {
     /// A titled group that opens and closes when its title is pressed. `note` says something about
     /// what is in it, also while it is closed. The app keeps whether it is open.
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
+    /// Words that look differently from each other in one paragraph, some of them links that open in
+    /// the browser. `markdown` makes these.
+    Rich { words: Vec<Words>, style: TextStyle, color: Color }
+    /// An item of a list, `level` deep, with its bullet, number or box before it.
+    Item { level: u64, mark: Sign, words: Vec<Words> }
+    /// Code, kept as it was written, in the system's typeface for it.
+    Code { text: str }
+    /// What somebody else said, with a line beside it.
+    Quoted { items: Vec<View> }
+    /// Words in rows and columns, under a line of names. For a table of things that lead somewhere, use
+    /// `Table`.
+    Grid { head: Vec<Vec<Words>>, rows: Vec<Vec<Vec<Words>>> }
     /// Many lines, such as every book there is: ten thousand scroll as smoothly as ten, as only those
     /// in sight are drawn. It fills the room left on its screen, so it is the last thing there, and
     /// there is one at most. `hint` stands in the field that searches it, such as "Search Books"; the
@@ -124,49 +141,6 @@ pub enum View {
 /// everywhere what the system offers to fill in. `Secret` hides what is typed.
 @derive(Copy, Eq, Show)
 pub enum Typing { Words, Name, Email, Web, Secret }
-
-/// Markdown as views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list
-/// item goes on over the next lines, indented or not, until a blank line, a heading or another item.
-/// Emphasis and code marks are dropped, as the words are what matter.
-pub fn markdown(md: str) -> View {
-    let out: Vec<View> = []
-    // The paragraph or list item being read; `mark` is the item's, and empty for a paragraph.
-    let mark: str = ""
-    let words: str = ""
-    for raw in md.split("\n") {
-        let l = raw.trim()
-        let (next, rest) = list_item(l)
-        if l == "" || l.starts_with("#") || next != "" {
-            block(mut out, mark, words)
-            mark = next.clone()
-            words = rest.clone()
-        }
-        if l == "" || next != "" { continue }
-        if l.starts_with("#") {
-            let n: u64 = 0
-            while n < l.len() && l.byte(n) == 35 { n += 1 }
-            out.push(text(plain(l[n..].trim()), if n == 1 { .Title3 } else { .Headline }))
-        } else { words.push(if words == "" { l.clone() } else { " $l" }) }
-    }
-    block(mut out, mark, words)
-    if out.is_empty() { out.push(note("Nothing written yet")) }
-    .Column { items: out, space: .Snug }
-}
-/// Adds a paragraph that has ended, or with a mark, a list item. Nothing read adds nothing.
-fn block(mut out: Vec<View>, mark: str, words: str) {
-    if mark != "" {
-        out.push(.Row { space: .Snug, items: [View.Text { text: mark.clone(), style: .Body, color: .Secondary }, text(plain(words), .Body)] })
-    } else if words != "" { out.push(text(plain(words), .Body)) }
-}
-/// A list item's mark as shown, `•` or its number, and its text; no mark if it isn't one.
-fn list_item(l: str) -> (str, str) {
-    if l.starts_with("- ") || l.starts_with("* ") || l.starts_with("+ ") { return ("•", l[2..].trim().clone()) }
-    let i: u64 = 0
-    while i < l.len() && l.byte(i) >= 48 && l.byte(i) <= 57 { i += 1 }
-    if i > 0 && i + 1 < l.len() && (l.byte(i) == 46 || l.byte(i) == 41) && l.byte(i + 1) == 32 { return ("${l[..i]}.", l[i + 2..].trim().clone()) }
-    ("", "")
-}
-fn plain(t: str) -> str { t.replace("**", "").replace("__", "").replace("`", "") }
 
 pub fn text(words: str, style: TextStyle) -> View { View.Text { text: words.clone(), style, color: .Label } }
 pub fn note(words: str) -> View { View.Text { text: words.clone(), style: .Callout, color: .Secondary } }
@@ -279,6 +253,9 @@ pub struct Screen {
     /// On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not on
     /// lines of their own below them. For short ones: there is less room. A Mac always has them so.
     pub title_in_bar: bool = false
+    /// On an iPhone the title is the page's first line, whole, however long it is, and the bar has
+    /// only the subtitle. For titles that people write. A Mac always has it so.
+    pub title_in_page: bool = false
     /// Which page of the app this is, such as a path: the same for the same page, whatever it shows now.
     /// With it, Back and Forward on a Mac return to where the reader had scrolled to, and what follows
     /// a `#` is a part of the page. An iPhone knows by itself.
@@ -328,42 +305,3 @@ pub fn Screen.new(title: str, move primary: Primary) -> Screen requires title !=
 /// None or one. A copy, not a view: Blood 0.0.23 refuses a view into a screen that was only just drawn,
 /// as in `draw(m).primary()`, once `View` has this many cases.
 pub fn Screen.primary(s: Screen) -> Vec<Button> { s.primary.clone() }
-
-/// What `markdown` shows, a line for each view: a list item's mark and words with `|` between.
-fn as_lines(md: str) -> str {
-    let out: str = ""
-    if markdown(md) is .Column { items, .. } {
-        for v in items {
-            if out != "" { out.push("\n") }
-            match v {
-                .Text { text, .. } => out.push(text)
-                .Row { items, .. } => for i in 0..items.len() {
-                    if i > 0 { out.push("|") }
-                    if items[i] is .Text { text, .. } { out.push(text) }
-                }
-                _ => out.push("?")
-            }
-        }
-    }
-    out
-}
-
-test "a list item that wraps stays one item" {
-    assert as_lines("- first words\n  more words") == "•|first words more words"
-    assert as_lines("1. one\n   goes on\n   and on\n2. two") == "1.|one goes on and on\n2.|two"
-    // Without the indent too, as Markdown has it.
-    assert as_lines("- first words\nmore words") == "•|first words more words"
-    // Emphasis may run over the end of a line.
-    assert as_lines("* a **bold\n  word** here") == "•|a bold word here"
-}
-
-test "a blank line, a heading or another item ends a list item" {
-    assert as_lines("- one\n  more\n\nA paragraph") == "•|one more\nA paragraph"
-    assert as_lines("- one\n  more\n## Next\nWords") == "•|one more\nNext\nWords"
-    assert as_lines("- one\n- two\n  more\n- three") == "•|one\n•|two more\n•|three"
-}
-
-test "paragraphs join their lines, and end at a list" {
-    assert as_lines("One\ntwo\n\nThree\n- item") == "One two\nThree\n•|item"
-    assert as_lines("") == "Nothing written yet"
-}

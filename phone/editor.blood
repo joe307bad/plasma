@@ -1,0 +1,431 @@
+/// The markdown editor: UIKit's own text view with EasyMDE's toolbar above it and its counts below.
+/// What the buttons do to text, and how it looks, is in `plasma`; this only passes it on.
+///
+/// Nothing lives between events on an iPhone but the views, so what an editor has to remember is in a
+/// dictionary beside its screen, by the names below.
+namespace plasma.phone
+
+const EDITOR_HEIGHT: f64 = 420.0
+/// How wide the text and its preview have to be together to stand side by side.
+const TWO: f64 = 560.0
+
+fn thing(e: Obj, name: str) -> Obj needs { Kit } { Kit.get(e, str_of(name)) ?? make(c"NSObject") }
+fn put_by(e: Obj, name: str, value: Obj) needs { Kit } { Kit.put(e, value, str_of(name)) }
+fn is_on(e: Obj, name: str) -> bool needs { Kit } { Kit.get(e, str_of(name)) is .Some(_) }
+fn turn_on(e: Obj, name: str, yes: bool) needs { Kit } { if yes { put_by(e, name, Kit.number(class(c"NSNumber"), 1)) } else { Kit.drop_key(e, str_of(name)) } }
+
+/// The editors of a screen or a sheet, in order.
+fn editors_of(c: Obj) -> Vec<Obj> needs { Kit } {
+    let out: Vec<Obj> = []
+    if Kit.attached(c, Kit.sel(c"plasmaEditors")) is .Some(all) { for i in 0..Kit.count(all) { out.push(Kit.at(all, i)) } }
+    out
+}
+/// Those of the sheet, or without one of the screen on top.
+fn editors_here(this: Obj) -> Vec<Obj> needs { Kit } { match on_top(this) { .Some(c) => editors_of(c), .None => [] } }
+/// The one that is typed in, or else the first.
+fn editor_here(this: Obj) -> Option<Obj> needs { Kit } {
+    let all = editors_here(this)
+    for e in all { if Kit.has_focus(thing(e, "view")) { return .Some(e) } }
+    if all.is_empty() { .None } else { .Some(all[0]) }
+}
+
+/// Before a screen is drawn again: which of its editors are still there shows once it is.
+fn begin_editors(c: Obj) needs { Kit } { for e in editors_of(c) { turn_on(e, "drawn", false) } }
+/// The same for another screen in its place. What has a name of its own may be on that one too, but
+/// not in another draft, which starts every field afresh.
+fn change_editors(c: Obj, same_draft: bool) needs { Kit } {
+    begin_editors(c)
+    let kept = make(c"NSMutableArray")
+    for e in editors_of(c) { if same_draft && told(Kit.get(e, str_of("name"))) != "" { Kit.push(kept, e) } else { close_editor(e) } }
+    Kit.attach(c, Kit.sel(c"plasmaEditors"), .Some(kept), 1)
+}
+fn end_editors(c: Obj) needs { Kit } {
+    let kept = make(c"NSMutableArray")
+    for e in editors_of(c) { if is_on(e, "drawn") { let _ = look_after(e); Kit.push(kept, e) } else { close_editor(e) } }
+    Kit.attach(c, Kit.sel(c"plasmaEditors"), .Some(kept), 1)
+}
+/// The sheet is taken away, and what an editor of it covered shows again.
+fn close_editors(c: Obj) needs { Kit } {
+    for e in editors_of(c) { close_editor(e) }
+    Kit.attach(c, Kit.sel(c"plasmaEditors"), .None, 1)
+}
+
+/// Every tool in one line that slides sideways: first those of the toolbar, then what a Mac has in a menu.
+fn all_tools() -> Vec<Vec<plasma.Tool>> {
+    let out: Vec<Vec<plasma.Tool>> = []
+    for g in plasma.toolbar() { let kept: Vec<plasma.Tool> = []; for t in g { if t.act != .More { kept.push(t.clone()) } }; out.push(kept) }
+    out.push(plasma.more_tools())
+    out
+}
+fn tool_at(n: u64) -> Option<plasma.Tool> { let left = n; for g in all_tools() { if left < g.len() { return .Some(g[left].clone()) }; left -= g.len() }; .None }
+
+fn tool_button(t: plasma.Tool, n: u64, this: Obj) -> Obj needs { Kit } {
+    let look = Kit.plain(class(c"UIButtonConfiguration"))
+    Kit.set_insets(look, Insets { top: 0.0, leading: 0.0, bottom: 0.0, trailing: 0.0 })
+    Kit.set_text_color_base(look, color(.Label))
+    if t.symbol == "" {
+        // As big as the symbols beside it, whatever the text's size.
+        let how = make(c"NSMutableDictionary")
+        Kit.put(how, face(18.0, 0.56, false, false), str_of("NSFont"))
+        Kit.set_rich_title(look, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of("H"), how)))
+    } else {
+        Kit.set_image(look, Kit.symbol(class(c"UIImage"), str_of(t.symbol)))
+        Kit.set_look_symbol_size(look, Kit.symbol_points(class(c"UIImageSymbolConfiguration"), 17.0))
+    }
+    let b = Kit.button(class(c"UIButton"), look, .None)
+    Kit.set_spoken(b, .Some(str_of(t.name)))
+    // A little wider than has to be: on an iPhone the line then ends in half a button, which says it slides.
+    Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP + 2.0), true)
+    Kit.set_active(Kit.exactly(Kit.height(b), SMALLEST_TAP), true)
+    Kit.attach(b, Kit.sel(c"plasmaTool"), .Some(Kit.number(class(c"NSNumber"), n)), 1)
+    Kit.on_press(b, this, Kit.sel(c"plasmaPress:"), 64)
+    b
+}
+
+fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, p: Pressables) -> Obj needs { Kit } {
+    let places = make(c"NSMutableArray")
+    for x in pictures { Kit.push(places, str_of(x.0)); Kit.push(places, str_of(x.1)) }
+    // The screen is drawn again around the same editor: its text, its cursor and what can be undone stay.
+    for e in editors_of(p.screen) {
+        if told(Kit.get(e, str_of("name"))) != name || told(Kit.get(e, str_of("label"))) != label { continue }
+        turn_on(e, "drawn", true)
+        turn_on(e, "fresh", true)
+        put_by(e, "pictures", places)
+        Kit.drop_key(e, str_of("rendered"))
+        if draft is .Some(m) { put_by(e, "draft", packed(m)) } else { Kit.drop_key(e, str_of("draft")) }
+        let view = thing(e, "view")
+        // Without a name of its own, what the app gives it counts as for any other field.
+        let has = told(Kit.text(view))
+        if name == "" && value != has {
+            let read = if Kit.attached(view, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == has } else { false }
+            if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) != value || read { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) }
+        }
+        known_as(view, label, value, p)
+        return thing(e, "outer")
+    }
+    let e = make(c"NSMutableDictionary")
+    let bar = line(false, 0.0)
+    let buttons = make(c"NSMutableArray")
+    let n: u64 = 0
+    for g in all_tools() {
+        if n > 0 {
+            let rule = make(c"UIView")
+            Kit.set_background(rule, Kit.color_line(class(c"UIColor")))
+            Kit.set_active(Kit.exactly(Kit.width(rule), 1.0), true)
+            Kit.set_active(Kit.exactly(Kit.height(rule), 22.0), true)
+            Kit.set_space_after(bar, 4.0, rule)
+            Kit.add_arranged(bar, rule)
+        }
+        for t in g { let b = tool_button(t, n, p.target); Kit.attach(b, Kit.sel(c"plasmaOf"), .Some(e), 0); Kit.push(buttons, b); Kit.add_arranged(bar, b); n += 1 }
+    }
+    let slide = make(c"UIScrollView")
+    Kit.set_auto(bar, false)
+    Kit.add_view(slide, bar)
+    edges(bar, Kit.content(slide))
+    Kit.set_active(Kit.pin(Kit.height(bar), Kit.height(Kit.frame(slide)), 0.0), true)
+    Kit.set_active(Kit.exactly(Kit.height(slide), SMALLEST_TAP), true)
+    Kit.set_side_bar(slide, false)
+
+    let view = make(c"UITextView")
+    Kit.set_background(view, Kit.color_clear(class(c"UIColor")))
+    Kit.set_font(view, Kit.font(class(c"UIFont"), style_name(.Body)))
+    Kit.set_text_inset(view, Insets { top: 10.0, leading: 8.0, bottom: 10.0, trailing: 8.0 })
+    // What is typed is what is saved: no quotes or dashes of the keyboard's own. Spelling is checked.
+    Kit.set_smart_quotes(view, 1)
+    Kit.set_smart_dashes(view, 1)
+    Kit.set_spelling(view, 2)
+    Kit.set_keyboard_away(view, 2)
+    Kit.set_text(view, str_of(value))
+    Kit.select_text(view, Stretch { at: 0, len: 0 })
+    known_as(view, label, value, p)
+    // It keeps its views, and not they it.
+    Kit.attach(view, Kit.sel(c"plasmaOf"), .Some(e), 0)
+    let preview = make(c"UIScrollView")
+    Kit.set_hidden(preview, true)
+    Kit.set_bounce(preview, true)
+    let area = line(false, 0.0)
+    Kit.set_alignment(area, 0)
+    Kit.set_distribution(area, 1)
+    Kit.add_arranged(area, view)
+    Kit.add_arranged(area, preview)
+
+    let frame = line(true, 0.0)
+    Kit.set_background(frame, Kit.color_card(class(c"UIColor")))
+    framed(frame, 10.0)
+    Kit.add_arranged(frame, slide)
+    Kit.add_arranged(frame, draw(.Divider, p))
+    Kit.add_arranged(frame, area)
+    let status = words("", .Footnote, .Secondary)
+    // At its end, as wide as it needs to be.
+    Kit.set_text_side(status, 2)
+    let body = line(true, 6.0)
+    Kit.add_arranged(body, frame)
+    Kit.add_arranged(body, status)
+    Kit.set_hug(status, 1000.0, 1)
+    Kit.set_resist(status, 1000.0, 1)
+    let slot = make(c"UIView")
+    Kit.set_active(Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), true)
+    Kit.set_auto(body, false)
+    Kit.add_view(slot, body)
+    edges(body, slot)
+    let outer = line(true, 6.0)
+    if label != "" { Kit.add_arranged(outer, words(label, .Headline, .Label)) }
+    Kit.add_arranged(outer, slot)
+
+    for x in [("name", str_of(name)), ("label", str_of(label)), ("outer", outer), ("slot", slot), ("body", body), ("area", area), ("view", view), ("preview", preview), ("buttons", buttons), ("slide", slide), ("status", status), ("text", str_of(value)), ("pictures", places)] { put_by(e, x.0, x.1) }
+    if draft is .Some(m) { put_by(e, "draft", packed(m)) }
+    turn_on(e, "drawn", true)
+    turn_on(e, "fresh", true)
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaEditors")) ?? make(c"NSMutableArray")
+    Kit.push(all, e)
+    Kit.attach(p.screen, Kit.sel(c"plasmaEditors"), .Some(all), 1)
+    // From now on every change comes back to the app, as a press does.
+    Kit.set_delegate(view, p.target)
+    look_after(e)
+    outer
+}
+
+/// Its screen has no editor any more.
+fn close_editor(e: Obj) needs { Kit } {
+    Kit.set_delegate_none(thing(e, "view"), .None)
+    if Kit.get(e, str_of("cover")) is .Some(c) { Kit.remove_view(c) }
+}
+
+fn now_in(e: Obj) -> plasma.Written needs { Kit } {
+    let view = thing(e, "view")
+    let (text, at) = (told(Kit.text(view)), Kit.selected(view))
+    let (from, to) = (plasma.byte_at(text, at.at), plasma.byte_at(text, at.at + at.len))
+    plasma.Written { text, from, to }
+}
+
+/// Makes the text what it should be now, as one step that can be undone.
+fn put_in(e: Obj, next: plasma.Written) needs { Kit } {
+    let view = thing(e, "view")
+    let was = told(Kit.text(view))
+    turn_on(e, "busy", true)
+    if was != next.text {
+        let (from, to, with) = plasma.difference(was, next.text)
+        let start = Kit.first_place(view)
+        let a = Kit.place(view, start, plasma.units(was, from).to_i64()) ?? start
+        let z = Kit.place(view, start, plasma.units(was, to).to_i64()) ?? start
+        if Kit.span(view, a, z) is .Some(r) { Kit.replace(view, r, str_of(with)) }
+    }
+    let at = plasma.units(next.text, next.from)
+    let len = plasma.units(next.text, next.to) - at
+    Kit.select_text(view, Stretch { at, len })
+    Kit.reveal(view, Stretch { at, len })
+    turn_on(e, "busy", false)
+}
+
+/// Does what a tool is for.
+fn use_tool(this: Obj, e: Obj, a: plasma.Edit) needs { Kit } {
+    let view = thing(e, "view")
+    turn_on(e, "fresh", true)
+    let previewing = is_on(e, "previewing")
+    match a {
+        .Preview => { turn_on(e, "previewing", !previewing); turn_on(e, "side", false) }
+        .Side => { let yes = !is_on(e, "side"); turn_on(e, "side", yes); turn_on(e, "previewing", false); if yes { turn_on(e, "full", true) } }
+        .Full => { let yes = !is_on(e, "full"); turn_on(e, "full", yes); if !yes { turn_on(e, "side", false) } }
+        .Guide => browse(plasma.GUIDE)
+        .More => {}
+        .Undo => if Kit.undoer(view) is .Some(u) { if Kit.can_undo(u) { Kit.undo(u) } }
+        .Redo => if Kit.undoer(view) is .Some(u) { if Kit.can_redo(u) { Kit.redo(u) } }
+        _ => if !previewing { put_in(e, plasma.act(now_in(e), a)) }
+    }
+    fit(this, e)
+}
+
+/// Fills the screen with the editor, above the keyboard, or puts it back in its place.
+fn fit(this: Obj, e: Obj) needs { Kit } {
+    let (full, body) = (is_on(e, "full"), thing(e, "body"))
+    let cover = Kit.get(e, str_of("cover"))
+    if full && cover is .None {
+        let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return
+        let c = make(c"UIView")
+        Kit.set_background(c, Kit.color_page(class(c"UIColor")))
+        // VoiceOver leaves what is under it alone.
+        Kit.set_modal(c, true)
+        Kit.set_auto(c, false)
+        Kit.add_view(w, c)
+        edges(c, w)
+        Kit.remove_view(body)
+        Kit.add_view(c, body)
+        let safe = Kit.safe_area(c)
+        let pins: Vec<(Obj, Obj, f64)> = [(Kit.leading(body), Kit.leading(safe), 12.0), (Kit.trailing(body), Kit.trailing(safe), 0.0 - 12.0), (Kit.top(body), Kit.top(safe), 8.0), (Kit.bottom(body), Kit.top(Kit.keyboard_edge(c)), 0.0 - 8.0)]
+        for x in pins { Kit.set_active(Kit.pin(x.0, x.1, x.2), true) }
+        put_by(e, "cover", c)
+        Kit.lay_out(w)
+    }
+    if !full { if cover is .Some(c) {
+        Kit.remove_view(body)
+        Kit.remove_view(c)
+        Kit.drop_key(e, str_of("cover"))
+        let slot = thing(e, "slot")
+        Kit.add_view(slot, body)
+        edges(body, slot)
+        Kit.lay_out(slot)
+    } }
+    let area = thing(e, "area")
+    let two = is_on(e, "side") && Kit.bounds(area).width >= TWO
+    Kit.set_hidden(thing(e, "view"), is_on(e, "previewing") || is_on(e, "side") && !two)
+    Kit.set_hidden(thing(e, "preview"), !is_on(e, "previewing") && !is_on(e, "side"))
+}
+
+/// How a stretch of the text is drawn while it is written.
+fn attributes(k: plasma.Look) -> Obj needs { Kit } {
+    let how = make(c"NSMutableDictionary")
+    let base = points_of(.Body)
+    let points = match k.heading { 0 => base, 1 => base * 1.8, 2 => base * 1.5, 3 => base * 1.25, 4 => base * 1.1, _ => base }
+    Kit.put(how, face(points, if k.bold || k.heading > 0 { BOLD } else { 0.0 }, k.italic, k.code), str_of("NSFont"))
+    let tone = if k.link { Kit.color_link(class(c"UIColor")) } else if k.faint || k.quote { color(.Secondary) } else { color(.Label) }
+    Kit.put(how, tone, str_of("NSColor"))
+    if k.code { Kit.put(how, Kit.color_fill(class(c"UIColor")), str_of("NSBackgroundColor")) }
+    if k.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
+    how
+}
+fn restyle(view: Obj, text: str) needs { Kit } {
+    let s = Kit.storage(view)
+    let known: Vec<(plasma.Look, Obj)> = []
+    let (byte, unit): (u64, u64) = (0, 0)
+    Kit.begin(s)
+    for r in plasma.runs_of(text) {
+        let len = plasma.units(text[byte..r.to], r.to - byte)
+        let how: Option<Obj> = .None
+        for k in known { if k.0 == r.look { how = .Some(k.1) } }
+        let look = how ?? attributes(r.look)
+        if how is .None { known.push((r.look, look)) }
+        Kit.set_look(s, look, Stretch { at: unit, len })
+        byte = r.to
+        unit += len
+    }
+    Kit.end(s)
+    if text == "" { Kit.set_typing(view, attributes(plasma.Look {})) }
+}
+
+/// Makes the editor look like its text, after anything happened to it. Answers whether the text is
+/// another than before.
+fn look_after(e: Obj) -> bool needs { Kit } {
+    let view = thing(e, "view")
+    // While a character is still being put together, its look is the keyboard's.
+    if is_on(e, "busy") || Kit.composing(view) is .Some(_) { return false }
+    let before = told(Kit.get(e, str_of("text")))
+    let now = now_in(e)
+    // Return and Tab are only seen once they are typed: what a list does with them comes now.
+    if now.text != before { if plasma.after_typing(before, now) is .Some(then) { put_in(e, then); now = now_in(e) } }
+    let typed = now.text != before
+    // Its text view also tells when it is scrolled, many times a second.
+    let at = "${now.from} ${now.to}"
+    if !typed && !is_on(e, "fresh") && told(Kit.get(e, str_of("at"))) == at { return false }
+    put_by(e, "at", str_of(at))
+    if typed || is_on(e, "fresh") { turn_on(e, "busy", true); restyle(view, now.text); turn_on(e, "busy", false) }
+    put_by(e, "text", str_of(now.text))
+    turn_on(e, "fresh", false)
+    let (on, buttons, previewing) = (plasma.acts_on(now), thing(e, "buttons"), is_on(e, "previewing"))
+    let alone = previewing || Kit.is_hidden(view)
+    for i in 0..Kit.count(buttons) {
+        let t = tool_at(i) ?? break
+        let yes = match t.act { .Preview => previewing, .Side => is_on(e, "side"), .Full => is_on(e, "full"), _ => !alone && on.contains(t.act) }
+        let b = Kit.at(buttons, i)
+        Kit.set_chosen(b, yes)
+        Kit.set_enabled(b, !alone || t.act == .Preview || t.act == .Side || t.act == .Full || t.act == .Guide)
+    }
+    count_out(e, now)
+    if previewing || is_on(e, "side") { render(e, now.text) }
+    typed
+}
+
+fn count_out(e: Obj, now: plasma.Written) needs { Kit } {
+    let (counted, saved) = (plasma.counts(now).text(), told(Kit.get(e, str_of("saved"))))
+    Kit.set_text(thing(e, "status"), str_of(if saved == "" { counted } else { "Autosaved: $saved    $counted" }))
+}
+
+/// The `name` of the editor that shows, which says whose text `typed` answers; empty without one.
+pub fn typing(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.get(e, str_of("name"))) } else { "" } }
+
+/// Says that the text is kept, with the time, below the editor.
+pub fn autosaved(this: Obj) needs { Kit } {
+    for e in editors_here(this) {
+        if !is_on(e, "draft") { continue }
+        put_by(e, "saved", Kit.clock(class(c"NSDateFormatter"), Kit.now(class(c"NSDate")), 0, 1))
+        count_out(e, now_in(e))
+    }
+}
+
+/// The preview: the same views as the page shows once it is saved.
+fn render(e: Obj, text: str) needs { Kit } {
+    if Kit.get(e, str_of("rendered")) is .Some(r) { if told(.Some(r)) == text { return } }
+    if Kit.get(e, str_of("shown")) is .Some(old) { Kit.remove_view(old) }
+    let (all, pictures): (Obj, Vec<(str, str)>) = (thing(e, "pictures"), [])
+    for i in 0..Kit.count(all) / 2 { pictures.push((told(.Some(Kit.at(all, i * 2))), told(.Some(Kit.at(all, i * 2 + 1))))) }
+    let nothing = make(c"NSMutableArray")
+    let body = line(true, 0.0)
+    Kit.use_margins(body, true)
+    Kit.set_margins(body, Insets { top: 14.0, leading: 14.0, bottom: 14.0, trailing: 14.0 })
+    Kit.add_arranged(body, draw(plasma.markdown_with(text, pictures), Pressables { target: nothing, messages: nothing, moving: make(c"NSMutableArray"), later: make(c"NSMutableArray"), fields: make(c"NSMutableDictionary"), old: .None, asks: make(c"NSMutableDictionary"), screen: nothing }))
+    let scroll = thing(e, "preview")
+    Kit.set_auto(body, false)
+    Kit.add_view(scroll, body)
+    edges(body, Kit.content(scroll))
+    Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
+    put_by(e, "shown", body)
+    put_by(e, "rendered", str_of(text))
+}
+
+/// Something happened to an editor: it was typed in, its cursor moved, or a tool was pressed. Answers
+/// the message to send when there is something new to keep. `None` when `control` isn't an editor's.
+fn edited(this: Obj, control: Obj) -> Option<Option<plasma.Msg>> needs { Kit } {
+    if Kit.is_kind(control, class(c"NSString")) { return .Some(take_step(this)) }
+    let tool = Kit.attached(control, Kit.sel(c"plasmaTool"))
+    if tool is .None && !Kit.is_kind(control, class(c"UITextView")) { return .None }
+    let e = Kit.attached(control, Kit.sel(c"plasmaOf")) ?? return .Some(.None)
+    if tool is .Some(n) { if tool_at(Kit.value(n)) is .Some(t) { use_tool(this, e, t.act) } }
+    .Some(news(e))
+}
+fn news(e: Obj) -> Option<plasma.Msg> needs { Kit } {
+    if !look_after(e) { return .None }
+    .Some(unpacked(Kit.get(e, str_of("draft")) ?? return .None))
+}
+
+/// For tests, which can't tap: `-PlasmaEdit STEPS` when launching, with `;;` between the steps, as
+/// `PLASMA_EDIT` on a Mac: `type WORDS` (`\n` is Return), `press Bold`, `select FROM TO` in bytes,
+/// `end`, and `message KIND ARG`, which is what the screen's own buttons send.
+fn begin_steps(this: Obj) needs { Kit } {
+    let all = told(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaEdit")))
+    if all == "" { return }
+    let steps = make(c"NSMutableArray")
+    for s in all.split(";;") { if s.trim() != "" { Kit.push(steps, str_of(s.trim())) } }
+    Kit.attach(this, Kit.sel(c"plasmaSteps"), .Some(steps), 1)
+    Kit.later(this, Kit.sel(c"plasmaPress:"), str_of("step"), 0.5)
+}
+fn take_step(this: Obj) -> Option<plasma.Msg> needs { Kit } {
+    let steps = Kit.attached(this, Kit.sel(c"plasmaSteps")) ?? return .None
+    if Kit.count(steps) == 0 { return .None }
+    let step = told(.Some(Kit.at(steps, 0)))
+    Kit.remove_at(steps, 0)
+    if Kit.count(steps) > 0 { Kit.later(this, Kit.sel(c"plasmaPress:"), str_of("step"), 0.15) }
+    let cut = step.find(" ") ?? step.len()
+    let what = step[..cut].clone()
+    let rest = if cut < step.len() { step[cut + 1..].clone() } else { "" }
+    let parts: Vec<str> = []
+    for x in rest.split(" ") { parts.push(x.clone()) }
+    if what == "message" { return .Some(plasma.Msg { kind: std.num.parse_u32(parts[0]) ?? 0, arg: if parts.len() > 1 { std.num.parse_u64(parts[1]) ?? 0 } else { 0 } }) }
+    let e = editor_here(this) ?? return .None
+    match what {
+        // Each of these comes back through the text view, as typing does.
+        "type" => { let first = true; for l in rest.split("\\n") { if !first { Kit.insert(thing(e, "view"), str_of("\n")) }; first = false; if l != "" { Kit.insert(thing(e, "view"), str_of(l)) } } }
+        "press" => {
+            let buttons = thing(e, "buttons")
+            for i in 0..Kit.count(buttons) { let t = tool_at(i) ?? break; if t.name == rest {
+                let b = Kit.at(buttons, i)
+                // Where a finger would have slid it to.
+                Kit.show_part(thing(e, "slide"), Kit.place_of(b), false)
+                use_tool(this, e, t.act)
+            } }
+        }
+        "select" => if parts.len() > 1 { put_in(e, plasma.Written { text: told(Kit.text(thing(e, "view"))), from: std.num.parse_u64(parts[0]) ?? 0, to: std.num.parse_u64(parts[1]) ?? 0 }) }
+        "end" => { let t = told(Kit.text(thing(e, "view"))); put_in(e, plasma.Written { text: t.clone(), from: t.len(), to: t.len() }) }
+        "focus" => { let _ = Kit.take_focus(thing(e, "view")) }
+        _ => {}
+    }
+    news(e)
+}

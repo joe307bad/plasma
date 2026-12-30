@@ -21,7 +21,11 @@ plasma.note("Last run 2 minutes ago")   // Callout, in the secondary colour
 plasma.markdown("## Steps\n\n1. Write it\n2. Test it\n\nThen ship it.")
 ```
 
-`plasma.markdown` turns Markdown into views: `#` headings, `-`, `*` and `1.` lists, and paragraphs. A paragraph or a list item goes on over the next lines, indented or not, until a blank line, a heading or another item. Emphasis and code marks are dropped, as the words are what matter. It is useful for text that people write, such as acceptance criteria.
+`plasma.markdown` turns Markdown into views: headings, paragraphs, nested, numbered and check lists, quotes, code blocks, tables, pictures and lines, with bold, italic, crossed out, code and links in them. Links open in the browser, and only `https`, `http` and `mailto` ones are links. A paragraph or a list item goes on over the next lines, indented or not, until a blank line, a heading or another item.
+
+Plasma fetches nothing itself. `plasma.pictures_in(md)` lists the addresses of a text's pictures, and `plasma.markdown_with(md, pictures)` shows those that are on this device, given as `(address, file)`. The others are links.
+
+The views it makes, `.Rich`, `.Item`, `.Code`, `.Quoted` and `.Grid`, can be used on their own too.
 
 ## Images
 
@@ -79,9 +83,10 @@ A row that leads to more about what it names, with a chevron. It is how an iPhon
 .Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
 .Field { label: "Email", value: e.email.clone(), hint: "ada@example.com", kind: .Email }
 .Editor { label: "Notes", value: e.notes.clone() }
+.Editor { label: "Criteria", value: m.criteria.clone(), name: "criteria", draft: .Some(plasma.Msg { kind: DRAFT }) }
 ```
 
-A field is one line; an editor is several, such as notes or Markdown. A screen can have any number of them, each with its own name. `kind` says what is typed, which decides an iPhone's keyboard and what the system offers to fill in: `.Words`, `.Name`, `.Email`, `.Web` for addresses and code, which is the default, or `.Secret`, which hides it.
+A field is one line; an editor is several, in Markdown. A screen can have any number of them, each with its own name. `kind` says what is typed, which decides an iPhone's keyboard and what the system offers to fill in: `.Words`, `.Name`, `.Email`, `.Web` for addresses and code, which is the default, or `.Secret`, which hides it.
 
 What a field holds is read by its name when something is pressed: on a Mac with `plasma.mac.typed_in("Title")`, on an iPhone with `plasma.phone.typed_in(this, "Title")`. The tour says which fields a message needs, and reads them where it is drawn:
 
@@ -97,6 +102,17 @@ What somebody typed stays while the rest of the screen changes, such as when a s
 
 ![The tour's form on a Mac](shot:tour-form)
 ![The same form on an iPhone](shot:tour-iphone-form)
+
+## The editor
+
+The editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) to Apple's own text views: its toolbar, its keys on a Mac, text that looks like what it says while its signs stay visible, lists that go on by themselves, a preview, side by side, full screen, and a line that counts lines and words. Its rules are plain functions in [`core/edit.blood`](https://github.com/joe307bad/plasma/blob/main/core/edit.blood), such as `plasma.act(written, .Bold)`.
+
+- `name` says what is being written, when that is something the app keeps as it is typed. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is only what it began with. Give each text its own name. Without one the editor is like any other field. In a sheet on a Mac it can't fill the window, and the sheet is wider for it.
+- `draft` is sent each time there is something new to keep. Read it with `typed()`, store it, and say so with `autosaved()`, which puts the time below the editor. On a Mac the screen isn't drawn again for it.
+
+```blood
+if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
+```
 
 ## Menus and dates
 

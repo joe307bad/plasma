@@ -145,7 +145,7 @@ pub fn main() {
 }
 ```
 
-A screen can hold text and markdown, groups, rows and columns, buttons, fields and multi-line editors, links, meters, steps, pictures, video, tables with coloured dots, long lists with a search, charts and other drawings of the app's own, progress, and pages in sections. Slow work a screen asks for runs on another thread, so the screen goes on answering. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
+A screen can hold text and markdown, groups, rows and columns, buttons, fields and markdown editors, links, meters, steps, pictures, video, tables with coloured dots, long lists with a search, charts and other drawings of the app's own, progress, and pages in sections. Slow work a screen asks for runs on another thread, so the screen goes on answering. Around it: a sidebar with places, pull-down choices and a sort order, a toolbar with tabs, tools and the primary action, and Back and Forward.
 
 ## What the compiler refuses
 
@@ -204,6 +204,10 @@ Medians on GitHub's macOS 26 runner, for an app built with Plasma against apps A
 | Memory | 24.8 MB | 33.8 MB | 39.6 MB | 37.3 MB |
 
 These apps do more than a small Plasma app does. The comparison shows that Plasma adds little, not that it makes a better editor. The figures were measured with Garden for Mac; [`.garden/garden.toml`](.garden/garden.toml) now measures the tour.
+
+## Credits
+
+The markdown editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) by Jeroen Akkerman, after SimpleMDE by Sparksuite, under the [MIT License](LICENSE-EasyMDE).
 
 ## Project status
 

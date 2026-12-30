@@ -5,7 +5,7 @@ namespace plasma
 /// What choosing a menu item does: it sends a control's message, asking first if the control would;
 /// moves the keyboard to what is typed in or set, named by its label; or opens more items.
 @derive(Eq, Show)
-pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
+pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
 
 /// One menu item, or a menu with those `inside` it. `key` is pressed with Command; `on` shows a check mark.
 @derive(Eq, Show)
@@ -35,10 +35,24 @@ fn choice(c: Choice) -> Command {
     opens(c.label, all)
 }
 
+/// The links in what somebody wrote. One that changes its look halfway is still one link.
+fn addresses(all: Vec<Words>, mut out: Vec<Command>) {
+    let i: u64 = 0
+    while i < all.len() {
+        let (address, said) = (all[i].link.clone(), "")
+        while i < all.len() && all[i].link == address { said.push(all[i].text); i += 1 }
+        if address != "" { out.push(Command { title: "Open $said", act: .Browses { address } }) }
+    }
+}
+
 /// Adds an item for each control in `v`. Every case is here by name, so a new view can't be forgotten.
 fn controls(v: View, mut out: Vec<Command>) {
     match v {
-        .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Drawing { .. } | .Progress { .. } | .Divider | .Gap => {}
+        .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Drawing { .. } | .Progress { .. } | .Divider | .Gap | .Code { .. } => {}
+        .Rich { words, .. } => addresses(words, mut out)
+        .Item { words, .. } => addresses(words, mut out)
+        .Quoted { items } => for i in items { controls(i, mut out) }
+        .Grid { head, rows } => { for c in head { addresses(c, mut out) }; for r in rows { for c in r { addresses(c, mut out) } } }
         // Apple's player has keys of its own.
         .Video { .. } => {}
         .Row { items, .. } => for i in items { controls(i, mut out) }
@@ -181,4 +195,12 @@ test "a sheet's controls take the place of the screen's, and an alert waits for 
     assert paths(commands(s), "") == "Go\nGo/Back-\nGo/Forward-\nActions\nActions/Add\nActions/Cancel\nActions/Edit Guest\n"
     s.alert = .Some(Alert.tells("No name", "", Msg { kind: 4 }))
     assert paths(commands(s), "").contains("Actions/Add-")
+}
+
+test "a link in what somebody wrote has a menu item that opens it" {
+    let out: Vec<Command> = []
+    controls(markdown("See [the **whole** guide](https://example.com/a), but not `code`.\n\n- [One](https://example.com/b)\n\n> [Two](https://example.com/c)"), mut out)
+    let said: Vec<str> = []
+    for c in out { if c.act is .Browses { address } { said.push("${c.title}: $address") } }
+    assert said == ["Open the whole guide: https://example.com/a", "Open One: https://example.com/b", "Open Two: https://example.com/c"]
 }

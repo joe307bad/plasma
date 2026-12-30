@@ -74,6 +74,8 @@ Set these in the environment of a Mac app that a test starts, so somebody can go
 |---|---|
 | `PLASMA_BEHIND=1` | The window opens behind all others, with no icon in the Dock. The app never takes the keyboard, and opens no browser |
 | `PLASMA_TYPE=TEXT` | Fills in the screen's field, or searches its list |
+| `PLASMA_CLIPBOARD=NAME` | `plasma.mac.copy` uses a clipboard of this name, not the one somebody may be using |
+| `PLASMA_EDIT=STEPS` | Uses the editor, with `;;` between the steps: `type WORDS` (`\n` is Return), `key cmd+b`, `press Bold`, `select FROM TO`, `end`, and `message KIND ARG`, which a button of the page would send |
 | `PLASMA_PRESS=KIND` | Does what a button with that message kind would |
 | `PLASMA_PACE=1` | Says on stderr how long the app takes to answer an event, and how much of that is the screen thread's own work |
 | `PLASMA_SCROLL=1` | Scrolls the page's list from its first line to its last, ten lines a frame, and says how long the frames took |

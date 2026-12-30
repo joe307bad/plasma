@@ -1,0 +1,274 @@
+/// Markdown as views.
+namespace plasma
+
+/// Words that all look one way. With `link` they open that address.
+@derive(Eq, Show)
+pub struct Words { pub text: str, pub bold: bool = false, pub italic: bool = false, pub strike: bool = false, pub code: bool = false, pub link: str = "" }
+
+/// What stands before an item of a list.
+@derive(Copy, Eq, Show)
+pub enum Sign { Bullet, Number { n: u64 }, Box { done: bool } }
+/// How it is said and drawn as text.
+pub fn Sign.text(s: Sign) -> str { match s { .Bullet => "•", .Number { n } => "$n.", .Box { done } => if done { "Done:" } else { "To do:" } } }
+
+/// Markdown as views: headings, paragraphs, nested, numbered and check lists, quotes, code, tables,
+/// pictures and lines, with bold, italic, crossed out, code and links in them. A paragraph or an item
+/// goes on over the next lines, indented or not, until a blank line, a heading or another item.
+pub fn markdown(md: str) -> View { markdown_with(md, []) }
+
+/// The same, with where the pictures in it are on this device. One that isn't there yet is a link.
+pub fn markdown_with(md: str, pictures: Vec<(str, str)>) -> View {
+    let out = blocks(md, pictures)
+    if out.is_empty() { out.push(note("Nothing written yet")) }
+    .Column { items: out, space: .Snug }
+}
+
+/// The addresses of a text's pictures. Only encrypted ones: they are fetched without being asked for.
+pub fn pictures_in(md: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for l in lines_of(md) {
+        if l.block == .Code || l.block == .Fence { continue }
+        let line = md[l.from..l.to].clone()
+        for p in parts_of(line) {
+            if p.kind != .Image { continue }
+            let to = address_of(line, p)
+            let known = !to.starts_with("https://") || to.len() < 12
+            for x in out { if x == to { known = true } }
+            if !known { out.push(to) }
+        }
+    }
+    out
+}
+
+/// Where a link or a picture leads, without a title after it.
+fn address_of(l: str, p: Inline) -> str {
+    let inside = l[p.to - p.close + 2..p.to - 1].trim().clone()
+    let end = inside.find(" ") ?? inside.len()
+    inside[..end].clone().replace("<", "").clone().replace(">", "").clone()
+}
+/// Only what a browser should open: never a file or another app.
+fn leads_out(address: str) -> bool { address.starts_with("https://") || address.starts_with("http://") || address.starts_with("mailto:") }
+
+/// The words of a paragraph, without its signs.
+pub fn words_of(l: str) -> Vec<Words> {
+    let out: Vec<Words> = []
+    let parts = parts_of(l)
+    let cuts: Vec<u64> = [0, l.len()]
+    for p in parts { cuts.push(p.from); cuts.push(p.from + p.open); cuts.push(p.to - p.close); cuts.push(p.to) }
+    cuts.sort()
+    for c in 1..cuts.len() {
+        let (a, z) = (cuts[c - 1], cuts[c])
+        if a == z { continue }
+        let w = Words { text: "" }
+        let sign = false
+        for p in parts {
+            if a < p.from || z > p.to { continue }
+            if a < p.from + p.open || z > p.to - p.close { sign = true; break }
+            match p.kind {
+                .Strong => w.bold = true, .Emphasis => w.italic = true, .Strike => w.strike = true, .Code => w.code = true
+                .Address => w.link = l[p.from..p.to].clone()
+                .Link | .Image => { let to = address_of(l, p); if leads_out(to) { w.link = to } }
+            }
+        }
+        if sign { continue }
+        let part = l[a..z].clone()
+        w.text = if w.code { part.clone() } else { unescaped(part) }
+        out.push(w)
+    }
+    out
+}
+/// `\\*` is a star.
+fn unescaped(l: str) -> str {
+    if !l.contains("\\") { return l.clone() }
+    let out: str = ""
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < l.len() {
+        if l.byte(i) == 92 && i + 1 < l.len() && !word_byte(l, i + 1) && l.byte(i + 1) != 32 { out.push(l[from..i]); from = i + 1; i += 2 } else { i += 1 }
+    }
+    out.push(l[from..])
+    out
+}
+
+/// What is being read: a paragraph, or an item with its sign and depth.
+struct Open { words: str, sign: Option<Sign>, level: u64 }
+
+fn close(mut out: Vec<View>, mut o: Open, pictures: Vec<(str, str)>) {
+    if o.sign is .Some(s) { out.push(.Item { level: o.level, mark: s, words: words_of(o.words) }) } else if o.words != "" {
+        let parts = parts_of(o.words)
+        // A picture that stands alone is shown; one between words is a link.
+        if parts.len() == 1 && parts[0].kind == .Image && parts[0].from == 0 && parts[0].to == o.words.len() {
+            let (to, p) = (address_of(o.words, parts[0]), parts[0])
+            let said = o.words[p.open..p.to - p.close].clone()
+            let file: str = ""
+            for x in pictures { if x.0 == to { file = x.1.clone() } }
+            if file != "" { out.push(.Picture { file, spoken: .Says { text: if said == "" { "A picture" } else { said } } }) } else {
+                out.push(.Rich { words: [Words { text: "Picture: ${if said == "" { to } else { said }}", link: if leads_out(to) { to } else { "" } }], style: .Body, color: .Label })
+            }
+        } else { out.push(.Rich { words: words_of(o.words), style: .Body, color: .Label }) }
+    }
+    o = Open { words: "", sign: .None, level: 0 }
+}
+
+/// The cells of a table's line, or none if it isn't one.
+fn cells_of(l: str) -> Vec<str> {
+    let t = l.trim().clone()
+    if !t.contains("|") { return [] }
+    if t.starts_with("|") { t = t[1..].clone() }
+    if t.ends_with("|") && !t.ends_with("\\|") { t = t[..t.len() - 1].clone() }
+    let out: Vec<str> = []
+    let from: u64 = 0
+    let code = false
+    for i in 0..t.len() { let b = t.byte(i); if b == 96 { code = !code }; if b == 124 && !code && (i == 0 || t.byte(i - 1) != 92) { out.push(t[from..i].trim().clone()); from = i + 1 } }
+    out.push(t[from..].trim().clone())
+    out
+}
+/// The line under a table's names: dashes, with a colon for which side.
+fn is_ruled(l: str) -> bool {
+    let c = cells_of(l)
+    for x in c { if x == "" || !x.contains("-") || x.replace("-", "").replace(":", "") != "" { return false } }
+    c.len() > 0
+}
+
+fn blocks(md: str, pictures: Vec<(str, str)>) -> Vec<View> {
+    let out: Vec<View> = []
+    let all = lines_of(md)
+    let o = Open { words: "", sign: .None, level: 0 }
+    // How far each level of the list is indented.
+    let depths: Vec<u64> = []
+    let i: u64 = 0
+    while i < all.len() {
+        let l = all[i]
+        let line = md[l.from..l.to].clone()
+        let rest = line[l.indent + l.sign..].trim().clone()
+        i += 1
+        match l.block {
+            .Blank => close(mut out, mut o, pictures)
+            .Heading { level } => {
+                close(mut out, mut o, pictures)
+                depths.clear()
+                if rest != "" { out.push(.Rich { words: words_of(rest), style: if level == 1 { .Title2 } else if level == 2 { .Title3 } else { .Headline }, color: .Label }) }
+            }
+            .Rule => { close(mut out, mut o, pictures); depths.clear(); out.push(.Divider) }
+            .Fence => {
+                close(mut out, mut o, pictures)
+                let text: str = ""
+                let first = true
+                while i < all.len() && all[i].block == .Code {
+                    let c = md[all[i].from..all[i].to].clone()
+                    // As far in as its signs are, which an item's code is too.
+                    let less = std.num.min(l.indent, spaces(c, 0))
+                    if !first { text.push("\n") }
+                    text.push(c[less..])
+                    first = false
+                    i += 1
+                }
+                i += 1
+                out.push(.Code { text })
+            }
+            .Code => {}
+            .Quote => {
+                close(mut out, mut o, pictures)
+                depths.clear()
+                let inner = line[l.indent + l.sign..].clone()
+                while i < all.len() && (all[i].block == .Quote || all[i].block == .Plain) { let q = all[i]; inner.push("\n"); inner.push(md[q.from + (if q.block == .Quote { q.indent + q.sign } else { 0 })..q.to]); i += 1 }
+                let items = blocks(inner, pictures)
+                if items.len() > 0 { out.push(.Quoted { items }) }
+            }
+            .Bullet | .Number { .. } | .Check { .. } => {
+                close(mut out, mut o, pictures)
+                while depths.len() > 0 && depths[depths.len() - 1] > l.indent { depths.truncate(depths.len() - 1) }
+                if depths.is_empty() || depths[depths.len() - 1] < l.indent { depths.push(l.indent) }
+                o = Open { words: rest, sign: .Some(match l.block { .Number { n } => .Number { n }, .Check { done } => .Box { done }, _ => .Bullet }), level: depths.len() - 1 }
+            }
+            .Plain => {
+                let head = cells_of(line)
+                if o.words == "" && o.sign is .None && head.len() > 0 && i < all.len() && is_ruled(md[all[i].from..all[i].to]) && cells_of(md[all[i].from..all[i].to]).len() == head.len() {
+                    i += 1
+                    let names: Vec<Vec<Words>> = []
+                    for c in head { names.push(words_of(c)) }
+                    let rows: Vec<Vec<Vec<Words>>> = []
+                    while i < all.len() && all[i].block != .Blank {
+                        let c = cells_of(md[all[i].from..all[i].to])
+                        if c.is_empty() { break }
+                        let row: Vec<Vec<Words>> = []
+                        for k in 0..head.len() { row.push(if k < c.len() { words_of(c[k]) } else { [] }) }
+                        rows.push(row)
+                        i += 1
+                    }
+                    out.push(.Grid { head: names, rows })
+                    continue
+                }
+                if o.sign is .None && l.indent == 0 { depths.clear() }
+                o.words.push(if o.words == "" { rest } else { " $rest" })
+            }
+        }
+    }
+    close(mut out, mut o, pictures)
+    out
+}
+
+/// What some words say, without how they look.
+pub fn said(words: Vec<Words>) -> str { let out: str = ""; for w in words { out.push(w.text) }; out }
+
+/// What `markdown` shows, a line for each view: an item's sign and words with `|` between.
+fn as_lines(md: str) -> str { let out: Vec<str> = []; if markdown(md) is .Column { items, .. } { for v in items { out.push(line_for(v)) } }; let all: str = ""; for i in 0..out.len() { if i > 0 { all.push("\n") }; all.push(out[i]) }; all }
+fn line_for(v: View) -> str {
+    match v {
+        .Text { text, .. } => text.clone()
+        .Rich { words, .. } => said(words)
+        .Item { level, mark, words } => "${"  ".repeat(level)}${mark.text()}|${said(words)}"
+        .Code { text } => "code|${text.replace("\n", "/")}"
+        .Quoted { items } => { let t: str = "quote"; for i in items { t.push("|"); t.push(line_for(i)) }; t }
+        .Grid { head, rows } => { let t: str = "grid"; for h in head { t.push("|"); t.push(said(h)) }; for r in rows { t.push("/"); for c in r { t.push("|"); t.push(said(c)) } }; t }
+        .Divider => "-"
+        .Picture { file, .. } => "picture|$file"
+        _ => "?"
+    }
+}
+
+test "a list item that wraps stays one item" {
+    assert as_lines("- first words\n  more words") == "•|first words more words"
+    assert as_lines("1. one\n   goes on\n   and on\n2. two") == "1.|one goes on and on\n2.|two"
+    // Without the indent too, as Markdown has it.
+    assert as_lines("- first words\nmore words") == "•|first words more words"
+    // Emphasis may run over the end of a line.
+    assert as_lines("* a **bold\n  word** here") == "•|a bold word here"
+}
+
+test "a blank line, a heading or another item ends a list item" {
+    assert as_lines("- one\n  more\n\nA paragraph") == "•|one more\nA paragraph"
+    assert as_lines("- one\n  more\n## Next\nWords") == "•|one more\nNext\nWords"
+    assert as_lines("- one\n- two\n  more\n- three") == "•|one\n•|two more\n•|three"
+}
+
+test "paragraphs join their lines, and end at a list" {
+    assert as_lines("One\ntwo\n\nThree\n- item") == "One two\nThree\n•|item"
+    assert as_lines("") == "Nothing written yet"
+}
+
+test "lists nest, and have boxes" {
+    assert as_lines("- a\n  - b\n    1. c\n  - d\n- e") == "•|a\n  •|b\n    1.|c\n  •|d\n•|e"
+    assert as_lines("- [ ] a\n- [x] b") == "To do:|a\nDone:|b"
+}
+
+test "quotes, code, lines and tables" {
+    assert as_lines("> one\n> two\n>\n> - three\n\nout") == "quote|one two|•|three\nout"
+    assert as_lines("```sh\n# not a heading\n  in\n```\nafter") == "code|# not a heading/  in\nafter"
+    assert as_lines("a\n\n---\n\nb") == "a\n-\nb"
+    assert as_lines("| A | B |\n| - | :-: |\n| 1 | `x|y` |\n| 2 |\n\nend") == "grid|A|B/|1|x|y/|2|\nend"
+}
+
+test "words keep how they look, and only addresses for a browser are links" {
+    let w = words_of("so **very *much*** `a*b` [here](https://a.b \"title\") [bad](file:///etc) \\*")
+    assert said(w) == "so very much a*b here bad *"
+    assert w[1].bold && !w[1].italic && w[2].bold && w[2].italic && w[4].code
+    for x in w { if x.text == "here" { assert x.link == "https://a.b" }; if x.text == "bad" { assert x.link == "" } }
+}
+
+test "pictures show once they are here" {
+    let md = "Look:\n\n![a cat](https://a.b/cat.png)\n\n![](http://a.b/no.png)"
+    assert pictures_in(md) == ["https://a.b/cat.png"]
+    assert as_lines(md) == "Look:\nPicture: a cat\nPicture: http://a.b/no.png"
+    if markdown_with(md, [("https://a.b/cat.png", "/tmp/cat.png")]) is .Column { items, .. } { assert line_for(items[1]) == "picture|/tmp/cat.png" }
+}

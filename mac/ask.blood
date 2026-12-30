@@ -11,7 +11,7 @@ const SHEET: i64 = 8000000
 /// NSEventTypeKeyDown.
 const KEY_DOWN: u64 = 10
 
-fn pressables(queue: Obj, base: i64) -> Pressables needs { Kit } { Pressables { queue, base, buttons: [], fields: make(c"NSMutableDictionary"), old: .None, named: [] } }
+fn pressables(queue: Obj, base: i64) -> Pressables needs { Kit } { Pressables { queue, base, buttons: [], fields: make(c"NSMutableDictionary"), old: .None, named: [], held: make(c"NSMutableArray") } }
 
 /// A question on screen: its window and the one it hangs from, its buttons, what each sends, and the
 /// screen's alert if it is that.
@@ -110,6 +110,8 @@ fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<pl
 /// How wide a sheet is, and how tall what it asks may be before it scrolls.
 const SHEET_WIDTH: f64 = 460.0
 const SHEET_HEIGHT: f64 = 460.0
+/// With an editor in it: its tools have to fit, and its text beside the preview.
+const EDITOR_SHEET: f64 = 680.0
 
 /// Shows `next` over the window in place of `was`, or takes the sheet away.
 fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Sheet>, mut q: Pressables) needs { Kit } {
@@ -121,6 +123,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
             Kit.end_sheet(w.window, old)
             Kit.hide(old, .None)
             w.sheet = .None
+            forget_editors(mut w, mut q)
             for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
         }
         return
@@ -130,27 +133,27 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     if w.sheet is .Some(old) { if same { focus = focus_of(old, q) } }
     q.old = if same { .Some(q.fields) } else { .None }
     Kit.attach(app, Kit.sel(c"plasmaOldSheetFields"), q.old, 1)
+    if !same { forget_editors(mut w, mut q) }
     q.fields = make(c"NSMutableDictionary")
     q.buttons.clear()
     q.named.clear()
     q.later = []
     q.more = []
     q.covers = []
+    let asks: Vec<plasma.View> = []
+    for v in s.body() { asks.push(v.clone()) }
+    let body = stack(asks, true, 14.0, 0.0, mut q)
+    // Its height is that of all it holds, so nothing in it waits until somebody scrolls there.
+    build_all(mut q)
+    let wide = if q.editors.is_empty() { SHEET_WIDTH } else { EDITOR_SHEET }
     let all = make(c"NSStackView")
     Kit.set_way(all, 1)
     Kit.set_alignment(all, 5)
     Kit.set_spacing(all, 16.0)
     Kit.set_insets(all, Insets { top: 20.0, left: 20.0, bottom: 20.0, right: 20.0 })
-    Kit.set_active(Kit.exactly(Kit.width(all), SHEET_WIDTH), true)
+    Kit.set_active(Kit.exactly(Kit.width(all), wide), true)
     Kit.add_arranged(all, words(s.title(), .Title3, .Label, true))
-    let inner = SHEET_WIDTH - 40.0
-    let asks: Vec<plasma.View> = []
-    for v in s.body() { asks.push(v.clone()) }
-    let body = stack(asks, true, 14.0, 0.0, mut q)
-    // Its height is that of all it holds, so nothing in it waits until somebody scrolls there.
-    while q.more.len() > 0 { add_items(0, mut q) }
-    for r in std.mem.replace(mut q.later, []) { build_rows(r, mut q) }
-    add_covers(mut q)
+    let inner = wide - 40.0
     Kit.set_active(Kit.exactly(Kit.width(body), inner), true)
     let tall = Kit.fitting(body).height
     if tall > SHEET_HEIGHT {
@@ -182,7 +185,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
 
     let size = Kit.fitting(all)
     let sheet = w.sheet ?? {
-        let new = ours(Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: SHEET_WIDTH, height: size.height }, 1, 2, false))
+        let new = ours(Kit.init_window(Kit.alloc(class(c"NSWindow")), Rect { x: 0.0, y: 0.0, width: wide, height: size.height }, 1, 2, false))
         Kit.keep_when_closed(new, false)
         Kit.set_key_loop(new, true)
         new
@@ -195,7 +198,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     Kit.set_auto(all, false)
     Kit.add_view(holder, all)
     for (a, z) in [(Kit.top(all), Kit.top(holder)), (Kit.leading(all), Kit.leading(holder))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
-    Kit.set_size(sheet, Size { width: SHEET_WIDTH, height: size.height })
+    Kit.set_size(sheet, Size { width: wide, height: size.height })
     if w.sheet is .None {
         w.sheet = .Some(sheet)
         // The app keeps it for as long as it is up.
@@ -268,14 +271,17 @@ const STEP: f64 = 0.6
 /// - `choose MENU/ITEM` chooses from the menu bar, as in `choose Actions/Repeat/Daily`
 /// - `answer` and `cancel` press an alert's buttons
 /// - `size 720x200` makes the window that big, also smaller than a person can
-/// - `say FILE` writes what the screen is, what was typed, where the keyboard is and what the menus hold
+/// - `edit STEP` uses the editor, as in `edit press Bold`: see `edit_step`. With ` & ` between them, several are
+///   done before the app looks at anything else, like keys that waited in line while it was busy
+/// - `say FILE` writes what the screen is, what was typed, where the keyboard is, what is selected in the
+///   editors, whether the sidebar is there, how far the page is scrolled and what the menus hold
 fn asked_steps() -> Vec<str> needs { Kit } {
     let out: Vec<str> = []
     for s in (told("PLASMA_DO") ?? "").split(";") { if s.trim() != "" { out.push(s.trim().clone()) } }
     out
 }
 
-fn take_step(mut w: Window, s: plasma.Screen, step: str, p: Pressables, q: Pressables) needs { Kit } {
+fn take_step(mut w: Window, s: plasma.Screen, step: str, mut p: Pressables, mut q: Pressables) needs { Kit } {
     let (verb, rest) = halves(step, " ")
     let (label, value) = halves(rest, "=")
     let done = match verb {
@@ -292,10 +298,24 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, p: Pressables, q: Press
             let (x, y) = (std.num.parse_u32(wide) ?? 0, std.num.parse_u32(high) ?? 0)
             if x > 0 && y > 0 { Kit.set_size(w.window, Size { width: x.to_f64(), height: y.to_f64() }); true } else { false }
         }
+        "edit" => {
+            let known = true
+            for one in rest.split(" & ") {
+                let (what, _) = halves(one.trim(), " ")
+                match what { "type" | "key" | "press" | "select" | "end" => {}, _ => known = false }
+                if !known { break }
+                let _ = if w.sheet is .Some(_) { edit_step(one.trim(), mut q) } else { edit_step(one.trim(), mut p) }
+            }
+            known && (if w.sheet is .Some(_) { q.editors.len() } else { p.editors.len() }) > 0
+        }
         "say" => {
             let focus = focus_of(w.sheet ?? w.window, if w.sheet is .Some(_) { q } else { p })
             let out: str = "screen: $s\nkeyboard: ${match focus { .Some(f) => f.name.clone(), .None => "" }}\n"
             for n in p.named { if Kit.get(p.fields, str_of(n.name)) is .Some(box) { if !Kit.is_kind(box, class(c"NSDatePicker")) { out.push("typed ${n.name}: ${text_in(box)}\n") } } }
+            editor_lines(p, mut out)
+            editor_lines(q, mut out)
+            let y = std.num.max(Kit.bounds(Kit.clip_of(w.page)).y, 0.0).to_u64()
+            out.push("sidebar: ${if Kit.window_under(w.table) is .Some(_) && !Kit.is_collapsed(w.side) { "shown" } else { "away" }}\nscrolled: $y\n")
             menu_lines(w.bar, "", mut out)
             Kit.write_file(str_of(out), str_of(rest), true, 4, .None)
         }

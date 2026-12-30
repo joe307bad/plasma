@@ -37,7 +37,7 @@ The tour fills an iPad, with its places in a sidebar
     ${width}    ${height}=    Evaluate    $size.stdout.split()
     FOR    ${text}    IN    extra-small    large    accessibility-extra-extra-extra-large
         Should Match Regexp    ${r.stdout}    (?m)^${text}: the window is ${width} by ${height} points, its sidebar [1-9][0-9]+$
-        Should Contain    ${r.stdout}    ${text}: finished, 12 screens, 0 problems
+        Should Contain    ${r.stdout}    ${text}: finished, 13 screens, 0 problems
     END
     FOR    ${name}    IN    welcome    controls    table    sections    settings    toast    list    search    pictures    drawing    waiting
         File Should Exist    ${SHOTS}/tour-ipad-${name}.png

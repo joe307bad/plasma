@@ -4,6 +4,8 @@ namespace plasma.phone
 @derive(Copy) @repr(transparent) pub struct Obj { priv raw: u64 }
 @derive(Copy) @repr(transparent) pub struct Sel { priv raw: u64 }
 @derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
+/// Part of a text, in UTF-16 units.
+@derive(Copy) @repr(C) pub struct Stretch { at: u64, len: u64 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
 @derive(Copy) @repr(C) pub struct Insets { top: f64, leading: f64, bottom: f64, trailing: f64 }
 
@@ -336,6 +338,63 @@ pub extern service Kit {
     @objc("setOpacity:") fn set_opacity(l: Obj, n: f32)
     @objc("addSublayer:") fn add_layer(l: Obj, inner: Obj)
     @objc("setRemovedOnCompletion:") fn set_ends(a: Obj, yes: bool)
+
+    // The markdown editor.
+    @objc("systemFontOfSize:weight:") fn sized(c: Obj, points: f64, weight: f64) -> Obj
+    @objc("monospacedSystemFontOfSize:weight:") fn mono(c: Obj, points: f64, weight: f64) -> Obj
+    @objc("fontDescriptor") fn descriptor(f: Obj) -> Obj
+    @objc("fontDescriptorWithSymbolicTraits:") fn with_traits(d: Obj, traits: u32) -> Option<Obj>
+    @objc("fontWithDescriptor:size:") fn font_of(c: Obj, d: Obj, points: f64) -> Obj
+    @objc("pointSize") fn points(f: Obj) -> f64
+    @objc("initWithString:attributes:") fn init_styled(o: Obj, text: Obj, how: Obj) -> Obj
+    @objc("appendAttributedString:") fn append(o: Obj, more: Obj)
+    @objc("setObject:forKey:") fn put(d: Obj, o: Obj, key: Obj)
+    @objc("removeObjectForKey:") fn drop_key(d: Obj, key: Obj)
+    @objc("removeObjectAtIndex:") fn remove_at(a: Obj, i: u64)
+    @objc("setAttributedText:") fn set_rich(o: Obj, text: Obj)
+    @objc("setAttributedTitle:") fn set_rich_title(look: Obj, text: Obj)
+    @objc("configurationWithPointSize:") fn symbol_points(c: Obj, points: f64) -> Obj
+    @objc("quaternarySystemFillColor") fn color_fill(c: Obj) -> Obj
+    @objc("linkColor") fn color_link(c: Obj) -> Obj
+    @objc("setEditable:") fn set_editable(t: Obj, yes: bool)
+    @objc("setScrollEnabled:") fn set_scrolls(t: Obj, yes: bool)
+    @objc("setTextContainerInset:") fn set_text_inset(t: Obj, move by: Insets)
+    @objc("textContainer") fn container(t: Obj) -> Obj
+    @objc("setLineFragmentPadding:") fn set_padding(c: Obj, points: f64)
+    @objc("setTextAlignment:") fn set_text_side(l: Obj, side: i64)
+    @objc("setDistribution:") fn set_distribution(s: Obj, how: i64)
+    @objc("setHidden:") fn set_hidden(v: Obj, yes: bool)
+    @objc("setSelected:") fn set_chosen(b: Obj, yes: bool)
+    @objc("setShowsHorizontalScrollIndicator:") fn set_side_bar(s: Obj, yes: bool)
+    @objc("setSmartQuotesType:") fn set_smart_quotes(t: Obj, kind: i64)
+    @objc("setSmartDashesType:") fn set_smart_dashes(t: Obj, kind: i64)
+    @objc("setSpellCheckingType:") fn set_spelling(t: Obj, kind: i64)
+    @objc("setDelegate:") fn set_delegate_none(t: Obj, d: Option<Obj>)
+    @objc("selectedRange") fn selected(t: Obj) -> Stretch
+    @objc("setSelectedRange:") fn select_text(t: Obj, move at: Stretch)
+    @objc("scrollRangeToVisible:") fn reveal(t: Obj, move at: Stretch)
+    @objc("markedTextRange") fn composing(t: Obj) -> Option<Obj>
+    @objc("beginningOfDocument") fn first_place(t: Obj) -> Obj
+    @objc("positionFromPosition:offset:") fn place(t: Obj, from: Obj, by: i64) -> Option<Obj>
+    @objc("textRangeFromPosition:toPosition:") fn span(t: Obj, a: Obj, z: Obj) -> Option<Obj>
+    @objc("replaceRange:withText:") fn replace(t: Obj, r: Obj, with: Obj)
+    @objc("insertText:") fn insert(t: Obj, text: Obj)
+    @objc("undoManager") fn undoer(t: Obj) -> Option<Obj>
+    @objc("undo") fn undo(m: Obj)
+    @objc("redo") fn redo(m: Obj)
+    @objc("canUndo") fn can_undo(m: Obj) -> bool
+    @objc("canRedo") fn can_redo(m: Obj) -> bool
+    @objc("textStorage") fn storage(t: Obj) -> Obj
+    @objc("beginEditing") fn begin(s: Obj)
+    @objc("endEditing") fn end(s: Obj)
+    @objc("setAttributes:range:") fn set_look(s: Obj, how: Obj, move at: Stretch)
+    @objc("setTypingAttributes:") fn set_typing(t: Obj, how: Obj)
+    @objc("setAccessibilityViewIsModal:") fn set_modal(v: Obj, yes: bool)
+    @objc("scrollRectToVisible:animated:") fn show_part(s: Obj, move r: Rect, moving: bool)
+    @objc("frame") fn place_of(v: Obj) -> Rect
+    @objc("becomeFirstResponder") fn take_focus(v: Obj) -> bool
+    @objc("date") fn now(c: Obj) -> Obj
+    @objc("localizedStringFromDate:dateStyle:timeStyle:") fn clock(c: Obj, at: Obj, day: u64, time: u64) -> Obj
     @objc("initWithCustomView:") fn init_bar_view(i: Obj, v: Obj) -> Obj
     @objc("setUserInteractionEnabled:") fn set_touchable(v: Obj, yes: bool)
     @objc("contentOffset") fn scrolled(s: Obj) -> Size
@@ -386,15 +445,12 @@ pub extern service Kit {
     @objc("setSearchController:") fn set_search(i: Obj, s: Option<Obj>)
     @objc("setHidesSearchBarWhenScrolling:") fn set_search_hides(i: Obj, yes: bool)
     @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
-    @objc("setObject:forKey:") fn put(d: Obj, o: Obj, key: Obj)
-    @objc("initWithString:attributes:") fn init_styled(o: Obj, text: Obj, how: Obj) -> Obj
     @objc("preferredContentSizeCategory") fn text_size(app: Obj) -> Obj
     @objc("traitCollectionWithPreferredContentSizeCategory:") fn traits_at(c: Obj, size: Obj) -> Obj
     @objc("preferredFontForTextStyle:compatibleWithTraitCollection:") fn font_at(c: Obj, style: Obj, traits: Obj) -> Obj
     @objc("respondsToSelector:") fn responds(o: Obj, s: Sel) -> bool
     @objc("allKeys") fn keys(d: Obj) -> Obj
     @objc("isFirstResponder") fn has_focus(v: Obj) -> bool
-    @objc("becomeFirstResponder") fn take_focus(v: Obj) -> bool
     @objc("setSecureTextEntry:") fn set_secret(f: Obj, yes: bool)
     @objc("setTextContentType:") fn set_offers(f: Obj, kind: Obj)
     @objc("keyboardLayoutGuide") fn keyboard_edge(v: Obj) -> Obj

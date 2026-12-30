@@ -14,6 +14,7 @@ pub struct Screen {
     pub title: str
     pub subtitle: str = ""
     pub title_in_bar: bool = false
+    pub title_in_page: bool = false
     pub at: str = ""
     pub tabs: Vec<Tab> = []
     pub tab: u64 = 0
@@ -93,7 +94,12 @@ pub enum View {
     Video { file: str, spoken: Spoken }
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
-    Editor { label: str, value: str }
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
+    Rich { words: Vec<Words>, style: TextStyle, color: Color }
+    Item { level: u64, mark: Sign, words: Vec<Words> }
+    Code { text: str }
+    Quoted { items: Vec<View> }
+    Grid { head: Vec<Vec<Words>>, rows: Vec<Vec<Vec<Words>>> }
     Switch { label: str, on: bool, message: Msg }
     Segments { label: str, options: Vec<str>, chosen: u64, message: Msg }
     Menu { label: str, options: Vec<str>, chosen: u64, message: Msg }
@@ -108,6 +114,8 @@ pub enum View {
     Divider
     Gap
 }
+pub struct Words { pub text: str, pub bold: bool = false, pub italic: bool = false, pub strike: bool = false, pub code: bool = false, pub link: str = "" }
+pub enum Sign { Bullet, Number { n: u64 }, Box { done: bool } }
 pub struct Toggle { title: str, on: bool, message: Msg, caret: Option<bool> = .None, apart: bool = false }
 pub enum Typing { Words, Name, Email, Web, Secret }
 ```
@@ -117,6 +125,8 @@ pub enum Typing { Words, Name, Email, Web, Secret }
 | `plasma.text(words, style)` | `.Text` in the label colour |
 | `plasma.note(words)` | `.Text` in `.Callout` and `.Secondary` |
 | `plasma.markdown(md)` | Markdown as a column of views |
+| `plasma.markdown_with(md, pictures)` | The same, with its pictures: `(address, file)` for each that is on this device |
+| `plasma.pictures_in(md)` | The `https` addresses of a text's pictures |
 
 ### Sheet, Alert and Day
 
@@ -134,7 +144,7 @@ pub enum Typing { Words, Name, Email, Web, Secret }
 
 ```blood
 pub fn commands(s: Screen) -> Vec<Command>
-pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens }
+pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
 pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
 ```
 
@@ -171,6 +181,18 @@ pub fn is_title_case(text: str) -> bool
 
 The rules are listed in [Guidelines](/guidelines/#checked-in-tests).
 
+### Writing
+
+What the editor does with text. A `Written` is a text and what is selected in it, in bytes.
+
+| Function | Returns |
+|---|---|
+| `act(typing, act)` | The text after a tool such as `.Bold` or `.Checks` was used |
+| `heading_to(typing, level)` | The selected lines as headings of one size |
+| `enter(typing)`, `tabbed(typing, back)` | The text after Return, or Tab in a list |
+| `acts_on(typing)`, `counts(typing)` | Which tools the cursor is inside of; lines, words, line and column |
+| `runs_of(text)` | How each stretch of the text looks |
+
 ### Tokens
 
 `Color`, `TextStyle`, `Space` and `Symbol`, with `Space.points()` and `Symbol.name()`. See [Tokens](/tokens/).
@@ -185,6 +207,7 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 | `typed_in(label)` | What the field or editor of that name holds |
 | `typed()` | What the screen's one field or editor holds |
 | `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
+| `autosaved()` | Says below the editor that its text is kept, with the time |
 | `opened_link()` | The link that opened the app, once |
 | `browse(page)` | Opens a web page |
 | `app_folder()` | The bundle's resources folder |
@@ -211,6 +234,8 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `chosen_row(table, path)`, `row_message(screen, i)` | Which row of the first list was chosen, and its message |
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
 | `typed_in(this, label)`, `typed(this)` | What the field of that name holds, or the screen's one field |
+| `typing(this)` | The `name` of the editor that shows, or nothing |
+| `autosaved(this)` | Says below the editor that its text is kept, with the time |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
 | `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |

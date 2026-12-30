@@ -99,6 +99,8 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_choose(s, Kit.sel(c"scene:openURLContexts:"), c.linked, c"v@:@@")
         let _ = Kit.add_press(s, Kit.sel(c"sceneWillEnterForeground:"), Kit.awake_cb(), c"v@:@")
         let _ = Kit.add_press(s, Kit.sel(c"plasmaPress:"), c.pressed, c"v@:@")
+        // Typing in an editor comes back the same way, and `message_of` says what it means.
+        for change in [c"textViewDidChange:", c"textViewDidChangeSelection:"] { let _ = Kit.add_press(s, Kit.sel(change), c.pressed, c"v@:@") }
         // A page that scrolls may need more of its lines: `message_of` adds them.
         let _ = Kit.add_press(s, Kit.sel(c"scrollViewDidScroll:"), c.pressed, c"v@:@")
         if c.worked is .Some(f) { let _ = Kit.add_press(s, Kit.sel(c"plasmaBeside:"), f, c"v@:@") }
@@ -177,6 +179,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"NSArray")) { return .Some(unpacked(Kit.at(control, 0))) }
     // A screen that opened a moment ago, or is scrolled, with lines left to make.
     if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
+    // An editor's text view, which scrolls too, or a test's next step in one.
+    if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
         if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {} }
@@ -189,6 +193,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
         // One that was drawn again since isn't there any more.
         if Kit.window(open) is .Some(_) { Kit.slide_to(open, Size { width: 0.0, height: 0.0 }, true); return .None }
     }
+    if edited(this, control) is .Some(m) { return m }
     if toast_message(this, control) is .Some(m) { return .Some(m) }
     // Of the sheet, or the screen on top: the ones below keep theirs for when it is left.
     let all = Kit.attached(on_top(this) ?? return .None, Kit.sel(c"plasmaMessages")) ?? return .None
@@ -231,13 +236,15 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
     let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
+    if keeps { begin_editors(c) } else { change_editors(c, told(Kit.attached(c, Kit.sel(c"plasmaDraft"))).ends_with(" ${s.draft}")) }
     let fields = make(c"NSMutableDictionary")
-    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary") }
+    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c }
     Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
-    Kit.set_title(item, str_of(s.title))
-    if s.subtitle != "" { Kit.set_subtitle(item, str_of(s.subtitle)) }
+    let whole = s.title_in_page && s.subtitle != ""
+    Kit.set_title(item, str_of(if whole { s.subtitle } else { s.title }))
+    if s.subtitle != "" && !whole { Kit.set_subtitle(item, str_of(s.subtitle)) }
     let buttons = make(c"NSMutableArray")
     for b in s.primary() { Kit.push(buttons, bar_button(b, true, p)) }
     for b in s.tools { Kit.push(buttons, bar_button(b, false, p)) }
@@ -265,7 +272,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     }
     Kit.set_buttons(item, buttons)
     let page = Kit.view(c)
-    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); return }
+    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); end_editors(c); return }
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Spot> = .None
     let typing = if before is .Some(all) { label_in_use(all) } else { "" }
@@ -287,6 +294,12 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.use_margins(body, true)
     Kit.set_margins(body, Insets { top: 16.0, leading: 20.0, bottom: 32.0, trailing: 20.0 })
     Kit.attach(c, Kit.sel(c"plasmaStack"), .Some(body), 1)
+    if s.title_in_page {
+        let name = words(s.title, .Title2, .Label)
+        Kit.set_traits(name, 65536)
+        Kit.add_arranged(body, name)
+        Kit.set_space_after(body, 12.0, name)
+    }
     for v in s.body {
         let part = make(c"NSMutableArray")
         Kit.push(part, draw(v, p))
@@ -308,6 +321,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
     }
     Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
+    end_editors(c)
     // As much as fills the screen, before it shows.
     let more = Kit.count(parts) > 0
     for _ in 0..FIRST_PARTS { add_part(c) }
@@ -318,9 +332,11 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         put_back(scroll, was)
     }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
-        // It takes the keyboard only once it is on the page.
-        while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) }
-        let _ = Kit.take_focus(box)
+        // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
+        if !Kit.has_focus(box) {
+            while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) }
+            let _ = Kit.take_focus(box)
+        }
     } }
     if more { grow_soon(this, c) }
 }
@@ -594,7 +610,11 @@ pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.de
 /// Fills in the field that `typed` reads, on the sheet if there is one, or else on the screen on top.
 fn type_as_asked(this: Obj, text: Obj) needs { Kit } {
     let fields = Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaFields")) ?? return
-    if Kit.get(fields, str_of("")) is .Some(box) { Kit.set_text(box, text) }
+    if Kit.get(fields, str_of("")) is .Some(box) {
+        Kit.set_text(box, text)
+        // UIKit tells an editor only of what a person types: its look and its counts follow here.
+        if Kit.attached(box, Kit.sel(c"plasmaOf")) is .Some(e) { let _ = look_after(e) }
+    }
 }
 /// The same with `-PlasmaType`'s text, while clicks are timed.
 fn fill_field(this: Obj) needs { Kit } {
@@ -619,4 +639,5 @@ pub fn act_as_asked(this: Obj) needs { Kit } {
     click_soon(this, 0)
     let kind = Kit.integer(all, str_of("PlasmaPress"))
     if kind > 0 { soon(this, plasma.Msg { kind: kind.to_u32() }) }
+    begin_steps(this)
 }

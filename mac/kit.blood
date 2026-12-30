@@ -158,6 +158,7 @@ pub extern service Kit {
     @objc("stringValue") fn value_of(o: Obj) -> Obj
     @objc("sharedWorkspace") fn workspace(c: Obj) -> Obj
     @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
+    @objc("pasteboardWithName:") fn clipboard_named(c: Obj, name: Obj) -> Obj
     @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
     @objc("clearContents") fn empty(b: Obj) -> i64
     @objc("setString:forType:") fn put_text(b: Obj, text: Obj, kind: Obj) -> bool
@@ -365,6 +366,7 @@ pub extern service Kit {
     @objc("sendAction:to:") fn send(c: Obj, action: Sel, target: Obj) -> bool
     @objc("removeAllItems") fn empty_menu(m: Obj)
     @objc("setAutoenablesItems:") fn set_autoenables(m: Obj, yes: bool)
+    @objc("removeObjectIdenticalTo:") fn drop_same(a: Obj, o: Obj)
     @objc("removeItem:") fn remove_item(m: Obj, i: Obj)
     @objc("insertItem:atIndex:") fn insert_item(m: Obj, i: Obj, at: i64)
     @objc("numberOfItems") fn item_count(m: Obj) -> i64
@@ -379,6 +381,66 @@ pub extern service Kit {
     @objc("layout") fn lay_out_alert(a: Obj)
     @objc("fittingSize") fn fitting(v: Obj) -> Size
     @objc("writeToFile:atomically:encoding:error:") fn write_file(s: Obj, path: Obj, whole: bool, encoding: u64, error: Option<Obj>) -> bool
+
+    // The markdown editor.
+    @objc("setKeyEquivalentModifierMask:") fn set_key_mods(b: Obj, mods: u64)
+    @objc("setAlphaValue:") fn set_alpha(v: Obj, a: f64)
+    @objc("setEditable:") fn set_editable(t: Obj, yes: bool)
+    @objc("textContainer") fn container(t: Obj) -> Obj
+    @objc("setLineFragmentPadding:") fn set_padding(c: Obj, points: f64)
+    @objc("setVerticallyResizable:") fn set_grows(t: Obj, yes: bool)
+    @objc("setAttributedString:") fn set_styled(s: Obj, text: Obj)
+    @objc("setButtonType:") fn set_button_type(b: Obj, kind: u64)
+    @objc("setShowsBorderOnlyWhileMouseInside:") fn set_edge_on_point(b: Obj, yes: bool)
+    @objc("setContentViewMargins:") fn set_box_margins(b: Obj, move by: Size)
+    @objc("subviews") fn children(v: Obj) -> Obj
+    @objc("charactersIgnoringModifiers") fn plain_chars(e: Obj) -> Obj
+    @objc("accessibilityLabel") fn spoken_of(v: Obj) -> Obj
+    @objc("setBorderColor:") fn set_edge(b: Obj, c: Obj)
+    @objc("separatorColor") fn color_line(c: Obj) -> Obj
+    @objc("quaternaryLabelColor") fn color_fill(c: Obj) -> Obj
+    @objc("textBackgroundColor") fn color_paper(c: Obj) -> Obj
+    @objc("windowBackgroundColor") fn color_window(c: Obj) -> Obj
+    @objc("linkColor") fn color_link(c: Obj) -> Obj
+    @objc("systemFontOfSize:weight:") fn sized(c: Obj, points: f64, weight: f64) -> Obj
+    @objc("monospacedSystemFontOfSize:weight:") fn mono(c: Obj, points: f64, weight: f64) -> Obj
+    @objc("sharedFontManager") fn fonts(c: Obj) -> Obj
+    @objc("convertFont:toHaveTrait:") fn with_trait(m: Obj, f: Obj, trait_: u64) -> Obj
+    @objc("pointSize") fn points(f: Obj) -> f64
+    @objc("textStorage") fn storage(t: Obj) -> Obj
+    @objc("beginEditing") fn begin(s: Obj)
+    @objc("endEditing") fn end(s: Obj)
+    @objc("setAttributes:range:") fn set_look(s: Obj, how: Obj, move at: Span)
+    @objc("setTypingAttributes:") fn set_typing(t: Obj, how: Obj)
+    @objc("replaceCharactersInRange:withString:") fn replace(s: Obj, move at: Span, with: Obj)
+    @objc("shouldChangeTextInRange:replacementString:") fn may_change(t: Obj, move at: Span, with: Obj) -> bool
+    @objc("didChangeText") fn changed(t: Obj)
+    @objc("breakUndoCoalescing") fn break_undo(t: Obj)
+    @objc("undoManager") fn undoer(t: Obj) -> Option<Obj>
+    @objc("undo") fn undo(m: Obj)
+    @objc("groupingLevel") fn undo_level(m: Obj) -> i64
+    @objc("currentRunLoop") fn run_loop(c: Obj) -> Obj
+    @objc("runMode:beforeDate:") fn run_once(l: Obj, mode: Obj, until: Obj) -> bool
+    @objc("isCollapsed") fn is_collapsed(item: Obj) -> bool
+    @objc("redo") fn redo(m: Obj)
+    @objc("canUndo") fn can_undo(m: Obj) -> bool
+    @objc("canRedo") fn can_redo(m: Obj) -> bool
+    @objc("selectedRange") fn selected(t: Obj) -> Span
+    @objc("setSelectedRange:") fn select(t: Obj, move at: Span)
+    @objc("scrollRangeToVisible:") fn reveal_text(t: Obj, move at: Span)
+    @objc("hasMarkedText") fn composing(t: Obj) -> bool
+    @objc("insertText:replacementRange:") fn insert(t: Obj, text: Obj, move at: Span)
+    @objc("setTextContainerInset:") fn set_text_inset(t: Obj, move by: Size)
+    @objc("setContinuousSpellCheckingEnabled:") fn set_spelling(t: Obj, yes: bool)
+    @objc("setAutomaticQuoteSubstitutionEnabled:") fn set_smart_quotes(t: Obj, yes: bool)
+    @objc("setAutomaticDashSubstitutionEnabled:") fn set_smart_dashes(t: Obj, yes: bool)
+    @objc("setAutomaticTextReplacementEnabled:") fn set_replacing(t: Obj, yes: bool)
+    @objc("setAllowsEditingTextAttributes:") fn set_links_open(o: Obj, yes: bool)
+    @objc("window") fn window_under(v: Obj) -> Option<Obj>
+    @objc("keyCode") fn key_code(e: Obj) -> u16
+    @objc("modifierFlags") fn mods(e: Obj) -> u64
+    @objc("date") fn now(c: Obj) -> Obj
+    @objc("localizedStringFromDate:dateStyle:timeStyle:") fn clock_text(c: Obj, at: Obj, day: u64, time: u64) -> Obj
 }
 /// An `NSRange`.
 @derive(Copy) @repr(C) pub struct Span { from: u64, count: u64 }

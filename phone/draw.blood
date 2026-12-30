@@ -6,8 +6,9 @@ namespace plasma.phone
 /// `later` holds the lines of tables that aren't made yet: see `grow`.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
+/// `screen` is the view controller being filled.
 /// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
-struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj }
+struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -97,11 +98,6 @@ fn words(text: str, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { 
     l
 }
 
-/// The mark that `plasma.markdown` puts before a list item: at most "999.".
-fn is_mark(v: plasma.View) -> bool { match v { .Text { text, color, .. } => color == .Secondary && (text == "•" || text.len() <= 4 && text.ends_with(".")), _ => false } }
-/// Lines up what is in a row by the first line of its texts.
-const FIRST_LINE: i64 = 2
-
 fn line(vertical: bool, space: f64) -> Obj needs { Kit } {
     let s = make(c"UIStackView")
     Kit.set_axis(s, if vertical { 1 } else { 0 })
@@ -139,6 +135,10 @@ fn typable(box: Obj, label: str, value: str, p: Pressables) needs { Kit } {
         }
     } }
     Kit.set_text(box, str_of(shown))
+    known_as(box, label, value, p)
+}
+/// Keeps what can be typed in by its name, with what the app gave it.
+fn known_as(box: Obj, label: str, value: str, p: Pressables) needs { Kit } {
     Kit.set_spoken(box, .Some(str_of(label)))
     Kit.attach(box, Kit.sel(c"plasmaGiven"), .Some(str_of(value)), 1)
     Kit.put(p.fields, box, str_of(label))
@@ -403,7 +403,7 @@ fn slides(v: Obj, pressed: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj nee
 fn grow(this: Obj, c: Obj, most: u64) -> bool needs { Kit } {
     let later = Kit.attached(c, Kit.sel(c"plasmaLater")) ?? return false
     let parts = Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return false
-    let p = Pressables { target: this, messages: Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return false, moving: Kit.attached(c, Kit.sel(c"plasmaMoving")) ?? return false, later, fields: Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return false, old: .None, asks: Kit.attached(c, Kit.sel(c"plasmaChoices")) ?? return false }
+    let p = Pressables { target: this, messages: Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return false, moving: Kit.attached(c, Kit.sel(c"plasmaMoving")) ?? return false, later, fields: Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return false, old: .None, asks: Kit.attached(c, Kit.sel(c"plasmaChoices")) ?? return false, screen: c }
     if lines_next(c) { for _ in 0..most { if !lines_next(c) { break }; add_line(Kit.at(later, 0), p); Kit.drop_at(later, 0) } } else { add_part(c) }
     Kit.count(later) + Kit.count(parts) > 0
 }
@@ -445,15 +445,6 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             // Two texts side by side don't fit a phone, least of all at large sizes.
             let texts: Option<Obj> = .None
             for i in items {
-                // But a list item's mark, a bullet or a number, stays before its text.
-                if texts is .None && items.len() == 2 && is_mark(i) {
-                    let mark = draw(i, p)
-                    Kit.set_hug(mark, 1000.0, 0)
-                    Kit.set_resist(mark, 1000.0, 0)
-                    Kit.set_alignment(row, FIRST_LINE)
-                    Kit.add_arranged(row, mark)
-                    continue
-                }
                 if is_text(i) {
                     let column = texts ?? { let c = line(true, 2.0); Kit.add_arranged(row, c); c }
                     texts = .Some(column)
@@ -561,21 +552,12 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             for v in body { all.push(v.clone()) }
             draw(.Column { items: all, space: .Regular }, p)
         }
-        .Editor { label, value } => {
-            let all = line(true, 6.0)
-            Kit.add_arranged(all, words(label, .Callout, .Secondary))
-            let box = make(c"UITextView")
-            Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            typable(box, label, value, p)
-            Kit.set_scales(box, true)
-            // An edge like a field's: without it nothing says where to type.
-            Kit.set_line(Kit.layer(box), 1.0)
-            Kit.set_line_color(Kit.layer(box), Kit.cg_color(Kit.color_line(class(c"UIColor"))))
-            Kit.set_radius(Kit.layer(box), 6.0)
-            Kit.set_active(Kit.exactly(Kit.height(box), 220.0), true)
-            Kit.add_arranged(all, box)
-            all
-        }
+        .Editor { label, value, name, draft, pictures } => editor(label, name, value, draft, pictures, p)
+        .Rich { words: all, style, color: tone } => rich(all, style, tone)
+        .Item { level, mark, words: all } => item(level, mark, all)
+        .Code { text } => code_block(text)
+        .Quoted { items } => quoted(items, p)
+        .Grid { head, rows } => grid(head, rows, p)
         .Table { columns, lines, .. } => {
             // No room for columns: a list of rows in a card, each with its dots at the end.
             if lines.is_empty() { return words("Nothing to show", .Callout, .Secondary) }

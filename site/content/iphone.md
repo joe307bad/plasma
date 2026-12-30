@@ -114,6 +114,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
 | `-PlasmaChoose LABEL/NUMBER` | `plasma.phone.act_as_asked(this)` | Chooses an option, from 0, of the menu with that name. With only a name, presses the button that asks first |
+| `-PlasmaEdit STEPS` | `plasma.phone.act_as_asked(this)` | Uses the editor, as `PLASMA_EDIT` does [on a Mac](/testing/), but for `key` |
 
 `phone/photograph.sh` uses them to open and photograph every screen, on an iPhone or, with `DEVICE=ipad`, on an iPad. See [Testing](/testing/).
 
