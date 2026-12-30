@@ -199,6 +199,13 @@ fn now_in(e: Editor) -> plasma.Written needs { Kit } {
     plasma.Written { text, from, to }
 }
 
+/// What comes next can be undone by itself. AppKit ends a step only when the app is idle: keys that
+/// wait in line behind a busy app would become one step, or their Undo would do nothing.
+fn apart(e: Editor) needs { Kit } {
+    Kit.break_undo(e.view)
+    if Kit.undoer(e.view) is .Some(u) { while Kit.undo_level(u) > 0 { Kit.end_undo_step(u) } }
+}
+
 /// Makes the text what it should be now, as one step that can be undone.
 fn put_in(e: Editor, next: plasma.Written) needs { Kit } {
     let was = text_of(e)
@@ -206,11 +213,11 @@ fn put_in(e: Editor, next: plasma.Written) needs { Kit } {
         let (from, to, with) = plasma.difference(was, next.text)
         let at = plasma.units(was, from)
         let (len, said) = (plasma.units(was, to) - at, str_of(with))
-        Kit.break_undo(e.view)
+        apart(e)
         if !Kit.may_change(e.view, Span { from: at, count: len }, said) { return }
         Kit.replace(Kit.storage(e.view), Span { from: at, count: len }, said)
         Kit.changed(e.view)
-        Kit.break_undo(e.view)
+        apart(e)
     }
     let at = plasma.units(next.text, next.from)
     let len = plasma.units(next.text, next.to) - at
@@ -227,8 +234,8 @@ fn use_tool(mut e: Editor, a: plasma.Edit) needs { Kit } {
         .Full => if !e.in_sheet { e.full = !e.full; if !e.full { e.side = false }; e.focus = !e.previewing }
         .Guide => browse(plasma.GUIDE)
         .More => {}
-        .Undo => if !e.previewing { if Kit.undoer(e.view) is .Some(u) { if Kit.can_undo(u) { Kit.undo(u) } } }
-        .Redo => if !e.previewing { if Kit.undoer(e.view) is .Some(u) { if Kit.can_redo(u) { Kit.redo(u) } } }
+        .Undo => if !e.previewing { apart(e); if Kit.undoer(e.view) is .Some(u) { if Kit.can_undo(u) { Kit.undo(u) } } }
+        .Redo => if !e.previewing { apart(e); if Kit.undoer(e.view) is .Some(u) { if Kit.can_redo(u) { Kit.redo(u) } } }
         _ => if !e.previewing { put_in(e, plasma.act(now_in(e), a)); e.focus = true }
     }
 }
