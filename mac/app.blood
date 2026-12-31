@@ -226,10 +226,8 @@ fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) ->
 /// Gives the window the sidebar and toolbar that `s` asks for.
 fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
     let side = s.places.len() > 0 || s.choices.len() > 0 || s.order is .Some(_)
-    if side != w.has_side {
-        w.has_side = side
-        if w.has_side { Kit.insert_split(w.split, w.side, 0) } else { Kit.remove_split(w.split, w.side) }
-    }
+    // It goes before the rest and comes after it: rows that change while it is away are laid out once.
+    if w.has_side && !side { w.has_side = false; Kit.remove_split(w.split, w.side) }
     let choices = "${s.choices} ${s.order}"
     if choices != w.choices {
         w.choices = choices
@@ -281,6 +279,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         fill_sidebar(w.delegate, s)
         Kit.reload(w.table)
     }
+    if side && !w.has_side { w.has_side = true; Kit.insert_split(w.split, w.side, 0) }
     let (wanted, ends) = (tools_of(s), ends_of(s))
     if wanted == w.tools {
         if ends != w.ends { w.ends = ends; if w.toolbar is .Some(b) { change_ends(w, b, s, mut p); w.fixed = p.buttons.len() } }
@@ -431,12 +430,14 @@ fn extend(mut w: Window, s: plasma.Screen, body: Obj, near: f64, mut p: Pressabl
         Kit.lay_out(w.page)
         let seen = Kit.bounds(Kit.clip_of(w.page))
         let (from, to) = (seen.y - near, seen.y + seen.height + near)
-        let wanted: Option<u64> = .None
-        for i in 0..p.later.len() {
-            let at = Kit.in_view(p.later[i].table, p.later[i].place(), .Some(w.page))
-            if at.y < to && at.y + at.height > from { wanted = .Some(i); break }
+        // A table has its height already, so no line moves another: all that are wanted come at once.
+        let left = std.mem.replace(mut p.later, [])
+        while left.len() > 0 {
+            let r = left.remove(0) catch { _ => break }
+            let at = Kit.in_view(r.table, r.place(), .Some(w.page))
+            if at.y < to && at.y + at.height > from { build_rows(r, mut p) } else { p.later.push(move r) }
         }
-        if wanted is .Some(i) { let r = p.later.remove(i) catch { _ => return }; build_rows(r, mut p); continue }
+        let wanted: Option<u64> = .None
         for i in 0..p.more.len() {
             let v = p.more[i].stack
             let at = Kit.in_view(v, Kit.bounds(v), .Some(w.page))
@@ -520,6 +521,8 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
         w.old = .Some(o)
     }
     w.pins = []
+    // Only now: the sidebar gives the page another width, and the one before needn't be laid out for it.
+    if old is .Some(_) { arrange(mut w, s, mut p) }
     p.later = []
     p.more = []
     p.covers = []
@@ -867,7 +870,6 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 if next.draft != s.draft { forget_editors(mut w, mut p) }
                 s = next
                 at = s.selected
-                arrange(mut w, s, mut p)
                 body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
             } else {
                 s = next
