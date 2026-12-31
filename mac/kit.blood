@@ -101,8 +101,6 @@ pub extern service Kit {
     @objc("setAllowsFullHeightLayout:") fn set_full_height(i: Obj, yes: bool)
     @objc("splitViewItemWithViewController:") fn content_item(c: Obj, vc: Obj) -> Obj
     @objc("addSplitViewItem:") fn add_split(c: Obj, i: Obj)
-    @objc("insertSplitViewItem:atIndex:") fn insert_split(c: Obj, i: Obj, at: i64)
-    @objc("removeSplitViewItem:") fn remove_split(c: Obj, i: Obj)
     @objc("setDistribution:") fn set_distribution(s: Obj, how: i64)
     @objc("groupWithItemIdentifier:titles:selectionMode:labels:target:action:") fn tab_group(c: Obj, name: Obj, titles: Obj, mode: i64, labels: Obj, target: Option<Obj>, action: Sel) -> Obj
     @objc("setSelectedIndex:") fn set_tab(g: Obj, i: i64)
@@ -422,6 +420,7 @@ pub extern service Kit {
     @objc("currentRunLoop") fn run_loop(c: Obj) -> Obj
     @objc("runMode:beforeDate:") fn run_once(l: Obj, mode: Obj, until: Obj) -> bool
     @objc("isCollapsed") fn is_collapsed(item: Obj) -> bool
+    @objc("setCollapsed:") fn set_collapsed(item: Obj, yes: bool)
     @objc("redo") fn redo(m: Obj)
     @objc("canUndo") fn can_undo(m: Obj) -> bool
     @objc("canRedo") fn can_redo(m: Obj) -> bool

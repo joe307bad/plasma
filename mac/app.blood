@@ -226,8 +226,9 @@ fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) ->
 /// Gives the window the sidebar and toolbar that `s` asks for.
 fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
     let side = s.places.len() > 0 || s.choices.len() > 0 || s.order is .Some(_)
+    // It stays in the window, folded away: putting all of it in and taking it out took longer than most pages.
     // It goes before the rest and comes after it: rows that change while it is away are laid out once.
-    if w.has_side && !side { w.has_side = false; Kit.remove_split(w.split, w.side) }
+    if w.has_side && !side { w.has_side = false; Kit.set_collapsed(w.side, true) }
     let choices = "${s.choices} ${s.order}"
     if choices != w.choices {
         w.choices = choices
@@ -279,7 +280,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         fill_sidebar(w.delegate, s)
         Kit.reload(w.table)
     }
-    if side && !w.has_side { w.has_side = true; Kit.insert_split(w.split, w.side, 0) }
+    if side && !w.has_side { w.has_side = true; Kit.set_collapsed(w.side, false) }
     let (wanted, ends) = (tools_of(s), ends_of(s))
     if wanted == w.tools {
         if ends != w.ends { w.ends = ends; if w.toolbar is .Some(b) { change_ends(w, b, s, mut p); w.fixed = p.buttons.len() } }
