@@ -1,0 +1,8 @@
+/// Two long pages of an iPhone app, for long.robot.
+Package {
+    name: "long.phone"
+    src: "."
+    caps: [.Stdio]
+    ffi: Ffi { symbols: ["long_*"] }
+    deps: [Dep { name: "plasma" }, Dep { name: "plasma.phone", allow_ffi: true }]
+}

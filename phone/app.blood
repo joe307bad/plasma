@@ -219,6 +219,9 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     .Some(m)
 }
 
+/// The view of a screen, also while it is made and the screen hasn't got it yet: see `enter`.
+fn view_of(c: Obj) -> Obj needs { Kit } { Kit.attached(c, Kit.sel(c"plasmaPage")) ?? Kit.view(c) }
+
 /// Fills a view controller with a screen's body, title and buttons.
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     // Nothing is kept between calls but what is attached: here, the screen as text but for how far its
@@ -275,7 +278,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.push(buttons, ours(Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b)))
     }
     Kit.set_buttons(item, buttons)
-    let page = Kit.view(c)
+    let page = view_of(c)
     if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); end_editors(c); return }
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Spot> = .None
@@ -578,9 +581,17 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     let c = make(c"UIViewController")
     Kit.set_title_mode(Kit.item(c), 2)
     remember(c, m)
-    // Laid out in the window, behind all that shows: a page that comes into it later is laid out once more.
-    if Kit.attached(this, Kit.sel(c"plasmaWindow")) is .Some(w) { Kit.put_view(w, Kit.view(c), 0) }
+    // Laid out in the window, behind all that shows: a page that comes into it later is laid out once more. The
+    // screen gets it only then, as UIKit takes a screen whose view comes into the window to appear, twice in all.
+    let w = Kit.attached(this, Kit.sel(c"plasmaWindow"))
+    if w is .Some(window) {
+        let page = make(c"UIView")
+        Kit.set_layer_frame(page, Kit.bounds(window))
+        Kit.put_view(window, page, 0)
+        Kit.attach(c, Kit.sel(c"plasmaPage"), .Some(page), 1)
+    }
     fill(this, c, s)
+    if w is .Some(_) { Kit.set_view(c, view_of(c)); Kit.attach(c, Kit.sel(c"plasmaPage"), .None, 1) }
     Kit.go(nav, c, animated)
     show_toast(this, s.toast)
     begin_work(this, s.work)

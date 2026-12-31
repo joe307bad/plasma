@@ -190,6 +190,7 @@ pub extern service Kit {
     @objc("setEnabled:") fn set_enabled(o: Obj, yes: bool)
 
     @objc("view") fn view(c: Obj) -> Obj
+    @objc("setView:") fn set_view(c: Obj, v: Obj)
     @objc("addSubview:") fn add_view(v: Obj, child: Obj)
     @objc("insertSubview:atIndex:") fn put_view(v: Obj, child: Obj, at: i64)
     @objc("removeFromSuperview") fn remove_view(v: Obj)

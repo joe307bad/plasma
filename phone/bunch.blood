@@ -40,7 +40,7 @@ fn is_out(b: Obj) -> bool needs { Kit } { Kit.attached(b, Kit.sel(c"plasmaHigh")
 /// be, as that depends on the keyboard, so it is taken to be as high as the screen.
 fn window_on(c: Obj, scroll: Obj) -> Rect needs { Kit } {
     let r = Kit.bounds(scroll)
-    r.height = Kit.bounds(Kit.view(c)).height
+    r.height = Kit.bounds(view_of(c)).height
     r
 }
 

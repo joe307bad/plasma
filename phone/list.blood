@@ -10,7 +10,7 @@ const NOTED: i64 = 3
 /// it stays where it was scrolled to, with what was searched for.
 fn fill_list(this: Obj, c: Obj, s: plasma.Screen, at: u64, p: Pressables) needs { Kit } {
     let .List { label, hint, items, chosen } = s.body[at] else { return }
-    let page = Kit.view(c)
+    let page = view_of(c)
     let kept: Option<Obj> = .None
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) {
         if Kit.attached(old, Kit.sel(c"plasmaFound")) is .Some(_) { kept = .Some(old) } else { Kit.remove_view(old) }

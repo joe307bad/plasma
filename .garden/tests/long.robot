@@ -1,0 +1,29 @@
+*** Settings ***
+Documentation     A page of an iPhone app shows soon, and is whole, wherever it is scrolled and whatever is typed in it. Proved
+...               with two long pages in bench/long, on a simulated iPhone.
+Library           long.py
+Suite Setup       Long Pages Are On An iPhone
+Suite Teardown    The iPhone Goes
+
+*** Test Cases ***
+A long page opens sooner than with Plasma 0.0.16, and so does the page before it
+    [Documentation]    The same app is built with both, and they take turns on one iPhone. The time is from when the press was
+    ...                due until the page is drawn.
+    [Tags]    case:plasma/production/pages-phone
+    Pages Open Sooner Than Before
+
+A long page that is scrolled as soon as it opened has no empty lines
+    [Documentation]    By a little, far, and to its end. Back shows the page before where it was left.
+    [Tags]    case:plasma/production/pages-phone
+    A Page That Is Scrolled At Once Is Whole
+
+A page with something to type in ends where the keyboard begins
+    [Documentation]    One without fills the screen.
+    [Tags]    case:plasma/production/pages-phone
+    What Is Typed Stays Above The Keyboard
+
+UIKit takes each page to appear once
+    [Documentation]    A page is laid out before UIKit shows it. If that counts as appearing, UIKit says that its calls are
+    ...                unbalanced.
+    [Tags]    case:plasma/production/pages-phone
+    Each Page Appears Once To UIKit

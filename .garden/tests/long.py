@@ -1,0 +1,98 @@
+"""Long pages of an iPhone app, in bench/long, for long.robot. The same app is built with Plasma 0.0.16 too, to compare."""
+import os, re, shutil, statistics
+
+from robot.api.deco import keyword, library
+
+from device import ROOT, TARGET, Phone, helper, run, until
+
+BEFORE = 'v0.0.16'
+READ, TYPE = 1, 2  # bench/long/main.blood
+TURNS, OPENINGS = 4, 16
+NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
+
+
+@library(scope='SUITE')
+class long:
+    def __init__(self):
+        self.phone = None
+
+    @keyword
+    def long_pages_are_on_an_iphone(self):
+        self._build(ROOT, NOW)
+        self.phone = Phone()
+        self.phone.install(os.path.join(TARGET, 'long', 'Long.app'), NOW)
+
+    @keyword
+    def the_iphone_goes(self):
+        if self.phone:
+            self.phone.close()
+
+    def _build(self, root, bundle):
+        run('sh', 'phone/bundle.sh', 'long.phone', 'long_main', 'Long', bundle, '1.0', '1', 'sim', 'target/long', 'examples/tour/icon.png', cwd=root)
+
+    def _clicks(self, bundle, clicks, **more):
+        """Presses, and for each: its kind, how long it took and how much of that was the app's own work, in ms, then how far
+        the page is scrolled and how many points of it are empty."""
+        self.phone.start(bundle, '-PlasmaClicks', clicks, **more)
+        n = len(clicks.split(','))
+        until('%d presses' % n, lambda: self.phone.said().count('scrolled ') >= n, 120)
+        said = self.phone.said()
+        return [(int(k), int(t) / 1000, int(w) / 1000, int(y), int(e)) for k, t, w, y, e in re.findall(r'click (\d+) \d+ (\d+) \w+ (\d+)\nscrolled (\d+) empty (-?\d+)', re.sub(r'(?m)^\d{4}-.*\n', '', said))]
+
+    @keyword
+    def pages_open_sooner_than_before(self):
+        old = os.path.join(TARGET, 'before')
+        shutil.rmtree(old, ignore_errors=True)
+        os.makedirs(old)
+        run('sh', '-c', 'git archive %s | tar -x -C "$0"' % BEFORE, old)
+        shutil.copytree(os.path.join(ROOT, 'bench', 'long'), os.path.join(old, 'bench', 'long'))
+        with open(os.path.join(old, 'workspace.blood')) as f:
+            members = f.read()
+        with open(os.path.join(old, 'workspace.blood'), 'w') as f:
+            f.write(members.replace('"core",', '"core", "bench/long",', 1))
+        self._build(old, THEN)
+        self.phone.install(os.path.join(old, 'target', 'long', 'Long.app'), THEN)
+        # The first page after a start is slower in both, as UIKit makes what it keeps; it is one of the presses but isn't counted.
+        clicks = ', '.join('600 %d %d, 600 0 0' % (READ, i) for i in range(OPENINGS + 1))
+        took = {(b, what): [] for b in (THEN, NOW) for what in ('opens', 'Back')}
+        for turn in range(TURNS):
+            for b in (THEN, NOW) if turn % 2 == 0 else (NOW, THEN):
+                for kind, ms, *_ in self._clicks(b, clicks)[2:]:
+                    took[b, 'Back' if kind == 0 else 'opens'].append(ms)
+        wrong = []
+        for what in ('opens', 'Back'):
+            half, most = ([statistics.quantiles(took[b, what], n=100)[at] for b in (THEN, NOW)] for at in (49, 94))
+            print('%s, %d times each: half within %.0f ms, before %.0f; 95 of 100 within %.0f ms, before %.0f' % (what, len(took[NOW, what]), half[1], half[0], most[1], most[0]))
+            if half[1] >= half[0] or most[1] >= most[0]:
+                wrong.append(what)
+        assert not wrong, 'no quicker than with %s: %s' % (BEFORE, wrong)
+
+    @keyword
+    def a_page_that_is_scrolled_at_once_is_whole(self):
+        got = self._clicks(NOW, '1500 drag 900, 800 %d 1, 1 drag 400, 1 drag 900, 300 drag 6000, 500 scroll 3000, 500 0 0' % READ)
+        print(got)
+        assert [g[4] for g in got] == [0] * len(got), 'empty points in sight: %s' % got
+        assert got[0][3] == 900 and got[-1][3] == 900, 'left at %d, back at %d' % (got[0][3], got[-1][3])
+        assert got[-2][3] == 3000, got
+        self.phone.shows('iphone-long-back', 'First', 'Page 1')
+
+    @keyword
+    def what_is_typed_stays_above_the_keyboard(self):
+        lib = helper('typing.m', True)
+        for kind, name in ((TYPE, 'To Type In'), (READ, 'To Read')):
+            self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % kind, helper=lib, TYPE_AFTER='4')
+            self.phone.says('with the keyboard' if kind == TYPE else 'no field')
+            ends = [tuple(map(int, x)) for x in re.findall(r'page ends at (\d+), keyboard begins at (\d+), screen is (\d+)', self.phone.said())]
+            print(name, ends)
+            assert ends[0][0] == ends[0][2], 'without the keyboard the page doesn\'t fill the screen: %s' % (ends,)
+            if kind == TYPE:
+                assert ends[1][0] == ends[1][1] < ends[1][2], 'the page goes on under the keyboard: %s' % (ends,)
+            self.phone.shows('iphone-long-%s' % ('keyboard' if kind == TYPE else 'whole'), name)
+
+    @keyword
+    def each_page_appears_once_to_uikit(self):
+        self._clicks(NOW, '1500 %d 1, 1500 0 0, 1500 %d 2, 1500 0 0' % (READ, TYPE))
+        said = self.phone.said()
+        print(said)
+        assert 'nbalanced' not in said, said
+        self.phone.shows('iphone-long-once', 'First')
