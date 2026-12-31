@@ -26,7 +26,7 @@ Package {
             "contentOffset",
             "convertRect:toView:", "isDescendantOfView:", "drawInRect:", "imageWithRenderingMode:", "UIGraphicsBeginImageContextWithOptions", "UIGraphicsGetImageFromCurrentImageContext", "UIGraphicsEndImageContext", "performSelector:withObject:afterDelay:inModes:", "popViewControllerAnimated:", "removeObjectAtIndex:", "flush", "write", "clock_gettime_nsec_np", "adjustedContentInset",
             "setUserInteractionEnabled:",
-            "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",
+            "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "insertSubview:atIndex:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",
             "objc_*", "class_addMethod", "class_addProtocol", "sel_registerName", "UIApplicationMain", "UTF8String", "mainBundle", "bundlePath", "plasma_phone_*", "@indirect",
             "addArrangedSubview:", "addObject:", "addSubview:", "addTarget:action:forControlEvents:",
             "alloc", "autorelease", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",

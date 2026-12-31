@@ -287,9 +287,10 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.add_view(page, scroll)
     // It ends where the keyboard begins, and pulling it down puts the keyboard away.
     Kit.set_keyboard_away(scroll, 2)
-    let edge = Kit.keyboard_edge(page)
-    Kit.set_edge_safe(edge, false)
-    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), Kit.top(edge)), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    // Only with something to type in: following the keyboard is much of what a page costs to show.
+    let end = Kit.bottom(page)
+    if s.typed_names().len() > 0 { let edge = Kit.keyboard_edge(page); Kit.set_edge_safe(edge, false); end = Kit.top(edge) }
+    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), end), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
     let body = line(true, 28.0)
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
@@ -574,6 +575,8 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     let c = make(c"UIViewController")
     Kit.set_title_mode(Kit.item(c), 2)
     remember(c, m)
+    // Laid out in the window, behind all that shows: a page that comes into it later is laid out once more.
+    if Kit.attached(this, Kit.sel(c"plasmaWindow")) is .Some(w) { Kit.put_view(w, Kit.view(c), 0) }
     fill(this, c, s)
     Kit.go(nav, c, animated)
     show_toast(this, s.toast)

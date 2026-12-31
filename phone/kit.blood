@@ -175,6 +175,7 @@ pub extern service Kit {
 
     @objc("view") fn view(c: Obj) -> Obj
     @objc("addSubview:") fn add_view(v: Obj, child: Obj)
+    @objc("insertSubview:atIndex:") fn put_view(v: Obj, child: Obj, at: i64)
     @objc("removeFromSuperview") fn remove_view(v: Obj)
     @objc("setBackgroundColor:") fn set_background(v: Obj, c: Obj)
     @objc("setTranslatesAutoresizingMaskIntoConstraints:") fn set_auto(v: Obj, yes: bool)
