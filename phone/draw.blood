@@ -290,7 +290,7 @@ const FIRST_PARTS: u64 = 2
 const MORE_LINES: u64 = 6
 
 fn add_line(parts: Obj, p: Pressables) needs { Kit } {
-    let (card, note, dots) = (Kit.at(parts, 0), told(.Some(Kit.at(parts, 2))), Kit.at(parts, 4))
+    let (card, note, dots) = (bunch_for(p.screen, Kit.at(parts, 0)), told(.Some(Kit.at(parts, 2))), Kit.at(parts, 4))
     if unpacked(Kit.at(parts, 6)).kind == 0 { Kit.add_arranged(card, draw(.Divider, p)) }
     // Room for the dots; one that is pressed by itself takes a finger's.
     let wide: f64 = 0.0

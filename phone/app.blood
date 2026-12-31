@@ -183,7 +183,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
-        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {} }
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
@@ -232,6 +232,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let (later, parts) = (make(c"NSMutableArray"), make(c"NSMutableArray"))
     Kit.attach(c, Kit.sel(c"plasmaLater"), .Some(later), 1)
     Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
+    Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
@@ -330,6 +331,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.lay_out(page)
         while more && Kit.bounds(body).height < was.y + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
         put_back(scroll, was)
+        tidy_bunches(c)
     }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
@@ -348,7 +350,7 @@ fn nears_end(c: Obj, screens: f64) -> bool needs { Kit } {
     if Kit.count(later) + Kit.count(Kit.attached(c, Kit.sel(c"plasmaParts")) ?? return false) == 0 { return false }
     let scroll = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return false
     Kit.lay_out(scroll)
-    let (card, seen) = (if lines_next(c) { Kit.at(Kit.at(later, 0), 0) } else { Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return false }, Kit.bounds(scroll))
+    let (card, seen) = (if lines_next(c) { Kit.at(Kit.at(later, 0), 0) } else { Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return false }, window_on(c, scroll))
     let at = Kit.in_view(card, Kit.bounds(card), .Some(scroll))
     at.y + at.height < seen.y + screens * seen.height
 }

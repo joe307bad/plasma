@@ -8,23 +8,26 @@ const CLICKED: u32 = 0xfffffffd
 const BACK: u32 = 0
 /// And what a finger does that scrolls to `arg` points from the top. Written as `scroll`.
 const SCROLL: u32 = 0xfffffffc
+/// The same as a finger does it, with only the lines that are there by then. Written as `drag`.
+const DRAG: u32 = 0xfffffffa
 /// And typing the words of -PlasmaType in the page's field. Written as `type`.
 const TYPE: u32 = 0xfffffffb
 
 /// `-PlasmaClicks "MS KIND ARG, MS KIND ARG"` when launching: so many milliseconds after the screen before it
 /// showed, what a button with that message would do; KIND 0 goes back, and
-/// `scroll` scrolls to ARG points from the top. How long each took goes to standard
+/// `scroll` scrolls to ARG points from the top, once every line is made; `drag` goes there without that. How long each took goes to standard
 /// error, as `click KIND ARG MICROSECONDS drawn WORK`, or `same` if it changed nothing. It is the time from when
 /// the press was due until the new screen is drawn, which is when it begins to slide in. `WORK` is how many of
 /// the microseconds the main thread was working itself, which other programs hardly change. After each comes `scrolled Y`: how far
-/// from its top the screen is now.
+/// from its top the screen is now, how many points of what shows wait for their lines, and how many lines of tables
+/// are on the page and were taken out of it.
 fn asked_click(i: u64) -> Option<(u64, plasma.Msg)> needs { Kit } {
     let all = told(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaClicks")))
     let each = all.split(",")
     if i >= each.len() { return .None }
     let parts = each[i].trim().split(" ")
     if parts.len() != 3 { return .None }
-    .Some((std.num.parse_u64(parts[0]) ?? return .None, plasma.Msg { kind: if parts[1] == "scroll" { SCROLL } else if parts[1] == "type" { TYPE } else { std.num.parse_u32(parts[1]) ?? return .None }, arg: std.num.parse_u64(parts[2]) ?? return .None }))
+    .Some((std.num.parse_u64(parts[0]) ?? return .None, plasma.Msg { kind: if parts[1] == "scroll" { SCROLL } else if parts[1] == "drag" { DRAG } else if parts[1] == "type" { TYPE } else { std.num.parse_u32(parts[1]) ?? return .None }, arg: std.num.parse_u64(parts[2]) ?? return .None }))
 }
 
 fn click_soon(this: Obj, i: u64) needs { Kit } {
@@ -43,10 +46,11 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
     if m.kind == CLICK {
         let (_, press) = asked_click(m.arg) ?? return .None
         Kit.attach(this, Kit.sel(c"plasmaWas"), body_now(this), 1)
-        keep_time(this, c"plasmaWork", Kit.thread_time(16))
+        keep_time(this, c"plasmaWorked", Kit.thread_time(16))
         // After the app has done it.
         soon(this, plasma.Msg { kind: CLICKED, arg: m.arg })
         if press.kind == SCROLL { scroll_now(this, press.arg.to_f64()); return .None }
+        if press.kind == DRAG { if body_now(this) is .Some(b) { if Kit.is_kind(b, class(c"UIScrollView")) { Kit.lay_out(b); Kit.scroll_to(b, Size { width: 0.0, height: reach(b, press.arg.to_f64()) - Kit.room(b).top }) } }; return .None }
         if press.kind == TYPE { fill_field(this); return .None }
         if press.kind != BACK { return .Some(press) }
         let _ = Kit.go_back(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None, true)
@@ -58,7 +62,9 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
     Kit.flush(class(c"CATransaction"))
     let (was, now) = (Kit.attached(this, Kit.sel(c"plasmaWas")) ?? Obj { raw: 0 }, body_now(this) ?? Obj { raw: 0 })
     let drawn = was.raw != now.raw
-    let line = "click ${press.kind} ${press.arg} ${(std.perf.now_ns() - kept_time(this, c"plasmaDue")) / 1000} ${if drawn { "drawn" } else { "same" }} ${(Kit.thread_time(16) - kept_time(this, c"plasmaWork")) / 1000}\nscrolled ${how_far(now)}\n"
+    let top = Kit.top_controller(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None)
+    let (there, out) = lines_there(top)
+    let line = "click ${press.kind} ${press.arg} ${(std.perf.now_ns() - kept_time(this, c"plasmaDue")) / 1000} ${if drawn { "drawn" } else { "same" }} ${(Kit.thread_time(16) - kept_time(this, c"plasmaWorked")) / 1000}\nscrolled ${how_far(now)} empty ${empty_now(top).to_i64()} lines $there out $out\n"
     let _ = Kit.write(2, std.bytes.of_str(line))
     click_soon(this, m.arg + 1)
     .None
@@ -78,6 +84,7 @@ fn scroll_now(this: Obj, y: f64) needs { Kit } {
     if !Kit.is_kind(body, class(c"UIScrollView")) { return }
     Kit.lay_out(body)
     Kit.scroll_to(body, Size { width: 0.0, height: reach(body, y) - Kit.room(body).top })
+    tidy_bunches(Kit.top_controller(nav))
 }
 
 /// `y` points from the top, or as near as the page's length allows.
