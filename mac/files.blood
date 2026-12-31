@@ -39,6 +39,8 @@ fn take_files(w: Window) needs { Kit } {
     if told("PLASMA_CLIPBOARD") is .Some(name) { Kit.attach(w.delegate, Kit.sel(c"plasmaClipboard"), .Some(Kit.clipboard_named(class(c"NSPasteboard"), str_of(name))), 1) }
     let kinds = make(c"NSMutableArray")
     for k in ["public.file-url", "public.png", "public.tiff"] { Kit.push(kinds, str_of(k)) }
+    // A window asks its own delegate about what is dragged over it.
+    Kit.set_delegate(w.window, w.delegate)
     Kit.take_drags(w.window, kinds)
 }
 
