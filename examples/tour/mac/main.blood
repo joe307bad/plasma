@@ -19,8 +19,11 @@ pub fn main() {
             // A field's text is read where the app is drawn.
             if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
             if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
+            if msg.kind == tour.CHOOSE { m.refused = tour.take(mut m, plasma.mac.choose_files(tour.kinds())); return }
+            // Dropped or pasted, which can be done anywhere in the app: its page shows them.
+            if msg.kind == tour.GIVEN { m.go("files"); m.refused = tour.take(mut m, plasma.mac.given_files()); return }
             for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
             tour.on(mut m, msg)
-        }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }))
+        }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }), .None, .Some(plasma.Msg { kind: tour.GIVEN }))
     }
 }

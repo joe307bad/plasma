@@ -176,3 +176,56 @@ test "slow work stops when it isn't wanted" {
     count_primes(|| -> bool { asked += 1; asked < 3 }, |_m: plasma.Msg| { told += 1 })
     assert told == 2
 }
+
+/// What a system's panel or picker offers for this place.
+pub fn kinds() -> Vec<str> { ["public.image", "public.movie", "org.webmproject.webm"] }
+
+fn ending(path: str) -> str { let parts = path.split("."); if parts.len() < 2 { "" } else { parts[parts.len() - 1].lower() } }
+fn is_video(path: str) -> bool { match ending(path) { "mov" | "mp4" | "m4v" | "webm" => true, _ => false } }
+fn is_picture(path: str) -> bool { match ending(path) { "png" | "jpg" | "jpeg" | "heic" | "gif" | "tiff" | "webp" => true, _ => false } }
+/// The last part of a path, which is what people call the file.
+fn called(path: str) -> str { let parts = path.split("/"); parts[parts.len() - 1].clone() }
+
+/// Takes the files that can be shown, each once, and answers what has to be said of the others, or nothing.
+pub fn take(mut m: Model, files: Vec<str>) -> str {
+    let not: Vec<str> = []
+    for f in files {
+        if !is_video(f) && !is_picture(f) { not.push(called(f)); continue }
+        let there = false
+        for g in m.given { if g == f { there = true } }
+        if !there { m.given.push(f.clone()) }
+    }
+    if not.is_empty() { return "" }
+    let all: str = ""
+    for i in 0..not.len() { all.push("${if i == 0 { "" } else { ", " }}${not[i]}") }
+    if not.len() == 1 { "$all isn't a picture or a video." } else { "These aren't pictures or videos: $all." }
+}
+
+/// Files that somebody gives the app, and what each shows.
+fn files(m: Model, mut s: plasma.Screen) {
+    s.subtitle = if m.given.is_empty() { "Yours to give" } else { "${m.given.len()} given" }
+    s.body.push(.Group { title: "Give It Files", items: [
+        plasma.text("Pictures and videos, from wherever they are.", .Body)
+        .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Add Files", plasma.Msg { kind: CHOOSE }) }] }
+        plasma.note("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it.")
+    ] })
+    for f in m.given {
+        let what = plasma.Spoken.Says { text: called(f) }
+        s.body.push(.Group { title: called(f), items: [if is_video(f) { plasma.View.Video { file: f.clone(), spoken: what } } else { plasma.View.Picture { file: f.clone(), spoken: what } }] })
+    }
+    if m.refused != "" { s.alert = .Some(plasma.Alert.tells("Some files can't be shown", m.refused, plasma.Msg { kind: READ })) }
+}
+
+test "files are taken once, and what can't be shown is said" {
+    let m = Model {}
+    m.go("files")
+    assert plasma.audit(draw(m)) == []
+    assert take(mut m, ["/a/One Two.PNG", "/a/film.mov", "/b/film.webm"]) == "" && draw(m).subtitle == "3 given"
+    assert take(mut m, ["/a/film.mov", "/a/notes.txt"]) == "notes.txt isn't a picture or a video." && m.given.len() == 3
+    assert take(mut m, ["/a/notes.txt", "/a/none"]) == "These aren't pictures or videos: notes.txt, none."
+    assert Model.from_saved(m.saved()) == m && plasma.audit(draw(m)) == []
+    m.refused = "notes.txt isn't a picture or a video."
+    assert (draw(m).alert ?? return assert false).question() == "Some files can't be shown" && plasma.audit(draw(m)) == []
+    on(mut m, plasma.Msg { kind: READ })
+    assert draw(m).alert is .None
+}

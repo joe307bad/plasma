@@ -1,7 +1,7 @@
 /// A tour of Plasma: one screen description, drawn by Apple's own controls. Each place in the
 /// sidebar shows one part: words, controls, a table, a page in sections, a form, a markdown editor, and
 /// those in `content.blood`:
-/// a long list, pictures, a drawing and slow work. A second main view,
+/// a long list, pictures, a drawing, slow work and files that somebody gives it. A second main view,
 /// Settings, is a form of switches, a stepper and a slider.
 namespace tour
 
@@ -57,6 +57,9 @@ pub struct Model {
     pub draft: u64 = 0
     /// What is written in the editor.
     pub notes: str = WRITING
+    /// The files that somebody gave, by path, and what is said of those it can't show; empty is nothing.
+    pub given: Vec<str> = []
+    pub refused: str = ""
 }
 
 /// What the form is about.
@@ -119,12 +122,21 @@ pub const NOT_NOW: u32 = 35
 pub const UNDERSTOOD: u32 = 36
 /// The editor has something new to keep; what it holds is read where the app is drawn.
 pub const DRAFT: u32 = 37
+/// Files: asked for, on an iPhone from Photos or from Files, then given. Choosing and reading them is the work of
+/// where the app is drawn, which hands them to `take`.
+pub const CHOOSE: u32 = 38
+pub const PHOTOS: u32 = 39
+pub const BROWSE: u32 = 40
+pub const GIVEN: u32 = 41
+/// What was said of a file it can't show was read.
+pub const READ: u32 = 42
 /// What the editor begins with.
 const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 
-const PLACES: [str; 10] = ["Welcome", "Controls", "Table", "Sections", "List", "Pictures", "Drawing", "Waiting", "Form", "Writing"]
-/// Where the form is among them.
+const PLACES: [str; 11] = ["Welcome", "Controls", "Table", "Sections", "List", "Pictures", "Drawing", "Waiting", "Form", "Writing", "Files"]
+/// Where the form and the files are among them.
 const FORM: u64 = 8
+const FILES: u64 = 10
 const REPEATS: [str; 5] = ["Never", "Every Day", "Every Week", "Every Month", "Every Year"]
 const ROLES: [str; 3] = ["Guest", "Speaker", "Host"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
@@ -161,14 +173,14 @@ pub fn Model.go(mut m: Model, path: str) {
 /// The model as one line, for an iPhone, where UIKit calls the app back and nothing is kept
 /// between calls: place, count, part, which tasks are done, the tab, filter, goal, the reminders,
 /// the toast and how many syncs there were, the table's order and fold, the plant and the slow work,
-/// the form, then the name.
+/// the form, the files, then the name.
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.given_saved()} ${m.name}"
 }
 
-const SAVED_WORDS: u64 = 32
+const SAVED_WORDS: u64 = 33
 
 /// The form as thirteen words. Text that people typed is written without spaces or new lines.
 fn Model.form_saved(m: Model) -> str {
@@ -177,6 +189,7 @@ fn Model.form_saved(m: Model) -> str {
     for g in m.guests { guests.push("/${one_word(g)}") }
     "${one_word(e.title)} ${one_word(e.place)} ${one_word(e.notes)} ${if e.all_day { "1" } else { "0" }} ${e.starts} ${e.ends} ${e.repeat} $guests ${if m.inviting { "1" } else { "0" }} ${m.role} ${m.alert} ${if m.saved_event { "1" } else { "0" }} ${m.draft}"
 }
+fn Model.given_saved(m: Model) -> str { let out: str = "/"; for f in m.given { out.push("${one_word(f)}/") }; out }
 fn one_word(t: str) -> str { t.replace("%", "%25").replace(" ", "%20").replace("\n", "%0A").replace("\r", "").replace("/", "%2F") }
 fn as_typed(t: str) -> str { t.replace("%2F", "/").replace("%0A", "\n").replace("%20", " ").replace("%25", "%") }
 
@@ -214,6 +227,7 @@ pub fn Model.from_saved(line: str) -> Model {
     m.alert = std.num.min(std.num.parse_u64(words[29]) ?? 0, 3)
     m.saved_event = words[30] == "1"
     m.draft = std.num.parse_u64(words[31]) ?? 0
+    for f in words[32].split("/") { if f != "" { m.given.push(as_typed(f)) } }
     m.count = std.num.min(m.count, m.goal)
     let used: u64 = SAVED_WORDS
     for i in 0..SAVED_WORDS { used += words[i].len() }
@@ -267,6 +281,7 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         }
         NOT_NOW => m.inviting = false
         UNDERSTOOD => m.alert = 0
+        READ => m.refused = ""
         _ => {}
     }
 }
@@ -325,7 +340,7 @@ fn screen(m: Model) -> plasma.Screen {
     let primary = if m.place == FORM { plasma.Primary.action(plasma.Button.icon(.Check, "Save", plasma.Msg { kind: SAVE })) } else if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
     let s = plasma.Screen.new(PLACES[m.place], primary)
     tabs(mut s, 0)
-    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket, plasma.Symbol.Document]
+    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket, plasma.Symbol.Document, plasma.Symbol.Photo]
     for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
     match m.place {
@@ -338,6 +353,7 @@ fn screen(m: Model) -> plasma.Screen {
         6 => drawing(mut s)
         7 => waiting(m, mut s)
         FORM => form(m, mut s)
+        FILES => files(m, mut s)
         _ => { s.subtitle = "Markdown, as EasyMDE has it"; s.body.push(.Editor { label: "Notes", value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }) }) }
     }
     s
@@ -623,7 +639,7 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: START })
     on(mut m, plasma.Msg { kind: COUNTED, arg: 3 << 24 | 21336 })
     assert Model.from_saved(m.saved()) == m && m.parts == 3 && m.primes == 21336
-    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0").place == 9
+    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0 /").place == 10
 }
 
 test "a sync shows a working toast, then done or failed, until it is taken away" {

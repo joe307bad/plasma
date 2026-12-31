@@ -126,6 +126,33 @@ setup = ["blood build tour.mac.main -o target/tour-mac"]
 verify = ["The tour's Waiting counts primes with a moving bar while the rest of the screen answers", "It can be stopped"]
 
 [[scenario.case]]
+id = "pages-phone"
+name = "A page on an iPhone shows soon, and is whole"
+about = "It is laid out once, before it slides in. However it is scrolled then, and whatever is typed in it, nothing is missing or covered."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["A long page opens sooner than with Plasma 0.0.16, half of the times and 95 of 100 times, and so does the page before it", "It has no empty lines when it is scrolled as soon as it opened, and Back leads to where the page before was left", "A page with a field ends where the keyboard begins", "UIKit says nothing of unbalanced appearances"]
+
+[[scenario.case]]
+id = "files-mac"
+name = "On a Mac, people give an app files: chosen, dropped or pasted"
+about = "The app reads only what somebody picked, also when it is packaged for the App Store. A picture that was copied and is no file yet can be pasted too."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["The tour's Files shows what was chosen, dropped and pasted, and says what it can't show", "In its sandbox the tour shows a dropped file, and can't read one that nobody picked"]
+
+[[scenario.case]]
+id = "files-phone"
+name = "On an iPhone, people give an app files from Photos or Files"
+about = "The system's own pickers show them, so the app needs no leave to see the rest. It is given copies."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["The tour asks where from, and each picker opens", "What was picked shows on the page, also two with the same name", "Nothing changes if nothing is picked"]
+
+[[scenario.case]]
+id = "videos"
+name = "A video plays, in the page on a Mac and over the whole screen on an iPhone"
+about = "With the system's own player. WebM, which an iPhone can't play, says to watch it on a Mac."
+verify = ["The tour's Files plays a video of six seconds to its end on both"]
+
+[[scenario.case]]
 id = "ipad"
 name = "An app fills an iPad, with a sidebar"
 about = "The same app as on an iPhone. A view with places shows them in a sidebar beside the open one; a view without fills the screen."

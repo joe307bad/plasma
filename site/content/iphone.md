@@ -100,6 +100,19 @@ When a screen's [`work`](/views/#progress-and-slow-work) asks for something, Pla
 
 A screen's `sheet` comes up over it, with Cancel and the button that goes on in its bar, and only those two put it away, so nothing typed is lost to a swipe. Its `alert`, and the question before a destructive button, are UIKit's own. What is pressed or chosen in any of them reaches `pressed` like everything else, and `message_of` says what it means, so an app needs nothing more than `update`. `message_of` returns nothing for a destructive button until its question is answered.
 
+## Files people give
+
+`plasma.phone.choose_files(this, msg, from_photos, kinds)` opens the system's own picker, for Photos or else for Files. It shows them in a process of its own, so the app asks no leave to see anybody's photos. When something was picked, `pressed` is called with `msg`, and `plasma.phone.words_with(control)` has the paths, a line each. They are copies, in the app's folder for temporary files: move what has to stay. If nothing was picked, nothing is called.
+
+`plasma.phone.ask_which(this, question, ways)` lets the person say which of several ways to go, and `plasma.phone.say(this, title, words)` says something that has to be read, such as why a file can't be used:
+
+```blood
+// in pressed:
+if msg.kind == ADD { plasma.phone.ask_which(this, "Add Files", [("Photos", plasma.Msg { kind: PHOTOS }), ("Files", plasma.Msg { kind: BROWSE })]); return }
+if msg.kind == PHOTOS || msg.kind == BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: GIVEN }, msg.kind == PHOTOS, ["public.image"]); return }
+if msg.kind == GIVEN { for path in plasma.phone.words_with(control).split("\n") { m.take(path) } }
+```
+
 ## Timers
 
 `plasma.phone.later(this, msg, seconds)` sends a message after a while; `soon` sends it on UIKit's next round. `keep_fresh(this, msg)` sends one whenever the app comes back to the foreground.
@@ -114,6 +127,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 | `-PlasmaAudit 1` | `plasma.phone.auditing()` | The app checks its screens with `plasma.phone.audit(this)` |
 | `-PlasmaType TEXT -PlasmaPress KIND` | `plasma.phone.act_as_asked(this)` | Fills in the field, or searches the list, and presses a button with that message kind |
 | `-PlasmaChoose LABEL/NUMBER` | `plasma.phone.act_as_asked(this)` | Chooses an option, from 0, of the menu with that name. With only a name, presses the button that asks first |
+| `-PlasmaFiles PATHS` | `plasma.phone.choose_files` | These were picked, a line each, and no picker opens |
 | `-PlasmaEdit STEPS` | `plasma.phone.act_as_asked(this)` | Uses the editor, as `PLASMA_EDIT` does [on a Mac](/testing/), but for `key` |
 
 `phone/photograph.sh` uses them to open and photograph every screen, on an iPhone or, with `DEVICE=ipad`, on an iPad. See [Testing](/testing/).

@@ -203,13 +203,14 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 
 | Function | Does |
 |---|---|
-| `run<S>(name, move state, draw, on, link = .None, work = .None, news = .None)` | Runs the app until its window closes |
+| `run<S>(name, move state, draw, on, link = .None, work = .None, news = .None, files = .None)` | Runs the app until its window closes |
 | `typed_in(label)` | What the field or editor of that name holds |
 | `typed()` | What the screen's one field or editor holds |
 | `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
 | `wake()` | Has `run` send its `news` message, from [any thread](/mac/#news-from-another-thread). Needs `plasma.mac.Waker` instead |
 | `autosaved()` | Says below the editor that its text is kept, with the time |
 | `opened_link()` | The link that opened the app, once |
+| `choose_files(kinds)`, `given_files()` | [Files people give](/mac/#files-people-give): chosen in the system's panel, or dropped and pasted |
 | `browse(page)` | Opens a web page |
 | `copy(words)` | Puts words on the clipboard |
 | `app_folder()` | The bundle's resources folder |
@@ -242,6 +243,8 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |
 | `keep_fresh(this, msg)` | Sends a message when the app returns to the foreground |
 | `link_of(contexts)`, `first_link(options)` | A link that opened the app |
+| `choose_files(this, msg, from_photos, kinds)`, `words_with(control)` | [Files people give](/iphone/#files-people-give), from Photos or Files, and their paths |
+| `ask_which(this, question, ways)`, `say(this, title, words)` | Asks which way to go, and says what has to be read |
 | `browse(page)`, `app_folder()` | As on a Mac |
 | `asked_for()`, `auditing()`, `audit(this)`, `act_as_asked(this)` | For tests: see [iPhone and iPad](/iphone/#launch-options-for-tests) |
 

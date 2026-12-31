@@ -99,8 +99,16 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
             return
         }
         if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
+        // The system's own sheets, which leave the page as it is until something was chosen in them.
+        if msg.kind == tour.CHOOSE { plasma.phone.ask_which(this, "Add Files", [("Photos", plasma.Msg { kind: tour.PHOTOS }), ("Files", plasma.Msg { kind: tour.BROWSE })]); return }
+        if msg.kind == tour.PHOTOS || msg.kind == tour.BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: tour.GIVEN }, msg.kind == tour.PHOTOS, tour.kinds()); return }
         let m = load()
-        if msg.kind == tour.GREET {
+        let refused: str = ""
+        if msg.kind == tour.GIVEN {
+            let paths: Vec<str> = []
+            for p in plasma.phone.words_with(control).split("\n") { if p != "" { paths.push(p.clone()) } }
+            refused = tour.take(mut m, paths)
+        } else if msg.kind == tour.GREET {
             let name = plasma.phone.typed(this)
             // For the test that types a name with `-PlasmaType`.
             std.sys.Stdio.eprintln("greets: $name")
@@ -116,6 +124,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         // Settings is its own tab, with one screen.
         if plasma.phone.here(this) is .Some(h) { if h.kind == tour.TAB { plasma.phone.update(this, h, settings(m)); return } }
         if msg.kind == tour.GO { plasma.phone.enter(this, msg, shown(m), true) } else { plasma.phone.update(this, at(m.place), shown(m)) }
+        if refused != "" { plasma.phone.say(this, "Some files can't be shown", refused) }
     }
 }
 
