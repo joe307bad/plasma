@@ -16,7 +16,7 @@ cat > "$archive/Info.plist" <<P
 <key>SigningIdentity</key><string>Apple Distribution</string><key>Team</key><string>$APPLE_TEAM_ID</string></dict></dict></plist>
 P
 if [ "$out" ]; then how='<key>method</key><string>developer-id</string><key>destination</key><string>export</string>'
-else how='<key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>testFlightInternalTestingOnly</key><true/><key>uploadSymbols</key><false/>'; fi
+else how='<key>method</key><string>app-store-connect</string><key>destination</key><string>export</string><key>testFlightInternalTestingOnly</key><true/><key>uploadSymbols</key><false/>'; fi
 cat > "$work/options.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>$how
@@ -24,3 +24,13 @@ cat > "$work/options.plist" <<P
 P
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$work/options.plist" -exportPath "${out:-$work/out}" -allowProvisioningUpdates \
   -authenticationKeyPath "$ASC_KEY_FILE" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+[ -z "$out" ] || exit 0
+
+# xcodebuild can upload too, but its uploader was refused at random with "Account credentials have expired",
+# with a key that Apple took everywhere else. altool finds a key only by its name, in a folder.
+mkdir "$work/keys"; ln -s "$(cd "$(dirname "$ASC_KEY_FILE")" && pwd)/$(basename "$ASC_KEY_FILE")" "$work/keys/AuthKey_$ASC_KEY_ID.p8"
+if [ -f "$work/out/$name.ipa" ]; then package="$work/out/$name.ipa" system=ios; else package="$work/out/$name.pkg" system=macos; fi
+# Its exit code alone isn't enough: some versions end with 0 after a failure.
+API_PRIVATE_KEYS_DIR="$work/keys" xcrun altool --upload-app -f "$package" -t "$system" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" > "$work/upload.txt" 2>&1 && code=0 || code=$?
+cat "$work/upload.txt"
+[ "$code" = 0 ] && grep -q "UPLOAD SUCCEEDED" "$work/upload.txt" || { echo "testflight: $name $v ($b) wasn't uploaded for $system" >&2; exit 1; }
