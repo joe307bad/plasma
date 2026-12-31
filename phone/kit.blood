@@ -494,6 +494,11 @@ pub extern service Kit {
     @objc("performWithSender:target:") fn choose(i: Obj, sender: Option<Obj>, target: Option<Obj>)
     @objc("addAction:") fn add_answer(a: Obj, answer: Obj)
     @objc("setPreferredAction:") fn set_main_answer(a: Obj, answer: Obj)
+    // Videos.
+    @objc("fileURLWithPath:") fn file_url(c: Obj, path: Obj) -> Obj
+    @objc("playerWithURL:") fn player(c: Obj, url: Obj) -> Obj
+    @objc("setPlayer:") fn set_player(c: Obj, p: Obj)
+    @objc("play") fn play(p: Obj)
     @objc("presentViewController:animated:completion:") fn present(over: Obj, c: Obj, animated: bool, then: Option<Obj>)
     @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: Obj, animated: bool, then: Option<Obj>)
     @objc("setModalInPresentation:") fn set_stays(c: Obj, yes: bool)

@@ -235,6 +235,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaLater"), .Some(later), 1)
     Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
+    Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
