@@ -114,7 +114,9 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_press(s, Kit.sel(c"plasmaClose:"), Kit.close_cb(), c"v@:@")
         let _ = Kit.add_tab(s, Kit.sel(c"tabBarController:didSelectViewController:"), Kit.tab_cb(), c"v@:@@")
         if Kit.protocol_named(c"UIWindowSceneDelegate") is .Some(p) { let _ = Kit.conform(s, p) }
+        define_files(s)
         Kit.register(s)
+        hold_copies()
     }
     define_list()
     if Kit.new_class(class(c"UIView"), c"PlasmaDrawing", 0) is .Some(v) {

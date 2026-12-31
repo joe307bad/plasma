@@ -34,6 +34,24 @@ pub extern service Kit {
     @c_symbol("plasma_links") fn links_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"
     @c_symbol("plasma_point") fn point_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    fn add_dragged(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> u64>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_dropped(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> bool>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_dragged") fn dragged_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> u64>
+    @c_symbol("plasma_dropped") fn dropped_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> bool>
+    @c_symbol("plasma_pasted") fn pasted_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    // Files that are chosen, dropped or pasted.
+    @objc("registerForDraggedTypes:") fn take_drags(w: Obj, kinds: Obj)
+    @objc("path") fn path_in(url: Obj) -> Option<Obj>
+    @objc("imageRepWithData:") fn bitmap(c: Obj, data: Obj) -> Option<Obj>
+    @objc("representationUsingType:properties:") fn as_kind(b: Obj, kind: u64, how: Obj) -> Obj
+    @objc("writeToFile:atomically:") fn save(data: Obj, path: Obj, whole: bool) -> bool
+    fn temporary() -> Obj = "NSTemporaryDirectory"
+    @objc("openPanel") fn open_panel(c: Obj) -> Obj
+    @objc("setAllowsMultipleSelection:") fn set_many(p: Obj, yes: bool)
+    @objc("typeWithIdentifier:") fn type_named(c: Obj, name: Obj) -> Option<Obj>
+    @objc("setAllowedContentTypes:") fn set_kinds(p: Obj, kinds: Obj)
+    @objc("runModal") fn ask_now(p: Obj) -> i64
+    @objc("URLs") fn chosen_urls(p: Obj) -> Obj
     @c_symbol("plasma_yes") fn yes_cb() -> std.ffi.CFn<fn(Obj, Sel) -> bool>
 
     @objc("alloc") fn alloc(c: Obj) -> Obj
@@ -477,6 +495,14 @@ pub extern service Calls {
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("objectForKey:") fn get(d: Obj, key: Obj) -> Option<Obj>
     @objc("absoluteString") fn address(u: Obj) -> Obj
+    @objc("sharedApplication") fn app(c: Obj) -> Obj
+    @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
+    @objc("draggingPasteboard") fn dragged_things(d: Obj) -> Obj
+    @objc("arrayWithObject:") fn array_of(c: Obj, o: Obj) -> Obj
+    @objc("readObjectsForClasses:options:") fn things(b: Obj, kinds: Obj, how: Option<Obj>) -> Option<Obj>
+    @objc("isFileURL") fn is_file(u: Obj) -> bool
+    @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
+    @objc("dataForType:") fn bytes_of(b: Obj, kind: Obj) -> Option<Obj>
     @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:") fn own_event(c: Obj, kind: u64, move at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, subtype: i16, a: i64, b: i64) -> Obj
     @objc("postEvent:atStart:") fn post(app: Obj, e: Obj, first: bool)
     @objc("bounds") fn bounds(v: Obj) -> Rect

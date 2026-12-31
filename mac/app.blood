@@ -665,7 +665,7 @@ fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 ///
 /// With `PLASMA_BEHIND=1` in the environment, as tests set it, the window opens behind all others, the
 /// app has no icon in the Dock, and the keyboard stays with whoever is working on this Mac.
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None, news: Option<plasma.Msg> = .None) needs { Kit } {
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None) needs { Kit } {
     define_classes()
     if work is .Some(f) { let _ = Kit.add_work(class(c"PlasmaDelegate"), Kit.sel(c"plasmaWork:"), f.call, c"v@:@") }
     let app = Kit.app(class(c"NSApplication"))
@@ -684,6 +684,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     Kit.finish_launching(app)
     Kit.center(w.window)
     if behind { Kit.show_behind(w.window, .None) } else { Kit.show(w.window, .None); Kit.activate(app, true) }
+    if files is .Some(_) { take_files(w) }
     let mode = make(c"NSMutableArray")
     Kit.push(mode, str_of("kCFRunLoopDefaultMode"))
     let at = s.selected
@@ -786,6 +787,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         // What is being written is kept at once, and changes nothing else on the page.
         for m in tend_all(mut w, mut p, mut q) { on(mut state, m) }
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
+        if files is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaGiven")) is .Some(_) { on(mut state, m); changed = true } }
         let row = Kit.selected_row(w.table)
         if row >= 0 && row.to_u64() != at && row.to_u64() < s.places.len() {
             at = row.to_u64()

@@ -1,0 +1,76 @@
+/// Files that somebody gives the app: chosen in the system's panel, dropped on the window, or pasted, which may also be a
+/// picture that is no file yet. The app says in `run` which message tells it, and reads them with `given_files`.
+namespace plasma.mac
+
+/// Whatever is dragged over the window may be dropped: the app says what it can't use.
+@c_fn("plasma_dragged") pub fn dragged(_this: Obj, _cmd: Sel, _drag: Obj) -> u64 { 1 }
+@c_fn("plasma_dropped") pub fn dropped(_this: Obj, _cmd: Sel, drag: Obj) -> bool needs { Calls } { take_from(Calls.dragged_things(drag)) }
+/// Paste, while no text has the keyboard.
+@c_fn("plasma_pasted") pub fn pasted(this: Obj, _cmd: Sel, _sender: Obj) needs { Calls } {
+    let _ = take_from(Calls.attached(this, Calls.sel(c"plasmaClipboard")) ?? Calls.clipboard(Calls.class_named(c"NSPasteboard") ?? return))
+}
+
+/// Keeps what is there until the app reads it, and wakes the app: its files, or else a picture's bytes.
+fn take_from(board: Obj) -> bool needs { Calls } {
+    let app = Calls.app(Calls.class_named(c"NSApplication") ?? return false)
+    let kinds = Calls.array_of(Calls.class_named(c"NSArray") ?? return false, Calls.class_named(c"NSURL") ?? return false)
+    let found = Calls.things(board, kinds, .None)
+    let files = if found is .Some(all) { Calls.count(all) > 0 && Calls.is_file(Calls.at(all, 0)) } else { false }
+    let given = if files { found } else { picture_in(board) }
+    if given is .None { return false }
+    Calls.attach(app, Calls.sel(c"plasmaGiven"), given, 1)
+    Calls.post(app, Calls.own_event(Calls.class_named(c"NSEvent") ?? return false, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
+    true
+}
+
+/// The bytes of a picture that is no file, such as part of the screen that was copied.
+fn picture_in(board: Obj) -> Option<Obj> needs { Calls } {
+    let text = Calls.class_named(c"NSString") ?? return .None
+    for kind in [c"public.png", c"public.tiff"] { if Calls.bytes_of(board, Calls.string(text, kind)) is .Some(b) { return .Some(b) } }
+    .None
+}
+
+/// Lets the window take files.
+fn take_files(w: Window) needs { Kit } {
+    let d = class(c"PlasmaDelegate")
+    for name in [c"draggingEntered:", c"draggingUpdated:"] { let _ = Kit.add_dragged(d, Kit.sel(name), Kit.dragged_cb(), c"Q@:@") }
+    let _ = Kit.add_dropped(d, Kit.sel(c"performDragOperation:"), Kit.dropped_cb(), c"B@:@")
+    let _ = Kit.add_work(d, Kit.sel(c"paste:"), Kit.pasted_cb(), c"v@:@")
+    if told("PLASMA_CLIPBOARD") is .Some(name) { Kit.attach(w.delegate, Kit.sel(c"plasmaClipboard"), .Some(Kit.clipboard_named(class(c"NSPasteboard"), str_of(name))), 1) }
+    let kinds = make(c"NSMutableArray")
+    for k in ["public.file-url", "public.png", "public.tiff"] { Kit.push(kinds, str_of(k)) }
+    Kit.take_drags(w.window, kinds)
+}
+
+/// The files that were dropped or pasted last, once: their paths. A pasted picture is one of its own, called Pasted.png.
+pub fn given_files() -> Vec<str> needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let given = Kit.attached(app, Kit.sel(c"plasmaGiven")) ?? return []
+    let out: Vec<str> = []
+    if Kit.is_kind(given, class(c"NSArray")) { out = paths_of(given) } else {
+        let picture = Kit.bitmap(class(c"NSBitmapImageRep"), given) ?? return []
+        let folder = Kit.utf8(Kit.temporary()).to_str() ?? return []
+        let path = "${folder}Pasted.png"
+        if Kit.save(Kit.as_kind(picture, 4, Kit.dictionary(class(c"NSDictionary"))), str_of(path), true) { out.push(path) }
+    }
+    Kit.attach(app, Kit.sel(c"plasmaGiven"), .None, 1)
+    out
+}
+fn paths_of(urls: Obj) -> Vec<str> needs { Kit } {
+    let out: Vec<str> = []
+    for i in 0..Kit.count(urls) { if Kit.path_in(Kit.at(urls, i)) is .Some(p) { out.push((Kit.utf8(p).to_str() ?? "").clone()) } }
+    out
+}
+
+/// Asks for files in the system's panel, which waits for an answer, and gives their paths, or nothing if the person thought
+/// better of it. `kinds` are what may be chosen, such as `public.image`. A test names them in PLASMA_FILES, a line each, and
+/// then no panel comes up: it would take the screen from whoever works here.
+pub fn choose_files(kinds: Vec<str>) -> Vec<str> needs { Kit } {
+    if told("PLASMA_FILES") is .Some(all) { let out: Vec<str> = []; for p in all.split("\n") { if p != "" { out.push(p.clone()) } }; return out }
+    let panel = Kit.open_panel(class(c"NSOpenPanel"))
+    Kit.set_many(panel, true)
+    let all = make(c"NSMutableArray")
+    for k in kinds { if Kit.type_named(class(c"UTType"), str_of(k)) is .Some(t) { Kit.push(all, t) } }
+    Kit.set_kinds(panel, all)
+    if Kit.ask_now(panel) == 1 { paths_of(Kit.chosen_urls(panel)) } else { [] }
+}
