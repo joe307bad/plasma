@@ -21,6 +21,18 @@ pub fn ask_which(this: Obj, question: str, ways: Vec<(str, plasma.Msg)>) needs {
     Kit.present(under(this) ?? return, a, true, .None)
 }
 
+/// Says something that has to be read, such as why a file can't be taken, until the person has.
+pub fn say(this: Obj, title: str, words: str) needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(_) { return }
+    let a = Kit.alert(class(c"UIAlertController"), str_of(title), str_of(words), 1)
+    let b = Kit.answer(class(c"UIAlertAction"), str_of("OK"), 0, on_answer())
+    Kit.attach(b, Kit.sel(c"plasmaScene"), .Some(this), 0)
+    Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
+    Kit.add_answer(a, b)
+    Kit.attach(this, Kit.sel(c"plasmaAsking"), .Some(a), 1)
+    Kit.present(under(this) ?? return, a, true, .None)
+}
+
 /// Lets the person choose pictures and recordings, from Photos or else from Files. Then the app is told `m`, and
 /// `words_with` gives the paths of copies that are the app's own, a line each; nothing is told if they thought better of
 /// it. `kinds` are what Files offers, such as `public.image`. A test names the files with `-PlasmaFiles`, as no one is
