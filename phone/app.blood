@@ -183,7 +183,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
-        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
