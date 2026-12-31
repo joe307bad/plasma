@@ -1,0 +1,107 @@
+/// The lines of a long table, a few to a bunch. UIKit works out the whole layout of a page whenever it comes into
+/// view or leaves it, also of what is far below, so with hundreds of lines going back took a third of a second.
+/// A bunch that is far from what shows is taken out, and what is left in its place is as high as it was.
+namespace plasma.phone
+
+/// From how many screens away a bunch is taken out, and from where it is put back. Apart, so that a small move
+/// back and forth does neither.
+const FAR: f64 = 1.5
+const NEAR: f64 = 0.5
+
+/// Where the next line of `card` goes on the screen `c`: into the last bunch, or a new one if that is full, is
+/// another card's, or was taken out.
+fn bunch_for(c: Obj, card: Obj) -> Obj needs { Kit } {
+    let all = match Kit.attached(c, Kit.sel(c"plasmaBunches")) { .Some(a) => a, .None => { let a = make(c"NSMutableArray"); Kit.attach(c, Kit.sel(c"plasmaBunches"), .Some(a), 1); a } }
+    if Kit.count(all) > 0 {
+        let last = Kit.at(all, Kit.count(all) - 1)
+        let held = Kit.attached(last, Kit.sel(c"plasmaHeld")) ?? return new_bunch(all, card)
+        let n = Kit.value(held)
+        if n < MORE_LINES && Kit.is_within(last, card) && !is_out(last) {
+            Kit.attach(last, Kit.sel(c"plasmaHeld"), .Some(Kit.number(class(c"NSNumber"), n + 1)), 1)
+            return Kit.attached(last, Kit.sel(c"plasmaInside")) ?? new_bunch(all, card)
+        }
+    }
+    new_bunch(all, card)
+}
+fn new_bunch(all: Obj, card: Obj) -> Obj needs { Kit } {
+    let (b, inside) = (make(c"UIView"), line(true, 0.0))
+    Kit.set_auto(inside, false)
+    Kit.add_view(b, inside)
+    edges(inside, b)
+    Kit.attach(b, Kit.sel(c"plasmaInside"), .Some(inside), 1)
+    Kit.attach(b, Kit.sel(c"plasmaHeld"), .Some(Kit.number(class(c"NSNumber"), 1)), 1)
+    Kit.push(all, b)
+    Kit.add_arranged(card, b)
+    inside
+}
+fn is_out(b: Obj) -> bool needs { Kit } { Kit.attached(b, Kit.sel(c"plasmaHigh")) is .Some(_) }
+
+/// What shows of a page, in its own points. While it is off screen its scroll view doesn't know how high it will
+/// be, as that depends on the keyboard, so it is taken to be as high as the screen.
+fn window_on(c: Obj, scroll: Obj) -> Rect needs { Kit } {
+    let r = Kit.bounds(scroll)
+    r.height = Kit.bounds(Kit.view(c)).height
+    r
+}
+
+/// Takes out the bunches of the screen `c` that are far from what shows, and puts back those that are near.
+fn tidy_bunches(c: Obj) needs { Kit } {
+    let all = Kit.attached(c, Kit.sel(c"plasmaBunches")) ?? return
+    let scroll = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return
+    if Kit.count(all) < 2 || !Kit.is_kind(scroll, class(c"UIScrollView")) { return }
+    Kit.lay_out(scroll)
+    for i in 0..Kit.count(all) {
+        let b = Kit.at(all, i)
+        let (at, seen) = (Kit.in_view(b, Kit.bounds(b), .Some(scroll)), window_on(c, scroll))
+        let away = std.num.max(seen.y - at.y - at.height, at.y - seen.y - seen.height)
+        if is_out(b) { if away < NEAR * seen.height { bring_in(b, scroll, at.y < seen.y) } } else if away > FAR * seen.height && at.height > 0.0 { take_out(b, at.height) }
+    }
+    Kit.lay_out(scroll)
+}
+
+fn take_out(b: Obj, high: f64) needs { Kit } {
+    let inside = Kit.attached(b, Kit.sel(c"plasmaInside")) ?? return
+    let keeps = Kit.exactly(Kit.height(b), high)
+    Kit.remove_view(inside)
+    Kit.set_active(keeps, true)
+    Kit.attach(b, Kit.sel(c"plasmaHigh"), .Some(keeps), 1)
+}
+
+/// `above` what shows, it may be higher or lower than it was, if the text's size or the page's width changed
+/// meanwhile: then the page moves along, so that what somebody reads stays where it is.
+fn bring_in(b: Obj, scroll: Obj, above: bool) needs { Kit } {
+    let inside = Kit.attached(b, Kit.sel(c"plasmaInside")) ?? return
+    let was = Kit.bounds(b).height
+    if Kit.attached(b, Kit.sel(c"plasmaHigh")) is .Some(k) { Kit.set_active(k, false) }
+    Kit.attach(b, Kit.sel(c"plasmaHigh"), .None, 1)
+    Kit.add_view(b, inside)
+    edges(inside, b)
+    if !above { return }
+    Kit.lay_out(scroll)
+    let more = Kit.bounds(b).height - was
+    if more > 0.5 || more < -0.5 { Kit.scroll_to(scroll, Size { width: 0.0, height: Kit.scrolled(scroll).height + more }) }
+}
+
+/// How many points of what shows are empty only because their lines were taken out or aren't made yet, for tests.
+fn empty_now(c: Obj) -> f64 needs { Kit } {
+    let scroll = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return 0.0
+    let all = Kit.attached(c, Kit.sel(c"plasmaBunches")) ?? return 0.0
+    if !Kit.is_kind(scroll, class(c"UIScrollView")) || Kit.count(all) == 0 { return 0.0 }
+    let (seen, out) = (Kit.bounds(scroll), 0.0f64)
+    for i in 0..Kit.count(all) {
+        let b = Kit.at(all, i)
+        let at = Kit.in_view(b, Kit.bounds(b), .Some(scroll))
+        let (from, to) = (std.num.max(at.y, seen.y), std.num.min(at.y + at.height, seen.y + seen.height))
+        if is_out(b) && to > from { out += to - from }
+        if i + 1 == Kit.count(all) && lines_next(c) { out += std.num.max(seen.y + seen.height - at.y - at.height, 0.0) }
+    }
+    out
+}
+
+/// How many lines of the screen `c` are on the page now, and how many were taken out, for tests.
+fn lines_there(c: Obj) -> (u64, u64) needs { Kit } {
+    let (there, out) = (0u64, 0u64)
+    let all = Kit.attached(c, Kit.sel(c"plasmaBunches")) ?? return (0, 0)
+    for i in 0..Kit.count(all) { let n = Kit.value(Kit.attached(Kit.at(all, i), Kit.sel(c"plasmaHeld")) ?? continue); if is_out(Kit.at(all, i)) { out += n } else { there += n } }
+    (there, out)
+}
