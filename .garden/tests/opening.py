@@ -3,7 +3,7 @@ wrong number there only sometimes shows on the screen.
 
 usage, with Xcode's own Python: xcrun python3 opening.py APP IDENTIFIER PICTURES
 """
-import os, re, signal, subprocess, sys, time
+import os, re, signal, subprocess, sys, threading, time
 
 from lines import App, expect
 
@@ -28,16 +28,30 @@ def opening(app, bundle, shots):
         return subprocess.run(['xcrun', 'simctl', *a], check=True, capture_output=True, text=True, **{'timeout': 120, **k}).stdout.strip()
 
     def told(pid):
-        """The room above, left of, below and right of every screen, each time UIKit is given it in the first seconds."""
+        """The room above, left of, below and right of every screen, each time UIKit is given it while the page opens."""
         d = subprocess.Popen(['xcrun', 'lldb', '--batch', '-p', pid,
                               '-o', 'breakpoint set -n "-[UIViewController setAdditionalSafeAreaInsets:]" -G true -C "register read d0 d1 d2 d3"',
                               '-o', 'continue'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        # Until it was drawn again and nothing came for a while. How long that takes depends on what else this
+        # computer does.
+        lines, seen, begun, last = [], 0, time.time(), time.time()
+        reader = threading.Thread(target=lambda: lines.extend(iter(d.stdout.readline, '')), daemon=True)
+        reader.start()
+        while time.time() - begun < 90 and d.poll() is None:
+            time.sleep(0.5)
+            now = sum(bool(re.match(r'\s*d[0-3] = ', l)) for l in list(lines))
+            if now != seen:
+                seen, last = now, time.time()
+            if seen >= 16 and time.time() - last > 6:
+                break
+        # The debugger and what it started; the app goes with them, and can be started afresh.
         try:
-            said = d.communicate(timeout=12)[0]
-        except subprocess.TimeoutExpired:
-            # The debugger and what it started; the app goes with them, and can be started afresh.
             os.killpg(d.pid, signal.SIGKILL)
-            said = d.communicate()[0]
+        except ProcessLookupError:
+            pass
+        d.wait()
+        reader.join(10)
+        said = ''.join(lines)
         subprocess.run(['xcrun', 'simctl', 'terminate', udid, bundle], capture_output=True)
         numbers = re.findall(r'^\s*d[0-3] = (\S+)', said, re.M)
         if not numbers or len(numbers) % 4:
