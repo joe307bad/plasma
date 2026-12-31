@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0 }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0 }
 /// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
 struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
@@ -226,10 +226,9 @@ fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) ->
 /// Gives the window the sidebar and toolbar that `s` asks for.
 fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
     let side = s.places.len() > 0 || s.choices.len() > 0 || s.order is .Some(_)
-    if side != w.has_side {
-        w.has_side = side
-        if w.has_side { Kit.insert_split(w.split, w.side, 0) } else { Kit.remove_split(w.split, w.side) }
-    }
+    // It stays in the window, folded away: putting all of it in and taking it out took longer than most pages.
+    // It goes before the rest and comes after it: rows that change while it is away are laid out once.
+    if w.has_side && !side { w.has_side = false; Kit.set_collapsed(w.side, true) }
     let choices = "${s.choices} ${s.order}"
     if choices != w.choices {
         w.choices = choices
@@ -281,6 +280,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         fill_sidebar(w.delegate, s)
         Kit.reload(w.table)
     }
+    if side && !w.has_side { w.has_side = true; Kit.set_collapsed(w.side, false) }
     let (wanted, ends) = (tools_of(s), ends_of(s))
     if wanted == w.tools {
         if ends != w.ends { w.ends = ends; if w.toolbar is .Some(b) { change_ends(w, b, s, mut p); w.fixed = p.buttons.len() } }
@@ -423,18 +423,22 @@ const NEAR: f64 = 120.0
 
 /// Builds the next parts of a long page when the person gets near the end of what is there. What
 /// nobody scrolls to costs neither time nor memory.
-fn extend(mut w: Window, s: plasma.Screen, body: Obj, mut p: Pressables) needs { Kit } {
+/// `near` is how far out of sight something may be to be built: before a page shows nothing but what is seen,
+/// and `NEAR` once it does, before the person can do anything.
+fn extend(mut w: Window, s: plasma.Screen, body: Obj, near: f64, mut p: Pressables) needs { Kit } {
     loop {
         if w.built >= s.body.len() && p.later.is_empty() && p.more.is_empty() { return }
         Kit.lay_out(w.page)
         let seen = Kit.bounds(Kit.clip_of(w.page))
-        let (from, to) = (seen.y - NEAR, seen.y + seen.height + NEAR)
-        let wanted: Option<u64> = .None
-        for i in 0..p.later.len() {
-            let at = Kit.in_view(p.later[i].table, p.later[i].place(), .Some(w.page))
-            if at.y < to && at.y + at.height > from { wanted = .Some(i); break }
+        let (from, to) = (seen.y - near, seen.y + seen.height + near)
+        // A table has its height already, so no line moves another: all that are wanted come at once.
+        let left = std.mem.replace(mut p.later, [])
+        while left.len() > 0 {
+            let r = left.remove(0) catch { _ => break }
+            let at = Kit.in_view(r.table, r.place(), .Some(w.page))
+            if at.y < to && at.y + at.height > from { build_rows(r, mut p) } else { p.later.push(move r) }
         }
-        if wanted is .Some(i) { let r = p.later.remove(i) catch { _ => return }; build_rows(r, mut p); continue }
+        let wanted: Option<u64> = .None
         for i in 0..p.more.len() {
             let v = p.more[i].stack
             let at = Kit.in_view(v, Kit.bounds(v), .Some(w.page))
@@ -518,6 +522,8 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
         w.old = .Some(o)
     }
     w.pins = []
+    // Only now: the sidebar gives the page another width, and the one before needn't be laid out for it.
+    if old is .Some(_) { arrange(mut w, s, mut p) }
     p.later = []
     p.more = []
     p.covers = []
@@ -547,7 +553,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     if old is .Some(_) { scroll_to(mut w, s, body, y, mut p) }
     if focus is .Some(f) {
         // What had the keyboard has to be there first: what shows, and as far as what is being typed in.
-        extend(mut w, s, body, mut p)
+        extend(mut w, s, body, NEAR, mut p)
         add_covers(mut p)
         while f.selected is .Some(_) && !has_named(p, f.name) && build_next(mut w, s, body, mut p) {}
         refocus(w.window, f, p)
@@ -734,6 +740,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let event = Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true)
         // Waiting for something to happen isn't keeping anybody waiting.
         begin_turn(mut pace)
+        // A key or a menu always meets the page that shows; only another press on it doesn't need its menus.
+        if w.menus_late && !(if event is .Some(e) { is_press(e, w.window) } else { clicks.wait() <= 0.0 }) { late_menus(mut w, s) }
         if event is .Some(e) {
             if told_by(e) is .Some(m) { pace.messages += 1; on(mut state, m); changed = true } else {
                 by_key = Kit.event_kind(e) == KEY_DOWN
@@ -863,7 +871,6 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 if next.draft != s.draft { forget_editors(mut w, mut p) }
                 s = next
                 at = s.selected
-                arrange(mut w, s, mut p)
                 body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
             } else {
                 s = next
@@ -872,7 +879,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             if picked { heard_list(mut p) }
             begin_work(w.delegate, working, s.work, work is .Some(_))
             working = s.work
-            fill_menus(mut w, s)
+            w.menus_late = true
             if s.sheet != sheet { show_sheet(mut w, sheet, s.sheet, mut q) }
             if toast_changed {
                 w.toast = show_toast(w.pane, w.toast, s.toast, p.queue)
@@ -882,7 +889,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
         }
         ask_if_asked(mut w, s)
-        extend(mut w, s, body, mut p)
+        extend(mut w, s, body, if drawn { 0.0 } else { NEAR }, mut p)
         // Before it shows: an editor that is new here gets its look, and one that went gives the window back.
         if changed { for m in tend_all(mut w, mut p, mut q) { on(mut state, m) } }
         if w.old is .Some(_) {
@@ -891,6 +898,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             Kit.flush(class(c"CATransaction"))
         }
         if clicked { told_click(w.window, w.page, mut clicks, drawn) }
+        // The page shows. What nobody sees yet comes now, before anything the person does is looked at: the lines
+        // they may scroll to, and the menus. Another press that waits already may lead to a page with its own.
+        if drawn { extend(mut w, s, body, NEAR, mut p) }
+        if w.menus_late && clicks.wait() > 0.0 && !press_waits(app, w.window, Kit.at(mode, 0)) { late_menus(mut w, s) }
         clear_old(mut w)
         end_turn(mut pace, w.window, p, s.work is .Some(_))
         Kit.pool_pop(pool)

@@ -1,0 +1,42 @@
+/// Three long pages, each with a command of its own under the same key, for pages.robot. The last has no sidebar.
+namespace pages
+
+const NAMES: [str; 3] = ["Alpha", "Beta", "Gamma"]
+const GO: u32 = 1
+const RUN: u32 = 2
+const BACK: u32 = 3
+const DO: u32 = 4
+
+struct Model { at: u64 = 0, past: Vec<u64> = [], ran: str = "nothing" }
+
+fn draw(m: Model) -> plasma.Screen {
+    let name = NAMES[m.at].clone()
+    let s = plasma.Screen.new(name, plasma.Primary.action(plasma.Button.icon(.Check, "Run $name", plasma.Msg { kind: RUN, arg: m.at })))
+    s.at = name.clone()
+    s.subtitle = "Ran ${m.ran}"
+    for i in 0..NAMES.len() { s.tabs.push(plasma.Tab { title: NAMES[i].clone(), symbol: .List, message: plasma.Msg { kind: GO, arg: i } }) }
+    s.tab = m.at
+    if m.at < 2 { for i in 0..NAMES.len() { s.places.push(plasma.Place { title: NAMES[i].clone(), symbol: .List, message: plasma.Msg { kind: GO, arg: i } }) }; s.selected = m.at }
+    if m.past.len() > 0 { s.back = .Some(plasma.Msg { kind: BACK }) }
+    let lines: Vec<plasma.Line> = []
+    for i in 0..60 { lines.push(plasma.Line { title: "$name $i", note: "A line", cells: [.Words { text: "$i" }], message: plasma.Msg { kind: DO, arg: i }, acts: [plasma.Act { title: "Do $name", message: plasma.Msg { kind: DO, arg: i } }] }) }
+    s.body.push(.Table { first: "Line", columns: [plasma.Column { title: "N", about: "Number" }], lines })
+    for i in 0..12 { s.body.push(.Group { title: "$name part $i", items: [plasma.text("Words in $name", .Body)] }) }
+    s
+}
+
+fn on(mut m: Model, msg: plasma.Msg) {
+    match msg.kind {
+        GO => if msg.arg != m.at { m.past.push(m.at); m.at = msg.arg }
+        RUN => m.ran = NAMES[msg.arg].clone()
+        BACK => m.at = m.past.pop() ?? m.at
+        DO => m.ran = "line ${msg.arg}"
+        _ => {}
+    }
+}
+
+pub fn main() {
+    provide { std.sys.Host, plasma.mac.Kit } {
+        plasma.mac.run<Model>("Pages", Model {}, |m: Model| -> plasma.Screen { draw(m) }, |mut m: Model, move msg: plasma.Msg| { on(mut m, msg) }, .None, .None)
+    }
+}

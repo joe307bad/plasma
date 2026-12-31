@@ -10,6 +10,8 @@ const ANSWER: i64 = 7000000
 const SHEET: i64 = 8000000
 /// NSEventTypeKeyDown.
 const KEY_DOWN: u64 = 10
+const MOUSE_DOWN: u64 = 1
+const MOUSE_UP: u64 = 2
 
 fn pressables(queue: Obj, base: i64) -> Pressables needs { Kit } { Pressables { queue, base, buttons: [], fields: make(c"NSMutableDictionary"), old: .None, named: [], held: make(c"NSMutableArray") } }
 
@@ -73,6 +75,19 @@ fn go_to(mut w: Window, s: plasma.Screen, body: Obj, label: str, mut p: Pressabl
     }
     let _ = Kit.focus(w.sheet ?? w.window, box)
     let _ = Kit.reveal(box, Kit.bounds(box))
+}
+
+/// Puts the menus of a page there once it shows: see `run`.
+fn late_menus(mut w: Window, s: plasma.Screen) needs { Kit } { w.menus_late = false; fill_menus(mut w, s) }
+
+/// Whether `e` is a press of the mouse in the window. It can't open a menu of the bar, nor be one's key.
+fn is_press(e: Obj, window: Obj) -> bool needs { Kit } {
+    let kind = Kit.event_kind(e)
+    (kind == MOUSE_DOWN || kind == MOUSE_UP) && Kit.window_under(e) is .Some(w) && w.raw == window.raw
+}
+/// Whether that is the next thing the app will hear of.
+fn press_waits(app: Obj, window: Obj, mode: Obj) -> bool needs { Kit } {
+    if Kit.next_event(app, 0xffffffffffffffff, Kit.date_in(class(c"NSDate"), 0.0), mode, false) is .Some(e) { is_press(e, window) } else { false }
 }
 
 /// Puts the menus for `s` between Edit and Window, when they aren't what is there already.

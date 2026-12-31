@@ -344,7 +344,7 @@ pub fn autosaved() needs { Kit } {
 
 /// Fills the window with the editor, or puts it back in its place, and says whether it did that.
 fn fit(mut w: Window, mut e: Editor) -> bool needs { Kit } {
-    if e.full && w.has_side { Kit.remove_split(w.split, w.side); w.has_side = false; e.sided = true }
+    if e.full && w.has_side { Kit.set_collapsed(w.side, true); w.has_side = false; e.sided = true }
     let page = Kit.at(Kit.children(w.pane), 0)
     if e.full && e.cover is .None {
         Kit.remove_view(e.body)
@@ -363,7 +363,7 @@ fn fit(mut w: Window, mut e: Editor) -> bool needs { Kit } {
         hold(e.slot, e.body, 0.0)
         Kit.set_hidden(page, false)
         e.cover = .None
-        if e.sided && !w.has_side { Kit.insert_split(w.split, w.side, 0); w.has_side = true }
+        if e.sided && !w.has_side { Kit.set_collapsed(w.side, false); w.has_side = true }
         e.sided = false
         Kit.lay_out(w.pane)
         return true

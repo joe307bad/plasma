@@ -1,0 +1,8 @@
+/// Three long pages, for pages.robot.
+Package {
+    name: "pages"
+    src: "."
+    entry: "pages.main"
+    caps: [.Env, .Stdio]
+    deps: [Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+}

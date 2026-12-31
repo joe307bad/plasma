@@ -262,8 +262,9 @@ fn offer(acts: Vec<plasma.Act>, name: Obj, mut p: Pressables) -> Option<Obj> nee
         let item = Kit.add_command(menu, str_of(a.title), .None, str_of(""))
         wire(item, b, mut p)
         Kit.set_state(item, if a.on { 1 } else { 0 })
-        // VoiceOver's action presses a button that is never shown, and that the title keeps.
-        let unseen = Kit.button(class(c"NSButton"), str_of(a.title), .None, .None)
+        // VoiceOver's action presses a button that is never shown, and that the title keeps. AppKit's own way to
+        // make one measures it, which took more than half of a line's time.
+        let unseen = borderless(c"NSButton", a.title)
         wire(unseen, b, mut p)
         Kit.push(held, unseen)
         Kit.push(spoken, ours(Kit.init_action(Kit.alloc(class(c"NSAccessibilityCustomAction")), str_of(a.said()), unseen, Kit.sel(c"accessibilityPerformPress"))))
