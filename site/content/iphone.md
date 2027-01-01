@@ -139,7 +139,7 @@ A simulator can't be tapped from a script, so an app reads launch options:
 The tour, for the simulator:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/pictures/moves.gif examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots welcome= table=table
 ```
 

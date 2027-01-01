@@ -51,6 +51,10 @@ fn pictures(m: Model, mut s: plasma.Screen) {
         .Photos { items: [plasma.Photo { file: file_at(m, "lake.jpg"), says: t.said("A lake") }, plasma.Photo { file: file_at(m, "icon.png"), says: t.said("An icon") }] }
         plasma.note(t.said("Press one to see it as large as there is room for, with the others beside it."))
     ] })
+    s.body.push(.Group { title: t.said("Moving"), items: [
+        .Clip { file: file_at(m, "moves.gif"), spoken: .Says { text: t.said("A ball goes from side to side") } }
+        plasma.note(t.said("A short GIF, again and again until it is paused."))
+    ] })
 }
 
 const DAYS: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

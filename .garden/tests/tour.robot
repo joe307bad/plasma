@@ -214,7 +214,7 @@ It Said In Turn
 
 Build The iPhone Tour
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${PHONE_ID}    1.0    1    sim    target/phone    examples/tour/icon.png
-    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
+    ...    examples/tour/pictures/lake.jpg    examples/tour/pictures/moves.gif    examples/tour/icon.png
     ...    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPhone tour didn't build

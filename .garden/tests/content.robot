@@ -76,7 +76,7 @@ Prepare The Tour
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
     # A bundle has its pictures in its resources; a program has them beside it.
-    Copy Files    ${ROOT}/examples/tour/pictures/lake.jpg    ${ROOT}/examples/tour/icon.png    ${ROOT}/target/records
+    Copy Files    ${ROOT}/examples/tour/pictures/lake.jpg    ${ROOT}/examples/tour/pictures/moves.gif    ${ROOT}/examples/tour/icon.png    ${ROOT}/target/records
     ${r}=    Wait For Process    rules    timeout=300s
     ${said}=    Get File    ${SHOTS}/tour-tests.txt
     Log    ${said}

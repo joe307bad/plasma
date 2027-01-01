@@ -25,7 +25,7 @@ blood build tour.mac.main -o target/tour-mac
 target/tour-mac
 ```
 
-`target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table`, `sections`, `list`, `pictures`, `drawing` and `waiting`. Its pictures come with a bundle; without one, copy them beside the program: `mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/icon.png target/records`.
+`target/tour-mac --show table` opens it at one place in its sidebar. The names are `welcome`, `controls`, `table`, `sections`, `list`, `pictures`, `drawing` and `waiting`. Its pictures come with a bundle; without one, copy them beside the program: `mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/pictures/moves.gif examples/tour/icon.png target/records`.
 
 ![The tour's controls on a Mac: a counter with a stepper and a meter, and a greeting form](shot:tour-controls)
 ![The tour's controls on an iPhone](shot:tour-iphone-controls)
@@ -33,7 +33,7 @@ target/tour-mac
 With Xcode 26, the same tour runs in the iPhone simulator:
 
 ```sh
-sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
+sh phone/bundle.sh tour.phone tour_main "Plasma Tour" com.joebad.plasmatour 1.0 1 sim target/phone examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/pictures/moves.gif examples/tour/icon.png
 sh phone/photograph.sh "target/phone/Plasma Tour.app" com.joebad.plasmatour target/shots controls=controls
 ```
 

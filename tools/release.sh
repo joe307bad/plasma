@@ -38,7 +38,7 @@ done
 [ "${1:-}" != --check ] || exit 0
 
 next="v0.0.$(( ${last#v0.0.} + 1 ))"; zip="$logs/Plasma-Tour-$next.zip"; notes="$logs/notes.md"
-sh mac/bundle.sh target/tour-mac "Plasma Tour" com.joebad.plasmatour "${next#v}" 1 .plasmatour "$logs" examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/icon.png
+sh mac/bundle.sh target/tour-mac "Plasma Tour" com.joebad.plasmatour "${next#v}" 1 .plasmatour "$logs" examples/tour/icon.png examples/tour/pictures/lake.jpg examples/tour/pictures/moves.gif examples/tour/icon.png
 ditto -c -k --keepParent "$logs/Plasma Tour.app" "$zip"
 {
   echo "## Changes since $last"; echo

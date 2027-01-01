@@ -111,7 +111,7 @@ Build The Tour
     Create Directory    ${SHOTS}
     ${r}=    Run Process    blood    build    tour.mac.main    -o    target/tour-mac    cwd=${ROOT}    stderr=STDOUT
     Should Be Equal As Integers    ${r.rc}    0    ${r.stdout}
-    Copy Files    ${ROOT}/examples/tour/pictures/lake.jpg    ${ROOT}/examples/tour/icon.png    ${ROOT}/target/records
+    Copy Files    ${ROOT}/examples/tour/pictures/lake.jpg    ${ROOT}/examples/tour/pictures/moves.gif    ${ROOT}/examples/tour/icon.png    ${ROOT}/target/records
 
 Is Over
     [Documentation]    Whether the app has said `words`, or has crashed, which ends the wait at once.

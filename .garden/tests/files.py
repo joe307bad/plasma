@@ -150,7 +150,7 @@ class files:
 
     @keyword
     def the_tour_is_on_an_iphone(self):
-        run('sh', 'phone/bundle.sh', 'tour.phone', 'tour_main', 'Plasma Tour', BUNDLE, '1.0', '1', 'sim', 'target/phone', 'examples/tour/icon.png', 'examples/tour/pictures/lake.jpg', 'examples/tour/icon.png')
+        run('sh', 'phone/bundle.sh', 'tour.phone', 'tour_main', 'Plasma Tour', BUNDLE, '1.0', '1', 'sim', 'target/phone', 'examples/tour/icon.png', 'examples/tour/pictures/lake.jpg', 'examples/tour/pictures/moves.gif', 'examples/tour/icon.png')
         self.phone = Phone()
         self.phone.install(os.path.join(TARGET, 'phone', 'Plasma Tour.app'), BUNDLE)
         self.lib = helper('pick.m', True)

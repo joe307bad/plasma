@@ -20,7 +20,7 @@ The tour fills an iPad, with its places in a sidebar
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK
     ${r}=    Run Process    sh    phone/bundle.sh    tour.phone    tour_main    Plasma Tour    ${ID}    1.0    1    sim    ${OUT}    examples/tour/icon.png
-    ...    examples/tour/pictures/lake.jpg    examples/tour/icon.png
+    ...    examples/tour/pictures/lake.jpg    examples/tour/pictures/moves.gif    examples/tour/icon.png
     ...    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPad tour didn't build

@@ -202,6 +202,7 @@ Stages something goes through, side by side where there is room. Each has a name
 ```blood
 .Picture { file: "/path/to/shot.png", spoken: .Says { text: "The sidebar in dark mode" } }
 .Video { file: "/path/to/run.mp4", spoken: .Says { text: "A test run" } }
+.Clip { file: "/path/to/drag.gif", spoken: .Says { text: "A ticket is dragged to Done" } }
 .Photos { items: [
     plasma.Photo { file: "/path/to/one.png", says: "The list" }
     plasma.Photo { file: "/path/to/two.png", says: "After a search" }
@@ -211,6 +212,8 @@ Stages something goes through, side by side where there is room. Each has a name
 A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed: in the page on a Mac, over the whole screen on an iPhone, where it is a button. An iPhone can't play WebM, and says to watch it on a Mac. Without the file yet, the view says so in words.
 
 On a Mac a video has two buttons below it: one fills the window with it, the other the whole screen. It plays on from where it was, and Escape or Close leads back one step. It also plays on when the app draws the same page again.
+
+A `Clip` is a short GIF that plays again and again without a sound, with a button below it that pauses it and plays it on. For somebody who asked for less motion it stands still until they press Play. VoiceOver reads what it shows, not that it moves. Use a `Video` for anything longer than some seconds: only that one can be wound back.
 
 `Photos` are small pictures side by side, in order, on as many lines as the page needs. Pressing one shows it as large as the window or the iPhone's screen has room for, with what it says and which one it is, such as 3 of 7. On a Mac the arrow keys and two buttons lead to the picture before and after; on an iPhone a swipe does. Afterwards the page is where it was. The app gets no message for any of this. In a sheet they stand below each other, and don't open.
 

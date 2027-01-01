@@ -108,7 +108,7 @@ verify = ["Scrolling the tour's list from end to end takes at most 16 ms of work
 id = "images"
 name = "Photos and pictures can be shown"
 about = "From files, scaled to fit, each with what it shows in words for VoiceOver."
-setup = ["blood build tour.mac.main -o target/tour-mac", "mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/icon.png target/records"]
+setup = ["blood build tour.mac.main -o target/tour-mac", "mkdir -p target/records && cp examples/tour/pictures/lake.jpg examples/tour/pictures/moves.gif examples/tour/icon.png target/records"]
 verify = ["The tour's Pictures shows a JPEG of 12 megapixels and a PNG, on a Mac and an iPhone"]
 
 [[scenario.case]]
@@ -199,6 +199,20 @@ name = "On an iPhone a picture fills the screen, and the others are a swipe away
 about = "Small pictures stand side by side. One that is pressed is as large as the screen, with what it shows and which one it is."
 setup = ["Xcode 26 or newer, with an iPhone simulator"]
 verify = ["A swipe leads to the next picture and back", "Close leads back to the page"]
+
+[[scenario.case]]
+id = "moving-mac"
+name = "A short moving picture plays on a Mac, and can be paused"
+about = "A GIF plays again and again with a button to pause it. For somebody who asked for less motion it stands still until they press Play."
+setup = ["Xcode 26 or newer"]
+verify = ["It moves", "Pause stops it, and Play goes on", "With less motion asked for it stands still at first"]
+
+[[scenario.case]]
+id = "moving-phone"
+name = "A short moving picture plays on an iPhone, and can be paused"
+about = "A GIF plays again and again with a button to pause it. For somebody who asked for less motion it stands still until they press Play."
+setup = ["Xcode 26 or newer, with an iPhone simulator"]
+verify = ["It moves", "Pause stops it, and Play goes on", "With less motion asked for it stands still at first"]
 
 [[scenario.case]]
 id = "ipad"

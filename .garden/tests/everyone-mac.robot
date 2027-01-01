@@ -154,6 +154,25 @@ A video fills the window or the screen on a Mac, and plays on
     VoiceOver Presses    Close
     The Video Goes On    in the page
 
+A moving picture plays on a Mac until it is paused, and stands still for who asked for less motion
+    [Documentation]    Measured in pictures of it, one after the other. VoiceOver reads what it shows, and what its button does next.
+    [Tags]    case:plasma/production/moving-mac
+    Open The Tour
+    VoiceOver Goes To    Pictures
+    VoiceOver Says    A ball goes from side to side    Pause A ball goes from side to side
+    It Moves    A ball goes from side to side
+    VoiceOver Presses    Pause A ball goes from side to side
+    It Stands Still    A ball goes from side to side
+    VoiceOver Presses    Play A ball goes from side to side
+    It Moves    A ball goes from side to side
+    Keep A Picture    moving
+    Open The Tour    motion=less
+    VoiceOver Goes To    Pictures
+    VoiceOver Says    A ball goes from side to side    Play A ball goes from side to side
+    It Stands Still    A ball goes from side to side
+    VoiceOver Presses    Play A ball goes from side to side
+    It Moves    A ball goes from side to side
+
 Text is easy to read on a Mac, light and dark
     [Documentation]    Measured in pictures of the window: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast

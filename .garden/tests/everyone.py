@@ -240,7 +240,7 @@ class everyone:
             return self._tools()
         run('blood', 'build', 'tour.mac.main', '-o', 'target/tour-mac')
         out = os.path.join(TARGET, 'everyone')
-        pictures = ['examples/tour/pictures/lake.jpg', 'examples/tour/icon.png']
+        pictures = ['examples/tour/pictures/lake.jpg', 'examples/tour/pictures/moves.gif', 'examples/tour/icon.png']
         run('sh', 'mac/bundle.sh', 'target/tour-mac', 'Plasma Tour', 'com.joebad.plasma.tour', '1.0', '1', '.plasma-tour', out, 'examples/tour/icon.png', *pictures, env={**os.environ, 'PLASMA_LANGUAGES': 'ar'})
         # The same sandbox, but without the hardened runtime, which keeps this test's helper out.
         run('codesign', '-s', '-', '--force', '--entitlements', os.path.join(out, 'Plasma Tour-mac-work', 'sandbox.entitlements'), '--generate-entitlement-der', os.path.join(out, 'Plasma Tour.app'))
@@ -254,7 +254,7 @@ class everyone:
         t = threading.Thread(target=lambda: got.append(Phone()))
         t.start()
         out, app = 'target/everyone-phone', os.path.join(TARGET, 'everyone-phone', 'Plasma Tour.app')
-        pictures = ['examples/tour/pictures/lake.jpg', 'examples/tour/icon.png']
+        pictures = ['examples/tour/pictures/lake.jpg', 'examples/tour/pictures/moves.gif', 'examples/tour/icon.png']
         if not os.environ.get('PLASMA_READY'):
             run('sh', 'phone/bundle.sh', 'tour.phone', 'tour_main', 'Plasma Tour', BUNDLE, '1.0', '1', 'sim', out, 'examples/tour/icon.png', *pictures, env={**os.environ, 'PLASMA_LANGUAGES': 'ar'})
         self._tools()
@@ -283,11 +283,13 @@ class everyone:
             os.remove(self.contrast)
 
     @keyword
-    def open_the_tour(self, language='English', contrast='as usual'):
+    def open_the_tour(self, language='English', contrast='as usual', motion='as usual'):
         self.close_the_tour()
         self.arabic = language == 'Arabic'
         options = ARABIC if self.arabic else []
-        self.app = OnIPhone(self.phone, self.reader, options) if self.phone else OnMac(*options, PLASMA_CONTRAST=contrast)
+        if self.phone:
+            run('xcrun', 'simctl', 'spawn', self.phone.id, 'defaults', 'write', 'com.apple.Accessibility', 'ReduceMotionEnabled', '-bool', 'YES' if motion == 'less' else 'NO')
+        self.app = OnIPhone(self.phone, self.reader, options) if self.phone else OnMac(*options, PLASMA_CONTRAST=contrast, PLASMA_MOTION=motion)
 
     @keyword
     def open_the_tour_with(self, *names):
@@ -346,6 +348,30 @@ class everyone:
     @keyword
     def is_where_it_was(self, name):
         until('%s where it was, %s' % (name, self.was), lambda: self._box(name) == self.was, 10)
+
+    def _frames(self, name):
+        """How many different pictures of it there are within a second and a half."""
+        whole, part = (os.path.join(tempfile.gettempdir(), 'plasma-moves-%d%s' % (os.getpid(), x)) for x in ('.png', '.bmp'))
+        seen = set()
+        # The first answer is the app's window or the screen, which the picture is of.
+        window, at = self.app.tree()[0].box, self._box(name)
+        for _ in range(6):
+            self.app.picture(whole)
+            wide = int(re.search(r'pixelWidth: (\d+)', run('sips', '-g', 'pixelWidth', whole)).group(1))
+            n = wide / window[2]
+            run('sips', '--cropToHeightWidth', str(int(at[3] * n) - 4), str(int(at[2] * n) - 4), '--cropOffset', str(int((at[1] - window[1]) * n) + 2), str(int((at[0] - window[0]) * n) + 2), '-s', 'format', 'bmp', whole, '--out', part)
+            with open(part, 'rb') as f: seen.add(f.read())
+            time.sleep(0.25)
+        for x in (whole, part): os.remove(x)
+        return len(seen)
+
+    @keyword
+    def it_moves(self, name):
+        until('%s that moves' % name, lambda: self._frames(name) > 2, 20)
+
+    @keyword
+    def it_stands_still(self, name):
+        until('%s that stands still' % name, lambda: self._frames(name) == 1, 20)
 
     def _film(self, what='now'):
         said = re.findall(r'^FILM (.*)$', self.app.ask('film ' + what), re.M)

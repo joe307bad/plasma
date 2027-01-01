@@ -14,6 +14,7 @@
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
 // With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
+#import <objc/runtime.h>
 #import <AppKit/AppKit.h>
 #import <AVKit/AVKit.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -173,7 +174,10 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
   }
   return NO;
 }
+// As if this person had asked for less motion, with PLASMA_MOTION=less.
+static BOOL less_motion(id me, SEL cmd) { const char *is = getenv("PLASMA_MOTION"); return is && !strcmp(is, "less"); }
 __attribute__((constructor)) static void begin(void) {
+  method_setImplementation(class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion)), (IMP)less_motion);
   dispatch_async(dispatch_get_global_queue(0, 0), ^{
     char *typed = NULL; size_t room = 0; ssize_t n;
     while ((n = getline(&typed, &room, stdin)) > 0) {
