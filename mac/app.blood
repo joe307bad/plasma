@@ -655,7 +655,8 @@ fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 
 /// Runs a Mac app: `draw` turns its state into a screen, `on` changes the state when something is
 /// pressed. `link` is what `on` hears when a link to the app was opened, and `news` when another
-/// thread called `wake`. Returns when the window is closed.
+/// thread called `wake`. `files` is for what is dropped or pasted, and `records` for how a part of the screen that is recorded
+/// goes: see `record_area`. Returns when the window is closed.
 ///
 /// Work that takes long, such as asking a server, belongs on another thread: while `on` and `draw` run,
 /// nothing that is pressed does anything. A page that is drawn again because of `news` or `follow` stays
@@ -669,8 +670,9 @@ fn asked_press(p: Pressables) -> Option<plasma.Msg> needs { Kit } {
 ///
 /// With `PLASMA_BEHIND=1` in the environment, as tests set it, the window opens behind all others, the
 /// app has no icon in the Dock, and the keyboard stays with whoever is working on this Mac.
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None) needs { Kit } {
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None, records: Option<plasma.Msg> = .None) needs { Kit } {
     define_classes()
+    if records is .Some(_) { define_recorder() }
     if work is .Some(f) { let _ = Kit.add_work(class(c"PlasmaDelegate"), Kit.sel(c"plasmaWork:"), f.call, c"v@:@") }
     let app = Kit.app(class(c"NSApplication"))
     let behind = told("PLASMA_BEHIND") is .Some(_)
@@ -721,7 +723,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     // What a test does in the page's editor, a step at a time.
     let edits = edit_steps()
     let edit: u64 = 0
-    while Kit.visible(w.window) {
+    // A part of the screen that is chosen or recorded.
+    let taking = Taking { behind }
+    // A window in the Dock, or of an app that was hidden, doesn't show, and is still open.
+    while Kit.visible(w.window) || Kit.in_dock(w.window) || Kit.hidden(app) {
         let pool = Kit.pool_push()
         // What shows by now can be pressed before the next event is looked at.
         add_covers(mut p)
@@ -737,7 +742,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let (clicked, drawn) = (false, false)
         let wait = if s.follow is .Some(_) { seconds_until(follow_at) } else { 1.0e9 }
         if pending is .Some((_, when)) { wait = std.num.min(wait, seconds_until(when)) }
-        wait = std.num.min(wait, clicks.wait())
+        wait = std.num.min(std.num.min(wait, clicks.wait()), taking.wait())
         if edit < edits.len() { wait = std.num.min(wait, 0.05) }
         if !steps.is_empty() { wait = std.num.min(wait, seconds_until(next_step)) }
         // One frame after another, while a test scrolls.
@@ -753,7 +758,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             if told_by(e) is .Some(m) { pace.messages += 1; on(mut state, m); changed = true } else {
                 by_key = Kit.event_kind(e) == KEY_DOWN
                 // An editor's keys, in the sheet if there is one. Nothing is typed while a question waits.
-                let taken = if w.asking is .Some(_) { false } else if w.sheet is .Some(_) { key_for(mut q, e) } else { key_for(mut p, e) }
+                let taken = if choose_with(mut taking, e) { true } else if w.asking is .Some(_) { false } else if w.sheet is .Some(_) { key_for(mut q, e) } else { key_for(mut p, e) }
                 if !taken { Kit.send_event(app, e) }
             }
         } else if !steps.is_empty() && seconds_until(next_step) <= 0.0 {
@@ -794,6 +799,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         for m in tend_all(mut w, mut p, mut q) { on(mut state, m) }
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
         if files is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaGiven")) is .Some(_) { on(mut state, m); changed = true } }
+        if records is .Some(m) { if tend_area(mut taking, p.queue) { on(mut state, m); changed = true } }
         Kit.attach(app, Kit.sel(c"plasmaWoken"), .None, 0)
         Kit.clear(picks)
         let row = Kit.selected_row(w.table)
@@ -817,6 +823,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 if answered(mut w, tag == ANSWER) is .Some(m) { way = s.way(m); on(mut state, m); changed = true }
                 continue
             }
+            if tag == END_IT { stop_recording(); continue }
             // Everything else waits for the answer.
             if w.asking is .Some(_) { continue }
             // The switch, known by itself: a toolbar's group doesn't keep a tag. Another view was heard above;
@@ -917,6 +924,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         end_turn(mut pace, w.window, p, s.work is .Some(_))
         Kit.pool_pop(pool)
     }
+    finish_film(mut taking, app, Kit.at(mode, 0))
     // The window is closed: work that is still going on is told to stop.
     begin_work(w.delegate, working, .None, false)
 }

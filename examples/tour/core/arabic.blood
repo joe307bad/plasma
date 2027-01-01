@@ -84,6 +84,19 @@ Quote = اقتباس
 Side by Side = جنبًا إلى جنب
 Strikethrough = يتوسطه خط
 Table = جدول
+Choose what to record = اختر ما تريد تسجيله
+Drag over what to record. Escape cancels. = اسحب فوق ما تريد تسجيله. مفتاح Escape للإلغاء.
+Recording = جارٍ التسجيل
+Stop Recording = إيقاف التسجيل
+macOS has no ScreenCaptureKit = لا يتوفر ScreenCaptureKit في macOS
+that display can't be recorded = لا يمكن تسجيل تلك الشاشة
+the film can't be written = تتعذر كتابة الفيديو
+the film can't be written: is the disk full? = تتعذر كتابة الفيديو: هل القرص ممتلئ؟
+macOS gives no pictures of the screen = لا يوفر macOS صورًا للشاشة
+macOS doesn't answer = لا يستجيب macOS
+no picture of the screen came = لم تصل أي صورة للشاشة
+it was stopped before anything was recorded = توقف قبل تسجيل أي شيء
+the recording broke off = انقطع التسجيل
 
 ## The places and the main views
 Plasma Tour = جولة Plasma
@@ -321,6 +334,17 @@ Some files can't be shown = تعذر عرض بعض الملفات
 %1 isn't a picture or a video. = %1 ليس صورة أو فيديو.
 These aren't pictures or videos: %1. = هذه ليست صورًا أو مقاطع فيديو: %1.
 Photos = الصور
+Record the Screen = تسجيل الشاشة
+Recording part of the screen = جارٍ تسجيل جزء من الشاشة
+%1 s = %1 ث
+Drag over any part of the screen to make a video of it. = اسحب فوق أي جزء من الشاشة لتسجيل فيديو له.
+Record Part of Screen = تسجيل جزء من الشاشة
+macOS has to allow this app to record the screen first. = يجب أن يسمح macOS لهذا التطبيق بتسجيل الشاشة أولًا.
+Open System Settings = فتح إعدادات النظام
+It was stopped near its greatest size. = توقف التسجيل لاقترابه من الحجم الأقصى.
+It ended early: %1 = انتهى مبكرًا: %1
+It is below. = ستجده في الأسفل.
+Nothing was recorded: %1 = لم يُسجَّل شيء: %1
 
 ## What the editor begins with
 # Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/). = # Plasma\n\nهذا المحرر **نسخة** من *EasyMDE*، ترسمه عناصر النص من Apple.\n\n* تبقى العلامات ظاهرة\n* تستمر القوائم من تلقاء نفسها\n    1. وتُرقَّم\n\n- [x] قوائم المهام\n- [ ] الجداول\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> انظر [دليل Markdown](https://www.markdownguide.org/basic-syntax/).

@@ -6,7 +6,7 @@ description: Running an app with plasma.mac.run, reading fields, menus, links in
 ## run
 
 ```blood
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None)
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None, records: Option<plasma.Msg> = .None)
 ```
 
 | Argument | What it is |
@@ -19,6 +19,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
 | `work` | Does the slow work a screen asks for: see [below](#slow-work) |
 | `news` | What `on` hears after another thread called `plasma.mac.wake()`: see [below](#news-from-another-thread) |
 | `files` | What `on` hears when somebody drops files on the window or pastes them: see [below](#files-people-give) |
+| `records` | What `on` hears while part of the screen is recorded: see [below](#recording-part-of-the-screen) |
 
 `run` needs the `plasma.mac.Kit` service and returns when the window is closed:
 
@@ -120,6 +121,33 @@ if msg.kind == GIVEN { m.take(plasma.mac.given_files()) }
 Anything can be dropped, so the app checks what it was given and says what it can't use. A bundled app can read these files and no others outside its own folder, and only until it quits: copy what has to stay.
 
 For tests, `PLASMA_FILES` has the paths that `choose_files` returns, a line each, and no panel opens. `PLASMA_CLIPBOARD` is the name of a clipboard to paste from instead of everybody's.
+
+## Recording part of the screen
+
+`plasma.mac.record_area(file, most)` turns the pointer into a crosshair over every app and display. Somebody drags over the part they want, and it is recorded into `file`, a new QuickTime film (`.mov`), until they stop. Escape, or a click without a drag, records nothing. Give `run` a `records` message to hear how it goes, also once a second:
+
+```blood
+if msg.kind == RECORD {
+    if plasma.mac.may_record() { plasma.mac.record_area(file, 100_000_000) } else { m.explain = true }
+}
+if msg.kind == ALLOW { plasma.mac.ask_to_record() }
+if msg.kind == END { plasma.mac.stop_recording() }
+if msg.kind == RECORDS {
+    match plasma.mac.recording() {
+        .Going { seconds, .. } => m.seconds = seconds
+        .Kept { file, full, why } => m.keep(file)
+        .Failed { why } => m.said = why
+        _ => {}
+    }
+}
+```
+
+- While it records, a red line marks the part, and a Stop Recording button floats over everything. Neither is in the film, and the line takes no clicks.
+- The film has no sound, at most 15 pictures a second, and at most 1920 pixels on its longest side: about five minutes in 100 MB if everything moves all the time, and far more if not.
+- It ends by itself a little before it has `most` bytes, and `full` says so. If macOS ends it, `why` says why.
+- It is written as it goes. Closing the window finishes it, and an app that quits or is killed loses the last few seconds.
+- The app can be hidden or put in the Dock meanwhile.
+- macOS has to allow the app to record the screen. Without that `may_record()` is false: say what it is for, and let a button call `ask_to_record()`, which opens that page of System Settings. macOS may want the app opened again afterwards.
 
 ## Other helpers
 

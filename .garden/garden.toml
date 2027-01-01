@@ -140,6 +140,12 @@ setup = ["blood build tour.mac.main -o target/tour-mac"]
 verify = ["The tour's Files shows what was chosen, dropped and pasted, and says what it can't show", "In its sandbox the tour shows a dropped file, and can't read one that nobody picked"]
 
 [[scenario.case]]
+id = "record-mac"
+name = "On a Mac, people record part of the screen"
+about = "Dragged over with a crosshair, and recorded into a film until somebody stops it."
+verify = ["Just the part that was dragged over is recorded, without sound", "Escape or a click records nothing", "Missing leave, and what goes wrong, is said", "It ends before it is too big, and an app that ends leaves a film that plays"]
+
+[[scenario.case]]
 id = "files-phone"
 name = "On an iPhone, people give an app files from Photos or Files"
 about = "The system's own pickers show them, so the app needs no leave to see the rest. It is given copies."
