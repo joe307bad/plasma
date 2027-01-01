@@ -4,13 +4,15 @@
 namespace plasma.mac
 
 /// Lines of `table` from number `at` that aren't made yet.
-struct Rows { table: Obj, at: u64, columns: Vec<plasma.Column>, lines: Vec<plasma.Line> }
+struct Rows { table: Obj, at: u64, columns: Vec<plasma.Column>, widths: Vec<f64>, lines: Vec<plasma.Line> }
 
 /// How many lines are made at a time.
 const ROWS: u64 = 5
 /// How high the line of names is, and each line under it with its divider: nothing in them wraps.
 const HEAD_HEIGHT: f64 = 55.0
 const LINE_HEIGHT: f64 = 50.0
+/// How much more than `CELL_WIDTH` each the columns after the first may take, all together.
+const CELLS_MORE: f64 = 240.0
 /// The space between columns, and beside the first and the last.
 const CELL_GAP: f64 = 4.0
 
@@ -27,25 +29,66 @@ fn put(parent: Obj, v: Obj, at: Rect, how: u64) needs { Kit } {
     Kit.add_view(parent, v)
 }
 
+/// How wide column `i` after the first is.
+fn wide(widths: Vec<f64>, i: u64) -> f64 { if i < widths.len() { widths[i] } else { CELL_WIDTH } }
+
 /// Where column `i` of `n` after the first begins, in a table so wide.
-fn column_at(i: u64, n: u64, width: f64) -> f64 { width - (n - i).to_f64() * (CELL_WIDTH + CELL_GAP) }
+fn column_at(i: u64, n: u64, widths: Vec<f64>, width: f64) -> f64 {
+    let at = width
+    for j in i..n { at -= wide(widths, j) + CELL_GAP }
+    at
+}
+
+/// How much room words in the middle of a column take: whole points, as a frame between two pixels cuts.
+fn room_of(text: str, style: plasma.TextStyle) -> f64 needs { Kit } {
+    let v = words(text, style, .Secondary, false)
+    middle(v)
+    Kit.fitting(v).width.ceil() + 1.0
+}
+
+/// How wide each column after the first has to be for its name and its words to be read whole. All of
+/// them together take only so much from the first. Words that are far shorter than a column's longest
+/// aren't measured: a table may have hundreds of lines.
+fn widths_of(columns: Vec<plasma.Column>, lines: Vec<plasma.Line>) -> Vec<f64> needs { Kit } {
+    let out: Vec<f64> = []
+    for i in 0..columns.len() {
+        let most = CELL_WIDTH + CELLS_MORE / columns.len().to_f64()
+        let needs = std.num.max(CELL_WIDTH, room_of(columns[i].title, .Caption))
+        let longest: u64 = 0
+        for l in lines { if i < l.cells.len() && l.cells[i] is .Words { text } { longest = std.num.max(longest, text.len()) } }
+        let seen: Set<str> = Set.new()
+        for l in lines { if i < l.cells.len() && l.cells[i] is .Words { text } {
+            if text.len() * 3 < longest * 2 || seen.contains(text) { continue }
+            seen.insert(text.clone())
+            needs = std.num.max(needs, room_of(text, .Footnote))
+        } }
+        out.push(std.num.min(needs, most))
+    }
+    out
+}
+
+/// Words in a column: in its middle, and with a tip if they are too long even for the widest column.
+fn in_column(v: Obj, text: str, width: f64) needs { Kit } {
+    middle(v)
+    if Kit.fitting(v).width > width { Kit.set_break(v, 4); Kit.set_tip(v, str_of(text)) }
+}
 
 fn middle(v: Obj) needs { Kit } { Kit.set_text_alignment(v, 1) }
 
 /// A table's names, and the room for its lines.
-fn table(first: str, columns: Vec<plasma.Column>, lines: u64) -> Obj needs { Kit } {
+fn table(first: str, columns: Vec<plasma.Column>, widths: Vec<f64>, lines: u64) -> Obj needs { Kit } {
     let all = make(c"PlasmaPage")
     // Frames are worked out from what they were: it needs some width to begin with.
     let width = 800.0
     Kit.set_frame(all, Rect { x: 0.0, y: 0.0, width, height: HEAD_HEIGHT })
     let n = columns.len()
-    put(all, words(first, .Caption, .Secondary, false), Rect { x: CELL_GAP, y: 23.0, width: column_at(0, n, width) - 2.0 * CELL_GAP, height: 14.0 }, GROWS)
+    put(all, words(first, .Caption, .Secondary, false), Rect { x: CELL_GAP, y: 23.0, width: column_at(0, n, widths, width) - 2.0 * CELL_GAP, height: 14.0 }, GROWS)
     for i in 0..n {
         let c = columns[i]
         let name = words(c.title, .Caption, .Secondary, false)
-        middle(name)
+        in_column(name, c.title, widths[i])
         if c.about != "" { Kit.set_tip(name, str_of(c.about)); Kit.set_spoken(name, .Some(str_of(c.about))) }
-        put(all, name, Rect { x: column_at(i, n, width), y: 23.0, width: CELL_WIDTH, height: 14.0 }, AT_END)
+        put(all, name, Rect { x: column_at(i, n, widths, width), y: 23.0, width: widths[i], height: 14.0 }, AT_END)
     }
     Kit.set_active(Kit.exactly(Kit.height(all), HEAD_HEIGHT + LINE_HEIGHT * lines.to_f64()), true)
     all
@@ -59,17 +102,17 @@ fn Rows.place(r: Rows) -> Rect needs { Kit } {
 fn build_rows(r: Rows, mut p: Pressables) needs { Kit } {
     let all = r.place()
     for i in 0..r.lines.len() {
-        let row = table_line(r.lines[i], r.columns, all.width, mut p)
+        let row = table_line(r.lines[i], r.columns, r.widths, all.width, mut p)
         put(r.table, row, Rect { x: 0.0, y: all.y + LINE_HEIGHT * i.to_f64(), width: all.width, height: LINE_HEIGHT }, GROWS)
     }
 }
 
 /// One line: a divider, its title and note, which lead somewhere, then its cells.
-fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pressables) -> Obj needs { Kit } {
+fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, widths: Vec<f64>, width: f64, mut p: Pressables) -> Obj needs { Kit } {
     let row = make(c"PlasmaPage")
     Kit.set_frame(row, Rect { x: 0.0, y: 0.0, width, height: LINE_HEIGHT })
     let n = l.cells.len()
-    let room = column_at(0, n, width) - 2.0 * CELL_GAP
+    let room = column_at(0, n, widths, width) - 2.0 * CELL_GAP
     put(row, draw(.Divider, mut p), Rect { x: 0.0, y: 0.0, width, height: 1.0 }, GROWS)
     let b = plasma.Button.new(if l.title == "" { own_name("More") } else { l.title }, l.message)
     let name = borderless(c"PlasmaLink", "")
@@ -89,8 +132,8 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pr
     }
     for i in 0..n { if l.cells[i] is .Words { text } {
         let cell = words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false)
-        middle(cell)
-        put(row, cell, Rect { x: column_at(i, n, width), y: 18.0, width: CELL_WIDTH, height: 15.0 }, AT_END)
+        in_column(cell, text, wide(widths, i))
+        put(row, cell, Rect { x: column_at(i, n, widths, width), y: 18.0, width: wide(widths, i), height: 15.0 }, AT_END)
     } }
     // The whole line leads where its title does. The title is what the keyboard and VoiceOver use.
     p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: 0.0, y: 1.0, width, height: LINE_HEIGHT - 1.0 }), how: GROWS, button: b, tip: l.title.clone(), menu })
@@ -98,7 +141,7 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pr
     for i in 0..n { if l.cells[i] is .Dot { color: tone, spoken, message, busy, form, fill, around, .. } {
         let about = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
         let said = "$about: $spoken"
-        let at = Rect { x: column_at(i, n, width), y: 1.0, width: CELL_WIDTH, height: LINE_HEIGHT - 1.0 }
+        let at = Rect { x: column_at(i, n, widths, width), y: 1.0, width: wide(widths, i), height: LINE_HEIGHT - 1.0 }
         // What says it is the button over it, if there is one.
         let dot = draw(plasma.View.Image { symbol: .Dot, color: tone, spoken: if message is .Some(_) { .Decorative } else { .Says { text: said.clone() } } }, mut p)
         if form != .Round || fill != .Full { Kit.set_image(dot, .Some(drawn(form, fill))) }

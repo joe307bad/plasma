@@ -46,6 +46,12 @@ The sidebar goes with a page that has none, and comes back with its rows
     [Tags]    case:plasma/production/mac
     The Pages Say    sidebar    Alpha: 3 rows, wide    Gamma: away    Beta: 3 rows, wide
 
+Words in a table's columns can be read whole
+    [Documentation]    A column is as wide as its longest words and its name. Only words that would take the first column's
+    ...                room end in dots, and say the rest in a tip.
+    [Tags]    case:plasma/production/mac
+    The Pages Say    words    many words, 0 cut off, 1 too long for any column and with a tip, room for the first column
+
 *** Keywords ***
 Prepare
     Set Environment Variable    PLASMA_BEHIND    1

@@ -175,7 +175,7 @@ fn press(b: plasma.Button, mut p: Pressables) -> Obj needs { Kit } {
 /// How wide the list of a page's sections is.
 const SECTIONS_WIDTH: f64 = 170.0
 
-/// How wide each of a table's columns after the first is.
+/// How wide each of a table's columns after the first is, at the least.
 const CELL_WIDTH: f64 = 72.0
 
 /// How wide a `busy` dot's outline is drawn, and how far from the dot.
@@ -514,13 +514,14 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             row
         }
         .Table { first, columns, lines } => {
-            let all = table(first, columns, lines.len())
+            let widths = widths_of(columns, lines)
+            let all = table(first, columns, widths, lines.len())
             let at: u64 = 0
             while at < lines.len() {
                 let end = std.num.min(at + ROWS, lines.len())
                 let part: Vec<plasma.Line> = []
                 for l in lines.slice(at, end) { part.push(l.clone()) }
-                p.later.push(Rows { table: all, at, columns: columns.clone(), lines: part })
+                p.later.push(Rows { table: all, at, columns: columns.clone(), widths: widths.clone(), lines: part })
                 at = end
             }
             all
