@@ -206,8 +206,10 @@ fn now_in(e: Editor) -> plasma.Written needs { Kit } {
 fn apart(e: Editor) needs { Kit } {
     Kit.break_undo(e.view)
     let u = Kit.undoer(e.view) ?? return
-    for _ in 0..3 {
-        if Kit.undo_level(u) == 0 { return }
+    // A busy Mac may have other things in line first, and each pass may do only one of them. So it goes on until the step is
+    // over, and only gives up when something else holds one open.
+    let until = deadline(0.5)
+    while Kit.undo_level(u) > 0 && seconds_until(until) > 0.0 {
         let _ = Kit.run_once(Kit.run_loop(class(c"NSRunLoop")), str_of("kCFRunLoopDefaultMode"), Kit.date_in(class(c"NSDate"), 0.0))
     }
 }
