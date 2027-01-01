@@ -94,7 +94,7 @@ fn words(text: str, style: plasma.TextStyle, tone: plasma.Color) -> Obj needs { 
     Kit.set_font(l, Kit.font(class(c"UIFont"), style_name(style)))
     Kit.set_scales(l, true)
     Kit.set_lines(l, 0)
-    Kit.set_text_color(l, color(tone))
+    Kit.set_text_color(l, ink(tone))
     l
 }
 
@@ -382,20 +382,21 @@ fn slides(v: Obj, pressed: Obj, acts: Vec<plasma.Act>, p: Pressables) -> Obj nee
         Kit.set_hug(b, 1000.0, 0)
         Kit.set_active(Kit.at_least(Kit.width(b), SMALLEST_TAP), true)
         Kit.set_active(Kit.at_least(Kit.height(b), SMALLEST_TAP), true)
-        Kit.set_spoken(b, .Some(str_of(a.said())))
+        Kit.set_spoken(b, .Some(str_of(a.said(language()))))
         // Out of sight at first, so VoiceOver finds it among the line's actions instead.
         Kit.set_is_spoken(b, false)
         note_press(b, a.message, p)
         Kit.attach(b, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
         Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
         Kit.add_arranged(row, b)
-        let said = ours(Kit.init_action(Kit.alloc(class(c"UIAccessibilityCustomAction")), str_of(a.said()), p.target, Kit.sel(c"plasmaPress:")))
+        let said = ours(Kit.init_action(Kit.alloc(class(c"UIAccessibilityCustomAction")), str_of(a.said(language())), p.target, Kit.sel(c"plasmaPress:")))
         Kit.attach(said, Kit.sel(c"plasmaAct"), .Some(packed(a.message)), 1)
         Kit.push(spoken, said)
     }
     Kit.set_spoken_actions(pressed, spoken)
     edges(row, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
+    begin_at_start(scroll, row)
     scroll
 }
 
@@ -430,6 +431,9 @@ fn add_part(c: Obj) needs { Kit } {
     Kit.drop_at(parts, 0)
 }
 
+/// A button always has a name, whatever a table says.
+fn own_play(said: str) -> str needs { Kit } { let n = own_with("Play %1", said); if n == "" { "Play" } else { n } }
+
 fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
     match v {
         .Text { text, style, color: tone } => words(text, style, tone)
@@ -437,7 +441,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let i = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), symbol(s)))
             Kit.set_symbol_size(i, Kit.symbol_size(class(c"UIImageSymbolConfiguration"), style_name(.Title3)))
             Kit.set_tint(i, color(tone))
-            match spoken { .Says { text } => { Kit.set_is_spoken(i, true); Kit.set_spoken(i, .Some(str_of(text))) }, .Decorative => Kit.set_is_spoken(i, false) }
+            match spoken { .Says { text } => { Kit.set_is_spoken(i, true); Kit.set_spoken(i, .Some(str_of(text))) }, .Decorative => { Kit.set_is_spoken(i, false); Kit.set_unheard(i, true) } }
             Kit.set_hug(i, 1000.0, 0)
             Kit.set_resist(i, 1000.0, 0)
             i
@@ -498,7 +502,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let box = make(c"UITextField")
             Kit.set_border(box, 3)
             Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Body)))
-            Kit.set_hint(box, str_of(hint))
+            hint_in(box, hint)
             // The keyboard: the usual one, with slashes, or with an @. Capitals: none, words, sentences.
             Kit.set_keyboard(box, match kind { .Web => 3, .Email => 7, _ => 0 })
             Kit.set_capitals(box, match kind { .Words => 2, .Name => 1, _ => 0 })
@@ -544,12 +548,12 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                 let titles: Vec<str> = []
                 let messages: Vec<plasma.Msg> = []
                 for t in items { titles.push(t.title.clone()); messages.push(t.message) }
-                Kit.add_arranged(all, segmented("Parts", titles, chosen, messages, p))
+                Kit.add_arranged(all, segmented(own("Parts"), titles, chosen, messages, p))
                 for v in body { Kit.add_arranged(all, draw(v, p)) }
                 return all
             }
             let links: Vec<plasma.View> = []
-            for i in 0..items.len() { links.push(.Link { title: items[i].title.clone(), note: if i == chosen { "Open" } else { "" }, symbol: .Document, color: if i == chosen { .Accent } else { .Secondary }, spoken: .Decorative, message: items[i].message }) }
+            for i in 0..items.len() { links.push(.Link { title: items[i].title.clone(), note: if i == chosen { own("Open") } else { "" }, symbol: .Document, color: if i == chosen { .Accent } else { .Secondary }, spoken: .Decorative, message: items[i].message }) }
             let all: Vec<plasma.View> = [.Group { title: "", items: links }]
             for v in body { all.push(v.clone()) }
             draw(.Column { items: all, space: .Regular }, p)
@@ -562,7 +566,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         .Grid { head, rows } => grid(head, rows, p)
         .Table { columns, lines, .. } => {
             // No room for columns: a list of rows in a card, each with its dots at the end.
-            if lines.is_empty() { return words("Nothing to show", .Callout, .Secondary) }
+            if lines.is_empty() { return words(own("Nothing to show"), .Callout, .Secondary) }
             let c = card(0.0, 4.0)
             for k in 0..lines.len() { Kit.push(p.later, line_parts(lines[k], columns, c, k == 0)) }
             c
@@ -583,7 +587,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         .Picture { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
             let image: Option<Obj> = if file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(file)) }
-            let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary)
+            let i = image ?? return words(if said == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", said) }, .Callout, .Secondary)
             let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i)))
             // Scaled to fit, whole.
             Kit.set_content_mode(view, 1)
@@ -595,10 +599,10 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         }
         // It plays on a screen of its own. A player made for each video would make a page of them slow to open.
         .Video { file, spoken } => {
-            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "A video" }
-            if file == "" { return words("$said, which isn't here yet", .Callout, .Secondary) }
-            if file.ends_with(".webm") { return words("$said, to watch on a Mac", .Callout, .Secondary) }
-            press(plasma.Button.new("Play $said", plasma.Msg { kind: PLAY, arg: note_film(p.screen, file) }), p)
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => own("A video") }
+            if file == "" { return words(own_with("%1, which isn't here yet", said), .Callout, .Secondary) }
+            if file.ends_with(".webm") { return words(own_with("%1, to watch on a Mac", said), .Callout, .Secondary) }
+            press(plasma.Button.new(own_play(said), plasma.Msg { kind: PLAY, arg: note_film(p.screen, file) }), p)
         }
         .Switch { label, on, message } => {
             let s = make(c"UISwitch")
@@ -627,7 +631,8 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                 let look = if t.on { Kit.pill(class(c"UIButtonConfiguration")) } else { Kit.plain(class(c"UIButtonConfiguration")) }
                 if t.on { Kit.set_corners(look, 4); Kit.set_inside(Kit.backing(look), Insets { top: 4.0, leading: 0.0, bottom: 4.0, trailing: 0.0 }) }
                 Kit.set_title(look, str_of(t.title))
-                Kit.set_text_color_base(look, color(if t.on { .Accent } else { .Secondary }))
+                // The pill is tinted: on it the accent colour is too close.
+                Kit.set_text_color_base(look, ink(if t.on { .Label } else { .Secondary }))
                 if t.caret is .Some(up) { Kit.set_image(look, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down })); Kit.set_image_side(look, 8); Kit.set_image_gap(look, 4.0); small_arrow(look) }
                 Kit.set_insets(look, Insets { top: 10.0, leading: 10.0, bottom: 10.0, trailing: 10.0 })
                 let v = Kit.button(class(c"UIButton"), look, .None)
@@ -636,7 +641,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                 Kit.set_hug(v, 1000.0, 0)
                 Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
                 Kit.set_active(Kit.at_least(Kit.width(v), SMALLEST_TAP), true)
-                Kit.set_spoken(v, .Some(str_of(t.said(label))))
+                Kit.set_spoken(v, .Some(str_of(t.said(label, language()))))
                 note_press(v, t.message, p)
                 Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
                 Kit.add_arranged(row, v)
@@ -646,6 +651,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.add_view(scroll, row)
             edges(row, Kit.content(scroll))
             Kit.set_active(Kit.pin(Kit.height(scroll), Kit.height(row), 0.0), true)
+            begin_at_start(scroll, row)
             scroll
         }
         .Fold { title, note, open, message, items } => {
@@ -661,7 +667,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let v = Kit.button(class(c"UIButton"), look, .None)
             Kit.set_across(v, 4)
             Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-            Kit.set_spoken(v, .Some(str_of("$title${if note == "" { "" } else { ", $note" }}, ${if open { "open" } else { "closed" }}")))
+            Kit.set_spoken(v, .Some(str_of(own_with(if open { "%1, open" } else { "%1, closed" }, "$title${if note == "" { "" } else { ", $note" }}"))))
             note_press(v, message, p)
             Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
             Kit.add_arranged(outer, v)
@@ -692,6 +698,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             let look = Kit.plain(class(c"UIButtonConfiguration"))
             Kit.set_title(look, str_of(now))
             Kit.set_image(look, symbol(.Down))
+            Kit.set_text_color_base(look, ink(.Accent))
             Kit.set_image_side(look, 8)
             Kit.set_image_gap(look, 6.0)
             small_arrow(look)

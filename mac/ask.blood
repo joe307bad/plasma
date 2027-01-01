@@ -187,7 +187,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     let gap = make(c"NSView")
     Kit.set_hug(gap, 1.0, 0)
     Kit.add_arranged(row, gap)
-    let no = press(plasma.Button.new("Cancel", s.cancel()), mut q)
+    let no = press(plasma.Button.new(own_name("Cancel"), s.cancel()), mut q)
     // Escape, and Return.
     Kit.set_key(no, str_of("\u{1b}"))
     let yes = press(s.confirm(), mut q)
@@ -232,7 +232,7 @@ fn question(w: Window, asks: str, detail: str, confirm: str, destroys: bool, can
     Kit.set_detail(a, str_of(detail))
     let yes = Kit.add_answer(a, str_of(confirm))
     Kit.set_destructive(yes, destroys)
-    let no: Option<Obj> = if can_cancel { .Some(Kit.add_answer(a, str_of("Cancel"))) } else { .None }
+    let no: Option<Obj> = if can_cancel { .Some(Kit.add_answer(a, str_of(own("Cancel")))) } else { .None }
     // The alert's own buttons, answering to the event loop like all others.
     Kit.set_tag(yes, ANSWER)
     Kit.set_target(yes, .Some(w.queue))

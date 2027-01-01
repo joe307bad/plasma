@@ -224,6 +224,7 @@ fn view_of(c: Obj) -> Obj needs { Kit } { Kit.attached(c, Kit.sel(c"plasmaPage")
 
 /// Fills a view controller with a screen's body, title and buttons.
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
+    speak(s.language)
     // Nothing is kept between calls but what is attached: here, the screen as text but for how far its
     // progress is. If only that changed, the bar moves, and all else is left alone.
     let still: str = if s.progress().is_empty() { "" } else { "${s.still()}" }
@@ -440,6 +441,7 @@ fn remember(c: Obj, m: plasma.Msg) needs { Kit } { Kit.attach(c, Kit.sel(c"plasm
 
 /// Shows the first screen of one main view: its list of places, or the screen itself without any.
 fn fill_first(this: Obj, first: Obj, name: str, s: plasma.Screen) needs { Kit } {
+    speak(s.language)
     // UINavigationItemLargeTitleDisplayModeInline. Only here: beside a Back button UIKit would make
     // the title large again.
     if s.title_in_bar { Kit.set_title_mode(Kit.item(first), 3) }

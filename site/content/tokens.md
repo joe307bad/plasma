@@ -19,7 +19,7 @@ Tokens are names, not numbers. Because no view takes an RGB value, a point size 
 | `.Bad` | Failed or broken | system red |
 | `.Pending` | Hasn't happened yet, between good and bad | system yellow |
 
-Each adapts to light and dark appearance and to increased contrast. Never let a colour be the only way to tell two things apart: the audit asks dots and meters for words too.
+Each adapts to light and dark appearance and to increased contrast. As text, each is darker or lighter than Apple's own where that would be hard to read: see [For everyone](/everyone/). Never let a colour be the only way to tell two things apart: the audit asks dots and meters for words too.
 
 ## Text styles
 

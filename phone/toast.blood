@@ -33,9 +33,9 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
             // Once it is on screen, the work it is about begins.
             later(this, start, 0.1)
         }
-        .Done { hide, .. } => { Kit.add_arranged(row, mark(.Check, .Good, "Done")); later(this, hide, 3.0) }
+        .Done { hide, .. } => { Kit.add_arranged(row, mark(.Check, .Good, own("Done"))); later(this, hide, 3.0) }
         .Failed { dismiss, .. } => {
-            Kit.add_arranged(row, mark(.Failed, .Bad, "Failed"))
+            Kit.add_arranged(row, mark(.Failed, .Bad, own("Failed")))
             Kit.attach(this, Kit.sel(c"plasmaToastDismiss"), .Some(packed(dismiss)), 1)
         }
     }
@@ -44,10 +44,10 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.add_arranged(row, text)
     if toast is .Failed { .. } {
         let look = Kit.plain(class(c"UIButtonConfiguration"))
-        Kit.set_title(look, str_of("Dismiss"))
+        Kit.set_title(look, str_of(own("Dismiss")))
         let b = Kit.button(class(c"UIButton"), look, .None)
         Kit.set_tag(b, TOAST)
-        Kit.set_spoken(b, .Some(str_of("Dismiss")))
+        Kit.set_spoken(b, .Some(str_of(own("Dismiss"))))
         Kit.set_active(Kit.at_least(Kit.height(b), TOAST_HEIGHT), true)
         Kit.on_press(b, this, Kit.sel(c"plasmaPress:"), 64)
         Kit.add_arranged(row, b)

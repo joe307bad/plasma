@@ -88,4 +88,4 @@ A toast can't break the rest of its rules, because they are types: a failed one 
 
 ## Not checked
 
-Contrast ratios, whether the words make sense, whether an app asks before collecting data, and how an app looks in an iPad's smaller windows. Passing every check isn't the same as passing App Store review.
+Whether the words make sense, whether an app asks before collecting data, and how an app looks in an iPad's smaller windows. Passing every check isn't the same as passing App Store review.

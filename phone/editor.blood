@@ -73,7 +73,7 @@ fn tool_button(t: plasma.Tool, n: u64, this: Obj) -> Obj needs { Kit } {
         Kit.set_look_symbol_size(look, Kit.symbol_points(class(c"UIImageSymbolConfiguration"), 17.0))
     }
     let b = Kit.button(class(c"UIButton"), look, .None)
-    Kit.set_spoken(b, .Some(str_of(t.name)))
+    Kit.set_spoken(b, .Some(str_of(own(t.name))))
     // A little wider than has to be: on an iPhone the line then ends in half a button, which says it slides.
     Kit.set_active(Kit.exactly(Kit.width(b), SMALLEST_TAP + 2.0), true)
     Kit.set_active(Kit.exactly(Kit.height(b), SMALLEST_TAP), true)
@@ -125,6 +125,7 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.set_active(Kit.pin(Kit.height(bar), Kit.height(Kit.frame(slide)), 0.0), true)
     Kit.set_active(Kit.exactly(Kit.height(slide), SMALLEST_TAP), true)
     Kit.set_side_bar(slide, false)
+    begin_at_start(slide, bar)
 
     let view = make(c"UITextView")
     Kit.set_background(view, Kit.color_clear(class(c"UIColor")))
@@ -157,7 +158,7 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.add_arranged(frame, area)
     let status = words("", .Footnote, .Secondary)
     // At its end, as wide as it needs to be.
-    Kit.set_text_side(status, 2)
+    Kit.set_text_side(status, if is_mirrored() { 0 } else { 2 })
     let body = line(true, 6.0)
     Kit.add_arranged(body, frame)
     Kit.add_arranged(body, status)
@@ -277,7 +278,7 @@ fn attributes(k: plasma.Look) -> Obj needs { Kit } {
     let base = points_of(.Body)
     let points = match k.heading { 0 => base, 1 => base * 1.8, 2 => base * 1.5, 3 => base * 1.25, 4 => base * 1.1, _ => base }
     Kit.put(how, face(points, if k.bold || k.heading > 0 { BOLD } else { 0.0 }, k.italic, k.code), str_of("NSFont"))
-    let tone = if k.link { Kit.color_link(class(c"UIColor")) } else if k.faint || k.quote { color(.Secondary) } else { color(.Label) }
+    let tone = if k.link { Kit.color_link(class(c"UIColor")) } else if k.faint || k.quote { ink(.Secondary) } else { color(.Label) }
     Kit.put(how, tone, str_of("NSColor"))
     if k.code { Kit.put(how, Kit.color_fill(class(c"UIColor")), str_of("NSBackgroundColor")) }
     if k.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
@@ -335,8 +336,8 @@ fn look_after(e: Obj) -> bool needs { Kit } {
 }
 
 fn count_out(e: Obj, now: plasma.Written) needs { Kit } {
-    let (counted, saved) = (plasma.counts(now).text(), told(Kit.get(e, str_of("saved"))))
-    Kit.set_text(thing(e, "status"), str_of(if saved == "" { counted } else { "Autosaved: $saved    $counted" }))
+    let (counted, saved) = (plasma.counts(now).text(language()), told(Kit.get(e, str_of("saved"))))
+    Kit.set_text(thing(e, "status"), str_of(if saved == "" { counted } else { "${own_with("Autosaved: %1", saved)}    $counted" }))
 }
 
 /// The `name` of the editor that shows, which says whose text `typed` answers; empty without one.

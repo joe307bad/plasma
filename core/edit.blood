@@ -19,10 +19,12 @@ pub enum Edit { Bold, Italic, Strike, Heading, Bigger, Code, Quote, Bullets, Num
 /// `mods` counts 1 for Shift and 2 for Option, besides Command.
 @derive(Eq, Show)
 pub struct Tool { pub act: Edit, pub name: str, pub symbol: str, pub key: str = "", pub mods: u64 = 0 }
-pub fn Tool.tip(t: Tool) -> str {
-    if t.key == "" { return t.name.clone() }
-    if t.key.starts_with("F") { return "${t.name} (${t.key})" }
-    "${t.name} (${if t.mods & 2 != 0 { "⌥" } else { "" }}${if t.mods & 1 != 0 { "⇧" } else { "" }}⌘${t.key.upper()})"
+/// What its tip says: its name, here as `name`, and its key.
+pub fn Tool.tip(t: Tool, name: str = "") -> str {
+    let name = if name == "" { t.name.clone() } else { name.clone() }
+    if t.key == "" { return name }
+    if t.key.starts_with("F") { return "$name (${t.key})" }
+    "$name (${if t.mods & 2 != 0 { "⌥" } else { "" }}${if t.mods & 1 != 0 { "⇧" } else { "" }}⌘${t.key.upper()})"
 }
 
 /// The toolbar, in its groups.
@@ -292,7 +294,7 @@ pub fn counts(t: Written) -> Counts {
     }
     c
 }
-pub fn Counts.text(c: Counts) -> str { "lines: ${c.lines}    words: ${c.words}    ${c.line}:${c.column}" }
+pub fn Counts.text(c: Counts, l: Language = Language.english()) -> str { "${l.with("lines: %1", "${c.lines}")}    ${l.with("words: %1", "${c.words}")}    ${c.line}:${c.column}" }
 
 // What the buttons do.
 

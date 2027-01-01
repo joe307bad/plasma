@@ -23,9 +23,13 @@ pub fn is_title_case(text: str) -> bool {
     true
 }
 
-fn button(b: Button, mut out: Vec<Finding>) {
-    if b.title.len() > MAX_BUTTON { out.push(Finding { rule: "button titles are short", about: b.title.clone() }) }
-    if !is_title_case(b.title) { out.push(Finding { rule: "button titles use title case", about: b.title.clone() }) }
+/// How long a name is to a reader: letters, whatever they take to write down.
+fn letters(text: str) -> u64 { let n: u64 = 0; for i in 0..text.len() { if text.byte(i) & 0xc0 != 0x80 { n += 1 } }; n }
+
+fn button(b: Button, l: Language, mut out: Vec<Finding>) {
+    if letters(b.title) > MAX_BUTTON { out.push(Finding { rule: "button titles are short", about: b.title.clone() }) }
+    // A rule of English.
+    if l.code.starts_with("en") && !is_title_case(b.title) { out.push(Finding { rule: "button titles use title case", about: b.title.clone() }) }
     if b.title.ends_with(".") { out.push(Finding { rule: "button titles have no full stop", about: b.title.clone() }) }
 }
 
@@ -44,22 +48,22 @@ fn scale(kind: str, label: str, value: u64, least: u64, most: u64, reads: str, m
     if least >= most || value < least || value > most { out.push(Finding { rule: "a value stays inside its scale", about: label.clone() }) }
 }
 
-fn view(v: View, depth: u64, mut out: Vec<Finding>) {
+fn view(v: View, depth: u64, l: Language, mut out: Vec<Finding>) {
     if depth > 6 { out.push(Finding { rule: "screens stay shallow", about: "more than 6 levels" }); return }
     match v {
         .Text { text, .. } => if text == "" { out.push(Finding { rule: "no empty text", about: "Text" }) }
         .Image { spoken, .. } => if spoken is .Says { text } { if text == "" { out.push(Finding { rule: "pictures say what they mean", about: "Image" }) } }
-        .Row { items, .. } => for i in items { view(i, depth + 1, mut out) }
-        .Column { items, .. } => for i in items { view(i, depth + 1, mut out) }
+        .Row { items, .. } => for i in items { view(i, depth + 1, l, mut out) }
+        .Column { items, .. } => for i in items { view(i, depth + 1, l, mut out) }
         .Group { title, items } => {
             if items.len() == 0 { out.push(Finding { rule: "no empty groups", about: title.clone() }) }
-            for i in items { view(i, depth + 1, mut out) }
+            for i in items { view(i, depth + 1, l, mut out) }
         }
         .Meter { label, value, most, reads, .. } => {
             if label == "" || reads == "" { out.push(Finding { rule: "bars are never colour and length alone", about: label.clone() }) }
             if !(value >= 0.0 && value <= most) { out.push(Finding { rule: "a bar stays inside its scale", about: label.clone() }) }
         }
-        .Press { button: b } => button(b, mut out)
+        .Press { button: b } => button(b, l, mut out)
         .Link { title, spoken, .. } => {
             if title == "" { out.push(Finding { rule: "every link has a name", about: "Link" }) }
             if spoken is .Says { text } { if text == "" { out.push(Finding { rule: "pictures say what they mean", about: title.clone() }) } }
@@ -68,7 +72,7 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
         .Sections { items, chosen, body } => {
             if items.is_empty() || chosen >= items.len() { out.push(Finding { rule: "sections show which one is open", about: "Sections" }) }
             for t in items { if t.title == "" { out.push(Finding { rule: "sections show which one is open", about: "Sections" }) } }
-            for v in body { view(v, depth + 1, mut out) }
+            for v in body { view(v, depth + 1, l, mut out) }
         }
         .Editor { label, .. } => if label == "" { out.push(Finding { rule: "every field has a name", about: "Editor" }) }
         .Steps { items } => {
@@ -87,23 +91,23 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
                     if own && message is .None { out.push(Finding { rule: "a dot of its own leads somewhere", about: l.title.clone() }) }
                 } }
                 if l.acts.len() > MAX_ACTS { out.push(Finding { rule: "a line has at most three actions", about: l.title.clone() }) }
-                for a in l.acts { if a.title == "" || a.title.len() > MAX_BUTTON { out.push(Finding { rule: "a line's actions have short names", about: l.title.clone() }) } }
+                for a in l.acts { if a.title == "" || letters(a.title) > MAX_BUTTON { out.push(Finding { rule: "a line's actions have short names", about: l.title.clone() }) } }
             }
         }
         .Switch { label, .. } => if label == "" { out.push(Finding { rule: "every control has a name", about: "Switch" }) }
         .Segments { label, options, chosen, .. } => {
             if label == "" { out.push(Finding { rule: "every control has a name", about: "Segments" }) }
             if options.len() < 2 || options.len() > MAX_SEGMENTS || chosen >= options.len() { out.push(Finding { rule: "two to five segments, one of them chosen", about: label.clone() }) }
-            for o in options { if o == "" || o.len() > MAX_BUTTON { out.push(Finding { rule: "segments have short names", about: label.clone() }) } }
+            for o in options { if o == "" || letters(o) > MAX_BUTTON { out.push(Finding { rule: "segments have short names", about: label.clone() }) } }
         }
         .Links { label, items } => {
             if label == "" || items.is_empty() { out.push(Finding { rule: "a line of links says what it is for", about: label.clone() }) }
-            for t in items { if t.title == "" || t.title.len() > MAX_BUTTON { out.push(Finding { rule: "links have short names", about: label.clone() }) } }
+            for t in items { if t.title == "" || letters(t.title) > MAX_BUTTON { out.push(Finding { rule: "links have short names", about: label.clone() }) } }
         }
         .Fold { title, open, items, .. } => {
             if title == "" { out.push(Finding { rule: "every fold has a name", about: "Fold" }) }
             if open && items.is_empty() { out.push(Finding { rule: "no empty groups", about: title.clone() }) }
-            if open { for i in items { view(i, depth + 1, mut out) } }
+            if open { for i in items { view(i, depth + 1, l, mut out) } }
         }
         .List { label, items, chosen, .. } => {
             if depth > 0 { out.push(Finding { rule: LIST_LAST, about: label.clone() }) }
@@ -132,7 +136,7 @@ fn view(v: View, depth: u64, mut out: Vec<Finding>) {
         }
         .Slider { label, value, least, most, reads, .. } => scale("Slider", label, value, least, most, reads, mut out)
         .Stepper { label, value, least, most, reads, .. } => scale("Stepper", label, value, least, most, reads, mut out)
-        .Quoted { items } => { if items.is_empty() { out.push(Finding { rule: "no empty groups", about: "Quoted" }) }; for i in items { view(i, depth + 1, mut out) } }
+        .Quoted { items } => { if items.is_empty() { out.push(Finding { rule: "no empty groups", about: "Quoted" }) }; for i in items { view(i, depth + 1, l, mut out) } }
         .Grid { head, .. } => if head.is_empty() { out.push(Finding { rule: "a table names its columns", about: "Grid" }) }
         // What somebody wrote, which may be empty.
         .Rich { .. } | .Item { .. } | .Code { .. } | .Divider | .Gap => {}
@@ -169,6 +173,8 @@ fn told_apart(all: [View], mut out: Vec<Finding>) {
 
 pub fn audit(s: Screen) -> Vec<Finding> {
     let out: Vec<Finding> = []
+    let l = s.language
+    for w in l.missing(own_words()) { out.push(Finding { rule: "Plasma's own words are in the screen's language", about: w.clone() }) }
     if s.tools.len() > MAX_TOOLS { out.push(Finding { rule: "at most $MAX_TOOLS toolbar buttons", about: s.title.clone() }) }
     let all = s.choices.clone()
     if s.order is .Some(o) { all.push(o.by.clone()) }
@@ -187,10 +193,10 @@ pub fn audit(s: Screen) -> Vec<Finding> {
         if p.level > 2 || (i == 0 && p.level > 0) || p.level > above + 1 { out.push(Finding { rule: "places nest one level at a time, three at most", about: p.title.clone() }) }
         above = p.level
     }
-    for t in s.tools { button(t, mut out) }
-    for p in s.primary { button(p, mut out) }
+    for t in s.tools { button(t, l, mut out) }
+    for p in s.primary { button(p, l, mut out) }
     for i in 0..s.body.len() {
-        view(s.body[i], 0, mut out)
+        view(s.body[i], 0, l, mut out)
         if s.body[i] is .List { label, .. } { if i + 1 < s.body.len() { out.push(Finding { rule: LIST_LAST, about: label.clone() }) } }
     }
     if s.work is .Some(_) {
@@ -199,16 +205,16 @@ pub fn audit(s: Screen) -> Vec<Finding> {
     }
     told_apart(s.body.view_of(), mut out)
     if s.sheet is .Some(sheet) {
-        button(sheet.confirm, mut out)
+        button(sheet.confirm, l, mut out)
         if sheet.body.is_empty() { out.push(Finding { rule: "a sheet asks for something", about: sheet.title.clone() }) }
         for v in sheet.body {
-            view(v, 0, mut out)
+            view(v, 0, l, mut out)
             if v is .List { label, .. } { out.push(Finding { rule: LIST_LAST, about: label.clone() }) }
         }
         told_apart(sheet.body.view_of(), mut out)
     }
     if s.alert is .Some(a) {
-        button(a.confirm, mut out)
+        button(a.confirm, l, mut out)
         if a.question.len() > MAX_TOAST { out.push(Finding { rule: "an alert asks one short question", about: a.question.clone() }) }
     }
     if s.live is .Some(l) { if l.title == "" || l.title.len() > MAX_TOAST { out.push(Finding { rule: "what is live has a short name", about: s.title.clone() }) } }

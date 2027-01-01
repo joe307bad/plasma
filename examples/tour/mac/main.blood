@@ -12,17 +12,19 @@ priv extern service Hooks { @c_symbol("tour_work") fn work_cb() -> std.ffi.CFn<f
 pub fn main() {
     provide { std.sys.Host, plasma.mac.Kit, Hooks } {
         // In a bundle's resources, or beside the program.
-        let first = tour.Model { files: "${plasma.mac.app_folder()}/records" }
+        let t = tour.language(plasma.mac.wanted_language())
+        let first = tour.Model { files: "${plasma.mac.app_folder()}/records", notes: tour.sample(t), language: t.clone() }
         let argv = std.os.args()
-        if argv.len() == 2 && argv[0] == "--show" { first.go(argv[1]) }
-        plasma.mac.run<tour.Model>(tour.NAME, first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
+        // Others are the system's, such as `-AppleLanguages "(ar)"`.
+        for i in 0..argv.len() { if argv[i] == "--show" && i + 1 < argv.len() { first.go(argv[i + 1]) } }
+        plasma.mac.run<tour.Model>(t.said(tour.NAME), first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
             // A field's text is read where the app is drawn.
             if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
             if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
             if msg.kind == tour.CHOOSE { m.refused = tour.take(mut m, plasma.mac.choose_files(tour.kinds())); return }
             // Dropped or pasted, which can be done anywhere in the app: its page shows them.
             if msg.kind == tour.GIVEN { m.go("files"); m.refused = tour.take(mut m, plasma.mac.given_files()); return }
-            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(m.language.said(name))) }
             tour.on(mut m, msg)
         }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }), .None, .Some(plasma.Msg { kind: tour.GIVEN }))
     }

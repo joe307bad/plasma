@@ -7,6 +7,8 @@ namespace plasma.phone
 /// Part of a text, in UTF-16 units.
 @derive(Copy) @repr(C) pub struct Stretch { at: u64, len: u64 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
+/// A CGAffineTransform.
+@derive(Copy) @repr(C) pub struct Turn { a: f64, b: f64, c: f64, d: f64, x: f64, y: f64 }
 @derive(Copy) @repr(C) pub struct Insets { top: f64, leading: f64, bottom: f64, trailing: f64 }
 
 /// Blood counts iOS as part of the Mac family here; only iPhone builds link this.
@@ -14,6 +16,14 @@ namespace plasma.phone
 /// `needs`, which Blood allows in a fetched package, where a callback may not `provide` a layer.
 @target(os: "macos")
 pub extern service Calls {
+    @objc("userInterfaceStyle") fn darkness(traits: Obj) -> i64
+    @objc("accessibilityContrast") fn strength(traits: Obj) -> i64
+    @objc("resolvedColorWithTraitCollection:") fn resolved(c: Obj, traits: Obj) -> Obj
+    @objc("initWithColor:") fn core_color(o: Obj, c: Obj) -> Obj
+    @objc("red") fn red(c: Obj) -> f64
+    @objc("green") fn green(c: Obj) -> f64
+    @objc("blue") fn blue(c: Obj) -> f64
+    @objc("colorWithRed:green:blue:alpha:") fn color(c: Obj, r: f64, g: f64, b: f64, a: f64) -> Obj
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
     fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
@@ -88,6 +98,12 @@ pub extern service Calls {
 
 @target(os: "macos")
 pub extern service Kit {
+    @objc("setAccessibilityElementsHidden:") fn set_unheard(v: Obj, yes: bool)
+    @objc("systemBlueColor") fn color_blue(c: Obj) -> Obj
+    @objc("setTransform:") fn set_turn(v: Obj, move how: Turn)
+    @objc("setSemanticContentAttribute:") fn set_way(v: Obj, way: i64)
+    @objc("preferredLocalizations") fn localizations(b: Obj) -> Obj
+    @objc("firstObject") fn first(a: Obj) -> Option<Obj>
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
     fn protocol_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getProtocol"
@@ -203,6 +219,7 @@ pub extern service Kit {
     @objc("centerYAnchor") fn middle(v: Obj) -> Obj
     @objc("imageWithTintColor:renderingMode:") fn tinted(i: Obj, c: Obj, mode: i64) -> Obj
     @objc("sharedApplication") fn running(c: Obj) -> Obj
+    @objc("userInterfaceLayoutDirection") fn direction(app: Obj) -> i64
     @objc("dictionary") fn nothing(c: Obj) -> Obj
     @objc("URLWithString:") fn url_of(c: Obj, text: Obj) -> Option<Obj>
     @objc("generalPasteboard") fn clipboard(c: Obj) -> Obj
@@ -508,6 +525,10 @@ pub extern service Kit {
     @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
     @objc("bytes") fn bytes(d: Obj) -> u64
     fn block(b: Block) -> Obj = "_Block_copy"
+    fn ink_block(b: InkBlock) -> Obj = "_Block_copy"
+    @c_symbol("plasma_phone_ink") fn ink_cb() -> std.ffi.CFn<fn(Obj, Obj) -> Obj>
+    @objc("colorWithDynamicProvider:") fn adapting(c: Obj, provider: Obj) -> Obj
+    @objc("setAttributedPlaceholder:") fn set_styled_hint(f: Obj, text: Obj)
     fn copy_block(b: CopyBlock) -> Obj = "_Block_copy"
     @c_symbol("plasma_phone_copied") fn copied_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
     @c_symbol("plasma_phone_documents") fn documents_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
@@ -527,6 +548,8 @@ pub extern service Kit {
 @derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj)>, shape: u64 }
 /// The same, for one that is given a file and what went wrong.
 @derive(Copy) @repr(C) pub struct CopyBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
+/// And for one that says what a colour is.
+@derive(Copy) @repr(C) pub struct InkBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj) -> Obj>, shape: u64 }
 @derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
 
 /// Every class named here ships with iOS 26.

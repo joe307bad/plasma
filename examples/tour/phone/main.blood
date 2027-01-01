@@ -33,11 +33,16 @@ fn load() -> tour.Model needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
     let m = tour.Model.from_saved(std.sys.Fs.read_text(saved_at()) ?? "")
     // Where it came with is the app's to know; it may be another folder after an update.
     m.files = "${plasma.phone.app_folder()}/records"
+    m.language = tour.language(plasma.phone.wanted_language())
     m.notes = std.sys.Fs.read_text(notes_at()) ?? m.notes.clone()
     m
 }
 
 fn keep(m: tour.Model) needs { std.sys.Env, std.sys.Fs } { std.sys.write_text(saved_at(), m.saved()) ?? () }
+
+/// Words of the tour in the language that is wanted, and what it is called.
+fn said(text: str) -> str needs { plasma.phone.Kit } { tour.language(plasma.phone.wanted_language()).said(text) }
+fn called() -> str needs { plasma.phone.Kit } { said(tour.NAME) }
 
 /// The message that leads to a place's screen.
 fn at(place: u64) -> plasma.Msg { plasma.Msg { kind: tour.GO, arg: place } }
@@ -67,8 +72,8 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
     provide { std.sys.Host, plasma.phone.Kit } {
         // Every launch starts afresh, so photographs and audits are always of the same screens.
         keep(tour.Model {})
-        std.sys.write_text(notes_at(), tour.Model {}.notes) ?? ()
-        plasma.phone.open(this, scene, tour.NAME, [first(load()), settings(load())])
+        std.sys.write_text(notes_at(), tour.sample(tour.language(plasma.phone.wanted_language()))) ?? ()
+        plasma.phone.open(this, scene, called(), [first(load()), settings(load())])
         if plasma.phone.asked_for() is .Some(path) {
             let m = load()
             m.go(path)
@@ -93,14 +98,14 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         if msg.kind == AUDIT { audit(this, msg.arg); return }
         if msg.kind == AGAIN {
             let m = load()
-            plasma.phone.renew(this, 0, tour.NAME, first(m))
-            plasma.phone.renew(this, 1, tour.NAME, settings(m))
+            plasma.phone.renew(this, 0, called(), first(m))
+            plasma.phone.renew(this, 1, called(), settings(m))
             if plasma.phone.is_deep(this) { plasma.phone.update(this, at(m.place), shown(m)) }
             return
         }
         if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
         // The system's own sheets, which leave the page as it is until something was chosen in them.
-        if msg.kind == tour.CHOOSE { plasma.phone.ask_which(this, "Add Files", [("Photos", plasma.Msg { kind: tour.PHOTOS }), ("Files", plasma.Msg { kind: tour.BROWSE })]); return }
+        if msg.kind == tour.CHOOSE { plasma.phone.ask_which(this, said("Add Files"), [(said("Photos"), plasma.Msg { kind: tour.PHOTOS }), (said("Files"), plasma.Msg { kind: tour.BROWSE })]); return }
         if msg.kind == tour.PHOTOS || msg.kind == tour.BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: tour.GIVEN }, msg.kind == tour.PHOTOS, tour.kinds()); return }
         let m = load()
         let refused: str = ""
@@ -114,7 +119,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
             std.sys.Stdio.eprintln("greets: $name")
             tour.greet(mut m, name)
         } else {
-            for name in tour.reads(msg) { tour.give(mut m, name, plasma.phone.typed_in(this, name)) }
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.phone.typed_in(this, m.language.said(name))) }
             tour.on(mut m, msg)
         }
         m.tab = 0
@@ -124,7 +129,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
         // Settings is its own tab, with one screen.
         if plasma.phone.here(this) is .Some(h) { if h.kind == tour.TAB { plasma.phone.update(this, h, settings(m)); return } }
         if msg.kind == tour.GO { plasma.phone.enter(this, msg, shown(m), true) } else { plasma.phone.update(this, at(m.place), shown(m)) }
-        if refused != "" { plasma.phone.say(this, "Some files can't be shown", refused) }
+        if refused != "" { plasma.phone.say(this, said("Some files can't be shown"), refused) }
     }
 }
 

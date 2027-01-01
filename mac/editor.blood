@@ -32,11 +32,11 @@ fn tool_button(t: plasma.Tool, tag: i64, queue: Obj) -> Obj needs { Kit } {
     Kit.set_bezel(b, 13)
     Kit.set_edge_on_point(b, true)
     if t.symbol == "" { Kit.set_font(b, face(15.0, 0.56, false, false)) } else {
-        Kit.set_image(b, Kit.symbol(class(c"NSImage"), str_of(t.symbol), .Some(str_of(t.name))))
+        Kit.set_image(b, Kit.symbol(class(c"NSImage"), str_of(t.symbol), .Some(str_of(own(t.name)))))
         Kit.set_image_position(b, 1)
     }
-    Kit.set_spoken(b, .Some(str_of(t.name)))
-    Kit.set_tip(b, str_of(t.tip()))
+    Kit.set_spoken(b, .Some(str_of(own(t.name))))
+    Kit.set_tip(b, str_of(t.tip(own(t.name))))
     Kit.set_tag(b, tag)
     Kit.set_active(Kit.exactly(Kit.width(b), TOOL), true)
     Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
@@ -48,10 +48,10 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
     let b = ours(Kit.init_popup(Kit.alloc(class(c"NSPopUpButton")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, true))
     let menu = Kit.menu_of(b)
     let first = Kit.add_command(menu, str_of(""), .None, str_of(""))
-    Kit.set_image(first, Kit.symbol(class(c"NSImage"), str_of(t.symbol), .Some(str_of(t.name))))
+    Kit.set_image(first, Kit.symbol(class(c"NSImage"), str_of(t.symbol), .Some(str_of(own(t.name)))))
     let all = plasma.more_tools()
     for i in 0..all.len() {
-        let one = Kit.add_command(menu, str_of(all[i].name), .Some(Kit.sel(c"addObject:")), str_of(all[i].key))
+        let one = Kit.add_command(menu, str_of(own(all[i].name)), .Some(Kit.sel(c"addObject:")), str_of(all[i].key))
         Kit.set_target(one, .Some(queue))
         Kit.set_tag(one, MORE + i.to_i64())
         Kit.set_image(one, Kit.symbol(class(c"NSImage"), str_of(all[i].symbol), .None))
@@ -60,8 +60,8 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
     Kit.set_bordered(b, false)
     Kit.set_arrow(Kit.cell_of(b), 0)
     Kit.set_image_position(b, 1)
-    Kit.set_spoken(b, .Some(str_of(t.name)))
-    Kit.set_tip(b, str_of(t.name))
+    Kit.set_spoken(b, .Some(str_of(own(t.name))))
+    Kit.set_tip(b, str_of(own(t.name)))
     b
 }
 
@@ -310,7 +310,7 @@ fn attributes(k: plasma.Look) -> Obj needs { Kit } {
     let base = Kit.points(font(.Body))
     let points = match k.heading { 0 => base, 1 => base * 2.0, 2 => base * 1.6, 3 => base * 1.3, 4 => base * 1.15, _ => base }
     Kit.put(how, face(points, if k.bold || k.heading > 0 { BOLD } else { 0.0 }, k.italic, k.code), str_of("NSFont"))
-    let tone = if k.link { Kit.color_link(class(c"NSColor")) } else if k.faint || k.quote { color(.Secondary) } else { color(.Label) }
+    let tone = if k.link { Kit.color_link(class(c"NSColor")) } else if k.faint || k.quote { ink(.Secondary) } else { color(.Label) }
     Kit.put(how, tone, str_of("NSColor"))
     if k.code { Kit.put(how, Kit.color_fill(class(c"NSColor")), str_of("NSBackgroundColor")) }
     if k.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
@@ -452,8 +452,8 @@ fn tend(mut w: Window, mut e: Editor, saved: Option<str>) -> Option<plasma.Msg> 
             Kit.set_enabled(e.more, !e.previewing)
             let all = plasma.more_tools()
             for i in 0..all.len() { Kit.set_state(Kit.item_at(e.more, i.to_i64() + 1), if on.contains(all[i].act) { 1 } else { 0 }) }
-            let counted = plasma.counts(now).text()
-            Kit.set_typed(e.status, str_of(if e.saved == "" { counted } else { "Autosaved: ${e.saved}    $counted" }))
+            let counted = plasma.counts(now).text(language())
+            Kit.set_typed(e.status, str_of(if e.saved == "" { counted } else { "${own_with("Autosaved: %1", e.saved)}    $counted" }))
             e.fresh = false
         }
     }

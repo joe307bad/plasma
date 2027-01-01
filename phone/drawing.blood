@@ -32,7 +32,7 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
         if s is .Words { text, .. } {
             let how = make(c"NSMutableDictionary")
             Kit.put(how, drawn_font(), str_of("NSFont"))
-            Kit.put(how, color(tone), str_of("NSColor"))
+            Kit.put(how, ink(tone), str_of("NSColor"))
             Kit.push(one, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(text), how)))
         }
         for p in points { Kit.push(one, Kit.decimal(number, p.x)); Kit.push(one, Kit.decimal(number, p.y)) }

@@ -21,7 +21,7 @@ struct Listed {
 fn list_column(table: Obj, name: str, style: plasma.TextStyle, tone: plasma.Color, end: bool) -> Obj needs { Kit } {
     let c = ours(Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of(name)))
     Kit.attach(c, Kit.sel(c"plasmaFont"), .Some(font(style)), 1)
-    Kit.attach(c, Kit.sel(c"plasmaColor"), .Some(color(tone)), 1)
+    Kit.attach(c, Kit.sel(c"plasmaColor"), .Some(ink(tone)), 1)
     // Any object will do: it is there or not.
     if end { Kit.attach(c, Kit.sel(c"plasmaEnd"), .Some(table), 0) }
     Kit.add_column(table, c)
@@ -53,7 +53,8 @@ fn new_list(label: str, hint: str) -> Listed needs { Kit } {
     let all = make(c"NSView")
     let search: Option<Obj> = if hint == "" { .None } else {
         let f = make(c"NSSearchField")
-        Kit.set_hint(f, str_of(hint))
+        hint_in(f, hint)
+        Kit.set_text_alignment(f, 4)
         Kit.set_spoken(f, .Some(str_of(hint)))
         .Some(f)
     }
@@ -113,7 +114,7 @@ fn search_list(mut l: Listed) needs { Kit } {
         }
     }
     Kit.attach(l.source, Kit.sel(c"plasmaFound"), .Some(found), 1)
-    Kit.set_typed(l.count, str_of(if l.query == "" { counted(l.items.len()) } else { "${counted(l.found.len())} of ${counted(l.items.len())}" }))
+    Kit.set_typed(l.count, str_of(if l.query == "" { counted(l.items.len()) } else { own_with("%1 of %2", counted(l.found.len()), counted(l.items.len())) }))
     Kit.reload(l.table)
     settle_list(mut l)
 }
@@ -224,6 +225,6 @@ fn heard_list(mut p: Pressables) needs { Kit } {
     if Calls.attached(c, Calls.sel(c"plasmaFont")) is .Some(f) { Calls.set_font(cell, f) }
     if Calls.attached(c, Calls.sel(c"plasmaColor")) is .Some(t) { Calls.set_text_color(cell, t) }
     // 2 is right on a Mac with Apple silicon, as on an iPhone; there 1 is the middle.
-    if Calls.attached(c, Calls.sel(c"plasmaEnd")) is .Some(_) { Calls.set_text_side(cell, 2) }
+    if Calls.attached(c, Calls.sel(c"plasmaEnd")) is .Some(_) { Calls.set_text_side(cell, if Calls.direction(Calls.app(Calls.class_named(c"NSApplication") ?? return .Some(cell))) == 1 { 0 } else { 2 }) }
     .Some(cell)
 }

@@ -54,7 +54,7 @@ fn ask(this: Obj, question: str, detail: str, confirm: str, destroys: bool, yes:
     if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(_) { return }
     let a = Kit.alert(class(c"UIAlertController"), str_of(question), str_of(detail), 1)
     if can_cancel {
-        let b = Kit.answer(class(c"UIAlertAction"), str_of("Cancel"), 1, on_answer())
+        let b = Kit.answer(class(c"UIAlertAction"), str_of(own("Cancel")), 1, on_answer())
         if no is .Some(m) { means(b, m, this) } else { Kit.attach(b, Kit.sel(c"plasmaScene"), .Some(this), 0) }
         Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
         Kit.add_answer(a, b)
@@ -99,12 +99,13 @@ fn show_sheet(this: Obj, sheet: Option<plasma.Sheet>, animated: bool) needs { Ki
         return
     }
     let body = plasma.Screen.new(if s.title() == "" { "More" } else { s.title() }, plasma.Primary.action(s.confirm()))
+    body.language = language()
     for v in s.body() { body.body.push(v.clone()) }
     let up = Kit.attached(this, Kit.sel(c"plasmaSheet"))
     let c = up ?? make(c"UIViewController")
     fill(this, c, body)
     let messages = Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return
-    let no = ours(Kit.init_bar_title(Kit.alloc(class(c"UIBarButtonItem")), str_of("Cancel"), 0, this, Kit.sel(c"plasmaPress:")))
+    let no = ours(Kit.init_bar_title(Kit.alloc(class(c"UIBarButtonItem")), str_of(own("Cancel")), 0, this, Kit.sel(c"plasmaPress:")))
     Kit.push(messages, packed(s.cancel()))
     Kit.set_tag(no, Kit.count(messages).to_i64())
     Kit.set_left_button(Kit.item(c), no)
