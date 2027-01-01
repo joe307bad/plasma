@@ -209,11 +209,41 @@ fn files(m: Model, mut s: plasma.Screen) {
         .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Add Files", plasma.Msg { kind: CHOOSE }) }] }
         plasma.note("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it.")
     ] })
+    if m.films { s.body.push(filming(m)) }
     for f in m.given {
         let what = plasma.Spoken.Says { text: called(f) }
         s.body.push(.Group { title: called(f), items: [if is_video(f) { plasma.View.Video { file: f.clone(), spoken: what } } else { plasma.View.Picture { file: f.clone(), spoken: what } }] })
     }
     if m.refused != "" { s.alert = .Some(plasma.Alert.tells("Some files can't be shown", m.refused, plasma.Msg { kind: READ })) }
+}
+
+/// Recording part of the screen, which the app does where it is drawn.
+fn filming(m: Model) -> plasma.View {
+    let items: Vec<plasma.View> = []
+    if m.filming is .Some(n) {
+        items.push(.Progress { label: "Recording part of the screen", part: .None, reads: "$n s" })
+        items.push(.Press { button: plasma.Button.new("Stop", plasma.Msg { kind: END }) })
+    } else {
+        items.push(plasma.text("Drag over any part of the screen to make a video of it.", .Body))
+        items.push(.Press { button: plasma.Button.new("Record Part of Screen", plasma.Msg { kind: RECORD }) })
+    }
+    if m.shut {
+        items.push(plasma.note("macOS has to allow this app to record the screen first."))
+        items.push(.Press { button: plasma.Button.new("Open System Settings", plasma.Msg { kind: ALLOW }) })
+    }
+    if m.film != "" { items.push(plasma.note(m.film)) }
+    .Group { title: "Record the Screen", items }
+}
+
+test "a recording of the screen says how long it is, and can be stopped" {
+    let m = Model { films: true }
+    m.go("files")
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Record Part of Screen")
+    m.filming = .Some(12)
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("12 s") && "${draw(m).body}".contains("Stop")
+    m.filming = .None
+    m.shut = true
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Open System Settings")
 }
 
 test "files are taken once, and what can't be shown is said" {

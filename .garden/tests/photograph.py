@@ -1,12 +1,12 @@
 """Photographs the windows of a process, sheets and alerts over the window they belong to, wherever
-they are on screen: usage: photograph.py PID OUT.png"""
+they are on screen, or only the window with a number: usage: photograph.py PID OUT.png [NUMBER]"""
 import sys
 from Foundation import NSURL
 import Quartz as Q
 
 pid, out = int(sys.argv[1]), sys.argv[2]
 windows = [w for w in Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionOnScreenOnly, Q.kCGNullWindowID)
-           if w["kCGWindowOwnerPID"] == pid and w["kCGWindowLayer"] == 0]
+           if w["kCGWindowOwnerPID"] == pid and (w["kCGWindowLayer"] == 0 if len(sys.argv) < 4 else w["kCGWindowNumber"] == int(sys.argv[3]))]
 if not windows:
     sys.exit(f"process {pid} has no window on screen")
 area = Q.CGRectNull

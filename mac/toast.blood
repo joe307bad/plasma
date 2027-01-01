@@ -41,7 +41,16 @@ fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) 
         Kit.set_tag(b, TOAST)
         Kit.add_arranged(row, b)
     }
-    // A capsule as tall as a button can be pressed, with the row in its middle.
+    let glass = capsule(row)
+    Kit.add_view(pane, glass)
+    Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(pane), 0.0), true)
+    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(pane), -20.0), true)
+    Kit.set_active(Kit.at_most(Kit.width(glass), 560.0), true)
+    .Some(glass)
+}
+
+/// A capsule of glass as tall as a button can be pressed, with the row in its middle.
+fn capsule(row: Obj) -> Obj needs { Kit } {
     let glass = make(c"NSGlassEffectView")
     Kit.set_corner(glass, HEIGHT / 2.0)
     let inside = make(c"NSView")
@@ -50,12 +59,8 @@ fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) 
     for pair in [(Kit.leading(row), Kit.leading(inside)), (Kit.trailing(row), Kit.trailing(inside)), (Kit.middle(row), Kit.middle(inside))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
     Kit.set_content(glass, inside)
     Kit.set_auto(glass, false)
-    Kit.add_view(pane, glass)
     Kit.set_active(Kit.exactly(Kit.height(glass), HEIGHT), true)
-    Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(pane), 0.0), true)
-    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(pane), -20.0), true)
-    Kit.set_active(Kit.at_most(Kit.width(glass), 560.0), true)
-    .Some(glass)
+    glass
 }
 
 /// A symbol in a colour, said to VoiceOver as `spoken`.

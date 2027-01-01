@@ -28,7 +28,7 @@ def until(what, found, seconds=60):
 def helper(source, phone):
     """A helper that is loaded into the app."""
     to = os.path.join(TARGET, source.replace('.m', '.dylib'))
-    how = ['--sdk', 'iphonesimulator', 'clang', '-target', 'arm64-apple-ios26.0-simulator', '-framework', 'UIKit', '-framework', 'PhotosUI'] if phone else ['--sdk', 'macosx', 'clang', '-framework', 'AppKit']
+    how = ['--sdk', 'iphonesimulator', 'clang', '-target', 'arm64-apple-ios26.0-simulator', '-framework', 'UIKit', '-framework', 'PhotosUI'] if phone else ['--sdk', 'macosx', 'clang', '-framework', 'AppKit', '-framework', 'ScreenCaptureKit', '-framework', 'CoreMedia', '-framework', 'CoreVideo'] if source == 'film.m' else ['--sdk', 'macosx', 'clang', '-framework', 'AppKit']
     run('xcrun', *how, '-framework', 'CoreGraphics', '-fobjc-arc', '-dynamiclib', os.path.join(HERE, source), '-o', to)
     return to
 

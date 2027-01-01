@@ -203,7 +203,7 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 
 | Function | Does |
 |---|---|
-| `run<S>(name, move state, draw, on, link = .None, work = .None, news = .None, files = .None)` | Runs the app until its window closes |
+| `run<S>(name, move state, draw, on, link = .None, work = .None, news = .None, files = .None, records = .None)` | Runs the app until its window closes |
 | `typed_in(label)` | What the field or editor of that name holds |
 | `typed()` | What the screen's one field or editor holds |
 | `job_of(job)`, `wanted(job)`, `tell(msg)` | For [slow work](/mac/#slow-work): what to do, whether to go on, and how it goes |
@@ -211,6 +211,7 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 | `autosaved()` | Says below the editor that its text is kept, with the time |
 | `opened_link()` | The link that opened the app, once |
 | `choose_files(kinds)`, `given_files()` | [Files people give](/mac/#files-people-give): chosen in the system's panel, or dropped and pasted |
+| `record_area(file, most)`, `stop_recording()`, `recording()`, `may_record()`, `ask_to_record()` | [Part of the screen](/mac/#recording-part-of-the-screen), dragged over and recorded into a film |
 | `browse(page)` | Opens a web page |
 | `copy(words)` | Puts words on the clipboard |
 | `app_folder()` | The bundle's resources folder |

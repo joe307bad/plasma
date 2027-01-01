@@ -109,7 +109,7 @@ Package {
     deps: [
         Dep { name: "counter" }
         Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_dragged", "plasma_draw", "plasma_dropped", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_pasted", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "mac" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_dragged", "plasma_draw", "plasma_dropped", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_pasted", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_screen_again", "plasma_screen_begun", "plasma_screen_ended", "plasma_screen_found", "plasma_screen_frame", "plasma_screen_stopped", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "mac" } }
     ]
 }
 ```
