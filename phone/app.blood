@@ -198,6 +198,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
+    // A letter that is still being put together, as in Japanese, isn't there yet: drawn again, the screen would end it.
+    if Kit.is_kind(control, class(c"UISearchTextField")) { if Kit.composing(control) is .Some(_) { return .None } }
     // While a line is slid aside, a tap anywhere else only puts it back.
     if Kit.attached(this, Kit.sel(c"plasmaOpen")) is .Some(open) {
         Kit.attach(this, Kit.sel(c"plasmaOpen"), .None, 1)
@@ -297,6 +299,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Spot> = .None
     let typing = if before is .Some(all) { label_in_use(all) } else { "" }
+    let typed_at = if before is .Some(all) { caret_of(all, typing) } else { -1 }
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { at = spot_of(old); Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
@@ -360,7 +363,12 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         if !Kit.has_focus(box) {
             while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) }
             let _ = Kit.take_focus(box)
+            put_caret_at(box, typed_at)
         }
+        // VoiceOver says how much was found.
+        if before is .Some(all) { if Kit.attached(box, Kit.sel(c"plasmaReads")) is .Some(now) { if Kit.get(all, str_of(typing)) is .Some(was) {
+            if told(Kit.attached(was, Kit.sel(c"plasmaReads"))) != told(.Some(now)) { Kit.post_spoken(1008, now) }
+        } } }
     } }
     if more { grow_soon(this, c) }
 }
@@ -666,13 +674,37 @@ fn type_as_asked(this: Obj, text: Obj) needs { Kit } {
     let fields = Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaFields")) ?? return
     if Kit.get(fields, str_of("")) is .Some(box) {
         Kit.set_text(box, text)
+        if Kit.is_kind(box, class(c"UISearchTextField")) { Kit.send_actions(box, 131072) }
         // UIKit tells an editor only of what a person types: its look and its counts follow here.
         if Kit.attached(box, Kit.sel(c"plasmaOf")) is .Some(e) { let _ = look_after(e) }
     }
 }
 /// The same with `-PlasmaType`'s text, while clicks are timed.
-fn fill_field(this: Obj) needs { Kit } {
-    type_as_asked(this, Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaType")) ?? return)
+fn fill_field(this: Obj, letters: u64) needs { Kit } {
+    type_as_asked(this, str_of(first_letters(told(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaType"))), letters)))
+}
+/// The first `n` letters of `text`, or with 0 all of it.
+fn first_letters(text: str, n: u64) -> str {
+    if n == 0 { return text.clone() }
+    let (at, left) = (0u64, n)
+    while at < text.len() {
+        // All but the first byte of a letter are from 128 to 191.
+        if text.byte(at) < 128 || text.byte(at) >= 192 { if left == 0 { break }; left -= 1 }
+        at += 1
+    }
+    text[..at].clone()
+}
+
+/// Where the cursor is in the field called `label`, in letters from its start, or -1.
+fn caret_of(fields: Obj, label: str) -> i64 needs { Kit } {
+    let box = Kit.get(fields, str_of(label)) ?? return -1
+    if label == "" || !Kit.is_kind(box, class(c"UITextField")) { return -1 }
+    Kit.letters_between(box, Kit.first_place(box), Kit.start_of(Kit.chosen_text(box) ?? return -1))
+}
+fn put_caret_at(box: Obj, at: i64) needs { Kit } {
+    if at < 0 || !Kit.is_kind(box, class(c"UITextField")) { return }
+    let p = Kit.place(box, Kit.first_place(box), at) ?? return
+    if Kit.span(box, p, p) is .Some(r) { Kit.choose_text(box, r) }
 }
 
 /// For tests, which can't tap: `-PlasmaType TEXT -PlasmaPress KIND` when launching fills in the

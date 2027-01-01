@@ -100,7 +100,8 @@ fn view(v: View, depth: u64, l: Language, mut out: Vec<Finding>) {
             if options.len() < 2 || options.len() > MAX_SEGMENTS || chosen >= options.len() { out.push(Finding { rule: "two to five segments, one of them chosen", about: label.clone() }) }
             for o in options { if o == "" || letters(o) > MAX_BUTTON { out.push(Finding { rule: "segments have short names", about: label.clone() }) } }
         }
-        .Links { label, items } => {
+        .Links { label, items, find } => {
+            if find is .Some(f) { if f.label == "" { out.push(Finding { rule: "every field has a name", about: label.clone() }) } }
             if label == "" || items.is_empty() { out.push(Finding { rule: "a line of links says what it is for", about: label.clone() }) }
             for t in items { if t.title == "" || letters(t.title) > MAX_BUTTON { out.push(Finding { rule: "links have short names", about: label.clone() }) } }
         }
@@ -152,6 +153,7 @@ fn fields(v: View, mut out: Vec<str>) {
         .Field { label, .. } => out.push(label.clone())
         .Editor { label, .. } => out.push(label.clone())
         .Date { label, .. } => out.push(label.clone())
+        .Links { find, .. } => if find is .Some(f) { out.push(f.label.clone()) }
         .Row { items, .. } => for i in items { fields(i, mut out) }
         .Column { items, .. } => for i in items { fields(i, mut out) }
         .Group { items, .. } => for i in items { fields(i, mut out) }
@@ -316,10 +318,11 @@ test "a line of links and a fold have names, and say how they stand" {
     s.body.push(.Fold { title: "Tasks", note: "3 left", open: true, message: Msg { kind: 2 }, items: [text("One", .Body)] })
     s.body.push(.Fold { title: "Closed", note: "", open: false, message: Msg { kind: 2, arg: 1 }, items: [] })
     assert audit(s) == [] && up.said("Sort") == "Sort: Name, ascending"
-    s.body.push(.Links { label: "", items: [] })
+    s.body.push(.Links { label: "", items: [], find: .Some(Find { label: "", message: Msg { kind: 1 } }) })
     s.body.push(.Links { label: "Sort", items: [Toggle { title: "", on: false, message: Msg { kind: 1 } }] })
     s.body.push(.Fold { title: "", note: "", open: true, message: Msg { kind: 2 }, items: [] })
-    assert audit(s).len() == 4
+    // The field in the line has no name either.
+    assert audit(s).len() == 5
 }
 
 test "a line's actions are few, with short names" {

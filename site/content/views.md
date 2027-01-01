@@ -156,11 +156,11 @@ s.alert = .Some(plasma.Alert.asks("Save without guests?", "You can add guests la
 .Links { label: "Sort", items: [
     plasma.Toggle { title: "Name", on: true, caret: .Some(true), message: plasma.Msg { kind: SORT, arg: 0 } }
     plasma.Toggle { title: "Only Left", on: m.left, apart: true, message: plasma.Msg { kind: LEFT, arg: 1 } }
-] }
+], find: .Some(plasma.Find { label: "Find Tasks", value: m.find.clone(), message: plasma.Msg { kind: FIND }, reads: "3 found" }) }
 .Fold { title: "Tasks", note: "3 left", open: m.open, message: plasma.Msg { kind: OPEN }, items: [table] }
 ```
 
-`Links` is one line of words that narrow or sort what is below, plain like links. Any number may be on. `caret` marks the sort in use and which way it runs, and `apart` starts another kind of choice. An iPhone slides the line sideways when it doesn't fit. `Fold` is a group that opens and closes when its title is pressed; the app keeps which.
+`Links` is one line of words that narrow or sort what is below, plain like links. Any number may be on. `caret` marks the sort in use and which way it runs, and `apart` starts another kind of choice. An iPhone slides the line sideways when it doesn't fit. `find` adds a small field that narrows what is below while somebody types: whenever its words change, also when its button or Escape clears it, `message` is sent. Read them with `typed_in("Find Tasks")` and give them back as `value`. The cursor stays where it is when the screen is drawn again, Command-F leads there on a Mac, and VoiceOver says `reads` after each change. `Fold` is a group that opens and closes when its title is pressed; the app keeps which.
 
 ## Switches, segments, sliders and steppers
 

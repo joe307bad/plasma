@@ -56,6 +56,8 @@ pub struct Model {
     /// 3 the guest needs a name.
     pub alert: u64 = 0
     pub saved_event: bool = false
+    /// What the tasks are narrowed to.
+    pub find: str = ""
     /// Goes up when the form is cleared, which empties what was typed too.
     pub draft: u64 = 0
     /// What is written in the editor.
@@ -143,6 +145,8 @@ pub const BROWSE: u32 = 40
 pub const GIVEN: u32 = 41
 /// What was said of a file it can't show was read.
 pub const READ: u32 = 42
+/// Other words are in the field that narrows the tasks.
+pub const FIND: u32 = 43
 /// What the editor begins with.
 const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 
@@ -192,10 +196,10 @@ pub fn Model.go(mut m: Model, path: str) {
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.given_saved()} ${m.low} ${m.far} ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.given_saved()} ${m.low} ${m.far} /${one_word(m.find)} ${m.name}"
 }
 
-const SAVED_WORDS: u64 = 35
+const SAVED_WORDS: u64 = 36
 
 /// The form as thirteen words. Text that people typed is written without spaces or new lines.
 fn Model.form_saved(m: Model) -> str {
@@ -245,6 +249,7 @@ pub fn Model.from_saved(line: str) -> Model {
     for f in words[32].split("/") { if f != "" { m.given.push(as_typed(f)) } }
     m.far = std.num.min(std.num.parse_u64(words[34]) ?? 9, MOST)
     m.low = std.num.min(std.num.parse_u64(words[33]) ?? 4, m.far)
+    m.find = as_typed(words[35].strip_prefix("/") ?? "")
     m.count = std.num.min(m.count, m.goal)
     let used: u64 = SAVED_WORDS
     for i in 0..SAVED_WORDS { used += words[i].len() }
@@ -310,13 +315,14 @@ pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
 
 /// The fields to read when `msg` arrives, by name. Reading them is the work of where the app is
 /// drawn, which hands each to `give`. The field on the screen has this name in the model's language.
-pub fn reads(msg: plasma.Msg) -> Vec<str> { match msg.kind { SAVE => ["Title", "Place", "Notes"], INVITED => ["Name"], _ => [] } }
+pub fn reads(msg: plasma.Msg) -> Vec<str> { match msg.kind { SAVE => ["Title", "Place", "Notes"], INVITED => ["Name"], FIND => ["Find Tasks"], _ => [] } }
 pub fn give(mut m: Model, field: str, typed: str) {
     match field {
         "Title" => m.event.title = typed.trim().clone()
         "Place" => m.event.place = typed.trim().clone()
         "Notes" => m.event.notes = typed.clone()
         "Name" => m.guest = typed.trim().clone()
+        "Find Tasks" => m.find = typed.clone()
         _ => {}
     }
 }
@@ -404,6 +410,10 @@ fn controls(m: Model, mut s: plasma.Screen) {
     ] })
 }
 
+/// Whether a task is among those asked for.
+fn shows(m: Model, i: u64) -> bool { !(m.filter == 1 && m.done[i] || m.filter == 2 && !m.done[i]) && m.language.said(TASKS[i]).lower().contains(m.find.trim().lower()) }
+fn found(m: Model) -> u64 { let n: u64 = 0; for i in 0..TASKS.len() { if shows(m, i) { n += 1 } }; n }
+
 fn table(m: Model, mut s: plasma.Screen) {
     let t = m.language.clone()
     let left: u64 = 0
@@ -416,13 +426,13 @@ fn table(m: Model, mut s: plasma.Screen) {
     s.body.push(.Links { label: t.said("Tasks"), items: [
         plasma.Toggle { title: t.said("Number"), on: true, caret: .Some(!m.turned), lead: t.said("Sort by"), message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
         plasma.Toggle { title: t.said("Hide Tasks"), on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
-    ] })
+    ], find: .Some(plasma.Find { label: t.said("Find Tasks"), value: m.find.clone(), message: plasma.Msg { kind: FIND }, reads: if m.find == "" { "" } else { t.with("%1 found", "${found(m)}") } }) })
     let next = TASKS.len()
     for i in 0..TASKS.len() { if !m.done[i] { next = i; break } }
     let lines: Vec<plasma.Line> = []
     for n in 0..TASKS.len() {
         let i = if m.turned { TASKS.len() - 1 - n } else { n }
-        if m.filter == 1 && m.done[i] || m.filter == 2 && !m.done[i] { continue }
+        if !shows(m, i) { continue }
         let cells: Vec<plasma.Cell> = []
         for j in 0..STEPS.len() {
             let yes = m.done[i] || j == 0
@@ -545,6 +555,12 @@ test "the counter, the greeting, the table and the sections change what is shown
     assert draw(m).subtitle == "1 of 3 left"
     on(mut m, plasma.Msg { kind: FILTER, arg: 1 })
     assert !"${draw(m).body}".contains("Draw it on a Mac") && "${draw(m).body}".contains("Draw it on an iPhone")
+    assert reads(plasma.Msg { kind: FIND }) == ["Find Tasks"]
+    give(mut m, "Find Tasks", "IPHONE ")
+    assert "${draw(m).body}".contains("1 found") && "${draw(m).body}".contains("Draw it on an iPhone") && plasma.audit(draw(m)) == []
+    give(mut m, "Find Tasks", "mac")
+    assert "${draw(m).body}".contains("0 found") && !"${draw(m).body}".contains("Draw it on an iPhone")
+    give(mut m, "Find Tasks", "")
     on(mut m, plasma.Msg { kind: ALL_DONE })
     assert draw(m).subtitle == "0 of 3 left"
     m.go("sections")
@@ -663,11 +679,12 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: FILTER, arg: 2 })
     on(mut m, plasma.Msg { kind: TURN, arg: 1 })
     on(mut m, plasma.Msg { kind: FOLD, arg: 1 })
+    give(mut m, "Find Tasks", "on a")
     on(mut m, plasma.Msg { kind: PLANT, arg: 99 })
     on(mut m, plasma.Msg { kind: START })
     on(mut m, plasma.Msg { kind: COUNTED, arg: 3 << 24 | 21336 })
     assert Model.from_saved(m.saved()) == m && m.parts == 3 && m.primes == 21336
-    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0 / 4 9").place == 10
+    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0 / 4 9 /").place == 10
 }
 
 test "a sync shows a working toast, then done or failed, until it is taken away" {

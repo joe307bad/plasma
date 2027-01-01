@@ -88,7 +88,8 @@ fn controls(v: View, lang: Language, mut out: Vec<Command>) {
         .Drawing { limits, .. } => for x in limits { out.push(up_and_down(x.label, x.value, 0, x.most, x.message, lang)) }
         .Slider { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
         .Stepper { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
-        .Links { label, items } => {
+        .Links { label, items, find } => {
+            if find is .Some(f) { out.push(Command { title: f.label.clone(), act: .Goes { label: f.label.clone() }, key: "f" }) }
             let all: Vec<Command> = []
             for t in items { let c = sends(t.title, t.message); c.on = t.on; all.push(c) }
             out.push(opens(label, all))
@@ -179,13 +180,13 @@ test "every kind of control has a menu item" {
         .Menu { label: "Repeat", options: ["Never", "Daily"], chosen: 0, message: Msg { kind: 13 } }
         .Slider { label: "Goal", value: 5, least: 5, most: 20, reads: "5", message: Msg { kind: 14 } }
         .Stepper { label: "Every", value: 3, least: 1, most: 3, reads: "3", message: Msg { kind: 15 } }
-        .Links { label: "Sort", items: [Toggle { title: "Added", on: true, message: Msg { kind: 16 } }] }
+        .Links { label: "Sort", items: [Toggle { title: "Added", on: true, message: Msg { kind: 16 } }], find: .Some(Find { label: "Find Books", message: Msg { kind: 22 } }) }
         .Fold { title: "Rest", note: "", open: true, message: Msg { kind: 17 }, items: [.Press { button: Button.new("Inside", Msg { kind: 18 }).enabled_if(false) }] }
         .Sections { items: [Part { title: "One", message: Msg { kind: 19 } }], chosen: 0, body: [.Press { button: Button.new("Open", Msg { kind: 20 }) }] }
     ] })
     s.body.push(.List { label: "Plants", hint: "Search Plants", items: [], chosen: .None })
     let menus = commands(s)
-    assert paths(menus, "") == "View\nView/Form*\nView/Settings\nGo\nGo/Back\nGo/Forward-\nGo/Here*\nActions\nActions/Save\nActions/Clear\nActions/Greet\nActions/Edit Name\nActions/Edit Notes\nActions/Change Starts\nActions/More\nActions/Task\nActions/Task/Write\nActions/Task/Write: Later*\nActions/Task/Write: Done\nActions/Remind me*\nActions/Show\nActions/Show/All\nActions/Show/Left*\nActions/Repeat\nActions/Repeat/Never*\nActions/Repeat/Daily\nActions/Goal\nActions/Goal/Increase\nActions/Goal/Decrease-\nActions/Every\nActions/Every/Increase-\nActions/Every/Decrease\nActions/Sort\nActions/Sort/Added*\nActions/Hide Rest\nActions/Inside-\nActions/Sections\nActions/Sections/One*\nActions/Open\nActions/Search Plants\n"
+    assert paths(menus, "") == "View\nView/Form*\nView/Settings\nGo\nGo/Back\nGo/Forward-\nGo/Here*\nActions\nActions/Save\nActions/Clear\nActions/Greet\nActions/Edit Name\nActions/Edit Notes\nActions/Change Starts\nActions/More\nActions/Task\nActions/Task/Write\nActions/Task/Write: Later*\nActions/Task/Write: Done\nActions/Remind me*\nActions/Show\nActions/Show/All\nActions/Show/Left*\nActions/Repeat\nActions/Repeat/Never*\nActions/Repeat/Daily\nActions/Goal\nActions/Goal/Increase\nActions/Goal/Decrease-\nActions/Every\nActions/Every/Increase-\nActions/Every/Decrease\nActions/Find Books\nActions/Sort\nActions/Sort/Added*\nActions/Hide Rest\nActions/Inside-\nActions/Sections\nActions/Sections/One*\nActions/Open\nActions/Search Plants\n"
     // A switch turns to what it isn't, and a menu item still asks what its button would.
     assert "$menus".contains("kind: 11, arg: 0") && "$menus".contains("Clear it?")
     assert menus[0].inside[1].key == "," && menus[0].inside[0].key == "1" && menus[2].inside[0].key == "\r"

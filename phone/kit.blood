@@ -436,6 +436,14 @@ pub extern service Kit {
     @objc("scrollRangeToVisible:") fn reveal(t: Obj, move at: Stretch)
     @objc("markedTextRange") fn composing(t: Obj) -> Option<Obj>
     @objc("beginningOfDocument") fn first_place(t: Obj) -> Obj
+    @objc("offsetFromPosition:toPosition:") fn letters_between(t: Obj, a: Obj, z: Obj) -> i64
+    @objc("selectedTextRange") fn chosen_text(t: Obj) -> Option<Obj>
+    @objc("setSelectedTextRange:") fn choose_text(t: Obj, r: Obj)
+    @objc("start") fn start_of(r: Obj) -> Obj
+    @objc("setClearButtonMode:") fn set_clears(f: Obj, when: i64)
+    @objc("setAccessibilityHint:") fn set_about(v: Obj, text: Obj)
+    @objc("sendActionsForControlEvents:") fn send_actions(c: Obj, which: u64)
+    fn post_spoken(what: u32, about: Obj) = "UIAccessibilityPostNotification"
     @objc("positionFromPosition:offset:") fn place(t: Obj, from: Obj, by: i64) -> Option<Obj>
     @objc("textRangeFromPosition:toPosition:") fn span(t: Obj, a: Obj, z: Obj) -> Option<Obj>
     @objc("replaceRange:withText:") fn replace(t: Obj, r: Obj, with: Obj)

@@ -70,6 +70,18 @@ Fields say what they are to VoiceOver on an iPhone
     Fields Say What They Are    Name    Email
     Keep A Picture    fields
 
+A small field in a line of links narrows what is below it while somebody types on an iPhone
+    [Documentation]    Typed on the iPhone's own keyboard, a letter at a time: each one draws the page again, and the next still gets there.
+    [Tags]    case:plasma/production/filter
+    Open The Tour
+    VoiceOver Goes To    Table
+    VoiceOver Types    Find Tasks    draw it on an iph
+    VoiceOver Says    Draw it on an iPhone    draw it on an iph
+    VoiceOver Does Not Say    Write the screen    Draw it on a Mac
+    Keep A Picture    find
+    VoiceOver Presses    Clear text
+    VoiceOver Says    Write the screen    Draw it on a Mac    Draw it on an iPhone
+
 Text is easy to read on an iPhone, light and dark
     [Documentation]    Measured in pictures of the screen: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast

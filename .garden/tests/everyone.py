@@ -434,6 +434,24 @@ class everyone:
             raise AssertionError('VoiceOver never says all of %s. It says %s' % (all, seen))
 
     @keyword
+    def keys_are_pressed(self, *keys):
+        """On a Mac: each is typed, or is the name of a key."""
+        for k in keys:
+            assert self.app.ask('key ' + k).rstrip().endswith('yes'), 'no %s' % k
+
+    @keyword
+    def voiceover_was_told(self, *all):
+        """What the app had VoiceOver say by itself."""
+        said = re.findall(r'^ANNOUNCED (.*)$', self.app.app.said(), re.M)
+        assert all and not set(all) - set(said), 'VoiceOver was told %s' % said
+
+    @keyword
+    def voiceover_does_not_say(self, *all):
+        said = [t for e in self.app.tree() for t in (e.name, e.value) if t]
+        found = [w for w in self._called(all) if any(w in t for t in said)]
+        assert not found, 'VoiceOver says %s' % found
+
+    @keyword
     def fields_say_what_they_are(self, *names):
         fields = [e for e in self.app.tree() if e.kind in FIELDS]
         assert all(f.name for f in fields), 'a field has no name: %s' % fields

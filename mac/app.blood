@@ -534,6 +534,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     p.later = []
     p.more = []
     p.covers = []
+    p.finds = []
     p.moving.clear()
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
@@ -780,7 +781,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             clicked = true
             clicks.worked = Kit.thread_time(16)
             let m = clicks.all[clicks.done].message
-            if m.kind == SCROLL { scroll_to(mut w, s, body, m.arg.to_f64(), mut p) } else if m.kind == TYPE { fill_field(told("PLASMA_TYPE") ?? "") } else if m.kind == TAP { tap(w.window, m.arg) } else { pressed = true; way = s.way(m); on(mut state, m); changed = true }
+            if m.kind == SCROLL { scroll_to(mut w, s, body, m.arg.to_f64(), mut p) } else if m.kind == TYPE { fill_field(first_letters(told("PLASMA_TYPE") ?? "", m.arg)) } else if m.kind == TAP { tap(w.window, m.arg) } else { pressed = true; way = s.way(m); on(mut state, m); changed = true }
         } else if s.follow is .Some(m) && seconds_until(follow_at) <= 0.0 && !hurry && !pace.on {
             on(mut state, m)
             follow_at = deadline(FOLLOW)
@@ -820,6 +821,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         if Kit.count(w.queue) > 0 { pressed = true }
         let picked = false
         if watch_list(mut p) is .Some(m) { on(mut state, m); changed = true; picked = true; pressed = true }
+        // Nothing was pressed: the page stays where it is scrolled to.
+        let narrowed = false
+        if w.asking is .None && w.sheet is .None { if watch_finds(mut p) is .Some(m) { on(mut state, m); changed = true; narrowed = true } }
         for i in 0..Kit.count(w.queue) {
             let tag = Kit.tag(Kit.at(w.queue, i))
             if tag == ANSWER || tag == ANSWER + 1 {
@@ -896,6 +900,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
             }
+            if narrowed { tell_found(w.window, p) }
             if picked { heard_list(mut p) }
             begin_work(w.delegate, working, s.work, work is .Some(_))
             working = s.work

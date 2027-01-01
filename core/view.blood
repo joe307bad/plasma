@@ -105,7 +105,8 @@ pub enum View {
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     /// One line of words to press, plain like links, that narrow or sort what is below them: any
     /// number may be on. An iPhone scrolls the line sideways. `label` is what VoiceOver reads first.
-    Links { label: str, items: Vec<Toggle> }
+    /// `find` puts a small field in the same line, which narrows what is below while somebody types.
+    Links { label: str, items: Vec<Toggle>, find: Option<Find> = .None }
     /// A titled group that opens and closes when its title is pressed. `note` says something about
     /// what is in it, also while it is closed. The app keeps whether it is open.
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
@@ -187,6 +188,13 @@ pub fn Act.said(a: Act, l: Language = Language.english()) -> str { if a.on { l.w
 pub struct Toggle { pub title: str, pub on: bool, pub message: Msg, pub caret: Option<bool> = .None, pub apart: bool = false, pub lead: str = "" }
 /// What VoiceOver says for one: colour and a caret alone would say nothing.
 pub fn Toggle.said(t: Toggle, label: str, l: Language = Language.english()) -> str { l.with(match t.caret { .Some(up) => if up { "%1: %2, ascending" } else { "%1: %2, descending" }, .None => if t.on { "%1: %2, on" } else { "%1: %2, off" } }, label, t.title) }
+
+/// A small field in a line of `Links`. Whenever its words change, also when its button or Escape clears it, `message` is
+/// sent: read them with `typed_in(label)`, and give them back as `value`. The cursor stays where it is when the screen is
+/// drawn again. `label` says what it is for, such as "Find Guests", and shows in it while it is empty; on a Mac Command-F
+/// leads there. `reads` is how much was found, such as "3 guests", for who can't see it.
+@derive(Eq, Show)
+pub struct Find { pub label: str, pub value: str = "", pub message: Msg, pub reads: str = "" }
 
 /// One stage: its name, and its state as a picture that is also said.
 @derive(Eq, Show)
