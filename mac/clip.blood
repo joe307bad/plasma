@@ -16,7 +16,7 @@ fn clip(file: str, says: str, image: Obj, mut p: Pressables) -> Obj needs { Kit 
     for i in 0..p.old_clips.len() {
         let c = p.old_clips[i].clone()
         if c.file != file || c.says != says || c.stamp != stamp { continue }
-        let _ = p.old_clips.remove(i)
+        let _ = p.old_clips.remove(i) catch { _ => c }
         Kit.set_tag(c.button, tag)
         p.named.push(Named { name: "Play $says", control: c.button })
         let both = c.both
