@@ -173,6 +173,15 @@ pub extern service Kit {
     @objc("setImageScaling:") fn set_scaling(v: Obj, how: u64)
     @objc("fileURLWithPath:") fn file_url(c: Obj, path: Obj) -> Obj
     @objc("playerWithURL:") fn player(c: Obj, url: Obj) -> Obj
+    @objc("currentItem") fn playing(p: Obj) -> Option<Obj>
+    @objc("status") fn readiness(item: Obj) -> i64
+    @objc("rate") fn rate(p: Obj) -> f32
+    @objc("defaultManager") fn file_manager(c: Obj) -> Obj
+    @objc("attributesOfItemAtPath:error:") fn about_file(m: Obj, path: Obj, why: Option<Obj>) -> Option<Obj>
+    @objc("fileModificationDate") fn written(about: Obj) -> Option<Obj>
+    @objc("fileSize") fn file_size(about: Obj) -> u64
+    @objc("presentationOptions") fn presentation(app: Obj) -> u64
+    @objc("setCollectionBehavior:") fn set_collection(w: Obj, how: u64)
     @objc("pause") fn pause(p: Obj)
     @objc("screen") fn screen_of(w: Obj) -> Option<Obj>
     @objc("mainScreen") fn main_screen(c: Obj) -> Obj

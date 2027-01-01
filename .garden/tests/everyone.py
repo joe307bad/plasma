@@ -479,6 +479,23 @@ class everyone:
         time.sleep(0.7)
 
     @keyword
+    def turn_the_iphone(self, way):
+        assert self.app.does('turn ' + way)
+        time.sleep(1.5)
+
+    @keyword
+    def fills_the_screen(self, name):
+        """It is what an iPhone shows: its middle is the screen's, and it is nearly as wide."""
+        until, seen = time.time() + 6, None
+        while time.time() < until:
+            all = self.app.tree()
+            x, _, wide, _ = all[0].box
+            seen = [e.box for e in all if e.name == name]
+            if any(abs(b[0] + b[2] / 2 - x - wide / 2) < 3 and b[2] > wide * 0.7 for b in seen): return
+            time.sleep(0.3)
+        raise AssertionError('%r is at %s on a screen %s wide' % (name, seen, wide))
+
+    @keyword
     def voiceover_types(self, name, text):
         name, text = self._called((name, text))
         assert self.app.does('set %s\t%s' % (name, text)), 'VoiceOver finds no field %r' % name

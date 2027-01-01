@@ -352,6 +352,7 @@ pub extern service Kit {
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     @objc("layoutIfNeeded") fn lay_out(v: Obj)
+    @objc("setFrame:") fn set_frame(v: Obj, move r: Rect)
     @objc("isDescendantOfView:") fn is_within(v: Obj, all: Obj) -> bool
     @objc("convertRect:toView:") fn in_view(v: Obj, move r: Rect, to: Option<Obj>) -> Rect
     @objc("subviews") fn subviews(v: Obj) -> Obj

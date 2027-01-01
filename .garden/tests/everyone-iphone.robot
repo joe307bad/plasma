@@ -88,19 +88,29 @@ Something pressed while a letter is being put together counts, and so does the l
     A Press While A Letter Is Put Together Keeps Both    iph    Number    Draw it on an iPhone    Write the screen
 
 One of several small pictures fills an iPhone's screen, and the others are a swipe away
-    [Documentation]    Each says what it is and which of them. Close leads back to the page.
+    [Documentation]    Each says what it is and which of them, and it is the one that was pressed, also when the iPhone is turned.
+    ...                Close leads back to the page.
     [Tags]    case:plasma/production/viewer-phone
     Open The Tour
     VoiceOver Goes To    Pictures
     VoiceOver Presses    A lake
-    VoiceOver Says    A lake, 1 of 2
+    Fills The Screen    A lake, 1 of 2
     VoiceOver Does Not Say    Side by Side
     Keep A Picture    large
     Swipe Over    A lake, 1 of 2    left
-    VoiceOver Says    An icon, 2 of 2
+    Fills The Screen    An icon, 2 of 2
     Keep A Picture    large-next
     Swipe Over    An icon, 2 of 2    right
-    VoiceOver Says    A lake, 1 of 2
+    Fills The Screen    A lake, 1 of 2
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side
+    VoiceOver Presses    An icon
+    Fills The Screen    An icon, 2 of 2
+    Turn The iPhone    side
+    Fills The Screen    An icon, 2 of 2
+    Keep A Picture    large-side
+    Turn The iPhone    up
+    Fills The Screen    An icon, 2 of 2
     VoiceOver Presses    Close
     VoiceOver Says    Side by Side
 

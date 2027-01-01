@@ -846,8 +846,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
             if tag >= COMMAND && tag < COMMAND + w.acts.len().to_i64() {
                 match w.acts[(tag - COMMAND).to_u64()].clone() {
-                    .Sends { message, confirm } => if confirm is .Some(c) { ask_first(mut w, c, message) } else { way = s.way(message); on(mut state, message); changed = true }
-                    .Goes { label } => go_to(mut w, s, body, label, mut p)
+                    .Sends { message, confirm } => if confirm is .Some(c) { leave_screen(mut w, p); ask_first(mut w, c, message) } else { way = s.way(message); on(mut state, message); changed = true }
+                    .Goes { label } => { close_viewer(mut w, true, p); go_to(mut w, s, body, label, mut p) }
                     .Opens => {}
                     .Browses { address } => browse(address)
                 }
@@ -906,7 +906,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 // What covers a page goes with it.
                 if !same { close_viewer(mut w, true, p) }
                 body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
-                hush_films(p)
+                if !same { hush_films(mut p, false) }
             } else {
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
@@ -915,6 +915,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             begin_work(w.delegate, working, s.work, work is .Some(_))
             working = s.work
             w.menus_late = true
+            if s.sheet is .Some(_) { leave_screen(mut w, p) }
             if s.sheet != sheet { show_sheet(mut w, sheet, s.sheet, mut q) }
             if narrowed { if w.sheet is .Some(o) { tell_found(o, q) } else { tell_found(w.window, p) } }
             if toast_changed {
@@ -924,10 +925,11 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 pending = if after_toast(s.toast) is .Some((m, wait)) { .Some((m, deadline(wait))) } else { .None }
             }
         }
+        if s.alert is .Some(_) && w.asking is .None { leave_screen(mut w, p) }
         ask_if_asked(mut w, s)
         fit_viewer(mut w)
-        if w.viewer is .None { tend_photos(w, mut p) }
         extend(mut w, s, body, if drawn { 0.0 } else { NEAR }, mut p)
+        if w.viewer is .None { tend_photos(w, mut p) }
         // Before it shows: an editor that is new here gets its look, and one that went gives the window back.
         if changed { for m in tend_all(mut w, mut p, mut q) { on(mut state, m) } }
         if w.old is .Some(_) {
@@ -938,7 +940,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         if clicked { told_click(w.window, w.page, mut clicks, drawn) }
         // The page shows. What nobody sees yet comes now, before anything the person does is looked at: the lines
         // they may scroll to, and the menus. Another press that waits already may lead to a page with its own.
-        if drawn { extend(mut w, s, body, NEAR, mut p) }
+        if drawn { extend(mut w, s, body, NEAR, mut p); if w.viewer is .None { tend_photos(w, mut p) } }
+        hush_films(mut p, w.built < s.body.len() || !p.more.is_empty())
         if w.menus_late && clicks.wait() > 0.0 && !press_waits(app, w.window, Kit.at(mode, 0)) { late_menus(mut w, s) }
         clear_old(mut w)
         end_turn(mut pace, w.window, p, s.work is .Some(_))

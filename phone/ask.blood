@@ -52,6 +52,7 @@ fn composes(fields: Obj) -> bool needs { Kit } {
 
 /// What a new question or sheet is shown over.
 fn under(this: Obj) -> Option<Obj> needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaViewer")) is .Some(v) { return .Some(v) }
     if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { return .Some(n) }
     .Some(Kit.root(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return .None))
 }
