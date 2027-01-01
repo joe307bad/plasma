@@ -13,6 +13,7 @@ VoiceOver has a name for everything on an iPhone
     [Tags]    case:plasma/production/voiceover
     Open The Tour
     Everything Has A Name
+    Keep A Picture    names
 
 An event is made with VoiceOver alone on an iPhone
     [Documentation]    From the sidebar to a saved event with a guest: every step goes through what VoiceOver finds and can do.

@@ -13,6 +13,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 
 extern bool _AXInterfaceGetIncreaseContrastEnabled(void);
+extern AXError _AXUIElementGetWindow(AXUIElementRef, CGWindowID *);
 static bool more_contrast(void) { const char *is = getenv("PLASMA_CONTRAST"); return is && !strcmp(is, "more"); }
 __attribute__((used, section("__DATA,__interpose"))) static struct { const void *ours, *theirs; } contrast = { (void *)more_contrast, (void *)_AXInterfaceGetIncreaseContrastEnabled };
 
@@ -25,9 +26,15 @@ static void walk(AXUIElementRef e, int depth, BOOL (^see)(AXUIElementRef, int)) 
   CFIndex lines = 0; AXUIElementGetAttributeValueCount(e, kAXRowsAttribute, &lines);
   for (id c in (NSArray *)get(e, lines > 100 ? kAXVisibleRowsAttribute : kAXChildrenAttribute)) walk((__bridge AXUIElementRef)c, depth + 1, see);
 }
+// The badge that AppKit itself lays over a window while somebody records it, as Garden does: a window of 66 by 20 points
+// called "Window", before the app's own in the list. Every app gets it, also one without Plasma, and it goes with the recording.
+static BOOL is_recording_badge(AXUIElementRef w) {
+  CGWindowID n = 0;
+  return _AXUIElementGetWindow(w, &n) == kAXErrorSuccess && [NSStringFromClass([NSApp windowWithWindowNumber:n].class) isEqual:@"NSLocalWindowSharingWindow"];
+}
 static void everywhere(BOOL (^see)(AXUIElementRef, int)) {
   AXUIElementRef app = AXUIElementCreateApplication(getpid());
-  for (id w in (NSArray *)get(app, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)w, 0, see);
+  for (id w in (NSArray *)get(app, kAXWindowsAttribute)) if (!is_recording_badge((__bridge AXUIElementRef)w)) walk((__bridge AXUIElementRef)w, 0, see);
   CFRelease(app);
 }
 static BOOL is_named(AXUIElementRef e, NSString *name) {

@@ -9,3 +9,5 @@ What was missing was found by using the tour as these people do: through VoiceOv
 - **Every app** that depends on Plasma has to allow three more callbacks: `plasma_idle`, `plasma_ink` and `plasma_phone_ink`.
 
 Proved by `.garden/tests/everyone-mac.robot` and `everyone-iphone.robot`. A Mac's own settings aren't touched: the tour is told inside its process that more contrast is on. The iPhone is a simulated one that XCUITest taps.
+
+While somebody records a window, AppKit lays a badge over it: a window of its own in the app, `NSLocalWindowSharingWindow`, called "Window", and first in the list that VoiceOver gets. An app of AppKit alone gets it too, so it isn't Plasma's. Garden records, so the Mac tests leave out that one class of window and nothing else.
