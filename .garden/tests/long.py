@@ -6,7 +6,7 @@ from robot.api.deco import keyword, library
 from device import ROOT, TARGET, Phone, helper, run, until
 
 BEFORE = 'v0.0.16'
-READ, TYPE = 1, 2  # bench/long/main.blood
+READ, TYPE, TEXT = 1, 2, 3  # bench/long/main.blood
 TURNS, OPENINGS = 4, 16
 NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
 
@@ -15,6 +15,7 @@ NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
 class long:
     def __init__(self):
         self.phone = None
+        self.before = False  # whether the app with the older Plasma is there
 
     @keyword
     def long_pages_are_on_an_iphone(self):
@@ -30,17 +31,7 @@ class long:
     def _build(self, root, bundle):
         run('sh', 'phone/bundle.sh', 'long.phone', 'long_main', 'Long', bundle, '1.0', '1', 'sim', 'target/long', 'examples/tour/icon.png', cwd=root)
 
-    def _clicks(self, bundle, clicks, **more):
-        """Presses, and for each: its kind, how long it took and how much of that was the app's own work, in ms, then how far
-        the page is scrolled and how many points of it are empty."""
-        self.phone.start(bundle, '-PlasmaClicks', clicks, **more)
-        n = len(clicks.split(','))
-        until('%d presses' % n, lambda: self.phone.said().count('scrolled ') >= n, 120)
-        said = self.phone.said()
-        return [(int(k), int(t) / 1000, int(w) / 1000, int(y), int(e)) for k, t, w, y, e in re.findall(r'click (\d+) \d+ (\d+) \w+ (\d+)\nscrolled (\d+) empty (-?\d+)', re.sub(r'(?m)^\d{4}-.*\n', '', said))]
-
-    @keyword
-    def pages_open_sooner_than_before(self):
+    def _build_before(self):
         old = os.path.join(TARGET, 'before')
         shutil.rmtree(old, ignore_errors=True)
         os.makedirs(old)
@@ -52,8 +43,23 @@ class long:
             f.write(members.replace('"core",', '"core", "bench/long",', 1))
         self._build(old, THEN)
         self.phone.install(os.path.join(old, 'target', 'long', 'Long.app'), THEN)
+
+    def _clicks(self, bundle, clicks, **more):
+        """Presses, and for each: its kind, how long it took and how much of that was the app's own work, in ms, then how far
+        the page is scrolled and how many points of it are empty."""
+        self.phone.start(bundle, '-PlasmaClicks', clicks, **more)
+        n = len(clicks.split(','))
+        until('%d presses' % n, lambda: self.phone.said().count('scrolled ') >= n, 120)
+        said = self.phone.said()
+        return [(int(k), int(t) / 1000, int(w) / 1000, int(y), int(e)) for k, t, w, y, e in re.findall(r'click (\d+) \d+ (\d+) \w+ (\d+)\nscrolled (\d+) empty (-?\d+)', re.sub(r'(?m)^\d{4}-.*\n', '', said))]
+
+    @keyword
+    def pages_open_sooner_than_before(self, kind='read'):
+        if not self.before:
+            self._build_before()
+            self.before = True
         # The first page after a start is slower in both, as UIKit makes what it keeps; it is one of the presses but isn't counted.
-        clicks = ', '.join('600 %d %d, 600 0 0' % (READ, i) for i in range(OPENINGS + 1))
+        clicks = ', '.join('600 %d %d, 600 0 0' % (TEXT if kind == 'text' else READ, i) for i in range(OPENINGS + 1))
         took = {(b, what): [] for b in (THEN, NOW) for what in ('opens', 'Back')}
         for turn in range(TURNS):
             for b in (THEN, NOW) if turn % 2 == 0 else (NOW, THEN):
@@ -75,6 +81,15 @@ class long:
         assert got[0][3] == 900 and got[-1][3] == 900, 'left at %d, back at %d' % (got[0][3], got[-1][3])
         assert got[-2][3] == 3000, got
         self.phone.shows('iphone-long-back', 'First', 'Page 1')
+
+    @keyword
+    def a_long_text_is_whole_wherever_it_is_scrolled(self):
+        """At once after it opened, a little at a time, and to its end, where the last words have to be."""
+        got = self._clicks(NOW, '1500 %d 1, 1 drag 500, 300 drag 1000, 16 drag 1500, 16 drag 2000, 500 scroll 99999' % TEXT)
+        print(got)
+        assert [g[4] for g in got] == [0] * len(got), 'empty points in sight: %s' % got
+        assert got[-1][3] > 1700, 'the text is only %d points long' % got[-1][3]
+        self.phone.shows('iphone-long-text-end', 'Criterion 8')
 
     @keyword
     def what_is_typed_stays_above_the_keyboard(self):

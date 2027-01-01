@@ -1,5 +1,5 @@
-/// A first page that leads to long ones, for long.robot: one to read, and one with a field at its top and another at
-/// its end. It uses only what Plasma 0.0.16 has too, as the test builds it with both.
+/// A first page that leads to long ones, for long.robot: one to read, one with a field at its top and another at its end,
+/// and one that is a long text on one card. It uses only what Plasma 0.0.16 has too, as the test builds it with both.
 namespace long.phone
 
 @target(os: "macos")
@@ -12,6 +12,7 @@ priv extern service Hooks {
 
 const READ: u32 = 1
 const TYPE: u32 = 2
+const TEXT: u32 = 3
 
 fn lines(name: str) -> plasma.View {
     let all: Vec<plasma.Line> = []
@@ -25,7 +26,20 @@ fn first() -> plasma.Screen {
     s
 }
 
+/// As a ticket's plan is: more than three screens of words, and what comes after them.
+fn text_page() -> plasma.Screen {
+    let s = plasma.Screen.new("A Text", plasma.Primary.none())
+    let steps: Vec<plasma.View> = []
+    for i in 1..25 { steps.push(plasma.text("Step $i: people do this every day, so it has to be quick, and it has to say what went wrong when it did.", .Body)) }
+    s.body.push(.Group { title: "Plan", items: [plasma.note("How it will be done"), .Column { items: steps, space: .Snug }] })
+    let after: Vec<plasma.View> = []
+    for i in 1..9 { after.push(plasma.text("Criterion $i: it has to be quick, and it has to say what went wrong.", .Body)) }
+    s.body.push(.Group { title: "Criteria", items: after })
+    s
+}
+
 fn page(m: plasma.Msg) -> plasma.Screen {
+    if m.kind == TEXT { return text_page() }
     let s = plasma.Screen.new(if m.kind == TYPE { "To Type In" } else { "To Read" }, plasma.Primary.none())
     if m.kind == TYPE { s.body.push(.Field { label: "Top", value: "", hint: "The first" }) }
     for i in 0..12 { s.body.push(.Group { title: "Part $i", items: [plasma.text("Some words to read in part $i, enough of them for a second line.", .Body), plasma.note("And a note")] }) }

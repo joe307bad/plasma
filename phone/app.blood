@@ -248,7 +248,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
     if keeps { begin_editors(c) } else { change_editors(c, told(Kit.attached(c, Kit.sel(c"plasmaDraft"))).ends_with(" ${s.draft}")) }
     let fields = make(c"NSMutableDictionary")
-    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c }
+    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c, waits: s.typed_names().is_empty() }
     Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
