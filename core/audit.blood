@@ -81,6 +81,7 @@ fn view(v: View, depth: u64, l: Language, mut out: Vec<Finding>) {
         }
         .Picture { spoken, .. } => shown(spoken, mut out)
         .Video { spoken, .. } => shown(spoken, mut out)
+        .Photos { items } => for x in items { shown(.Says { text: x.says.clone() }, mut out) }
         .Table { first, columns, lines } => {
             if first == "" || columns.is_empty() { out.push(Finding { rule: "a table names its columns", about: "Table" }) }
             for c in columns { if c.title == "" { out.push(Finding { rule: "a table names its columns", about: "Table" }) } }

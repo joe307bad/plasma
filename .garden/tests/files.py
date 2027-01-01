@@ -27,7 +27,7 @@ class files:
             return path
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if name.endswith(('.mov', '.mp4')):
-            run('swift', os.path.join(HERE, 'movie.swift'), path, '6', '320')
+            run('swift', os.path.join(HERE, 'movie.swift'), path, '60' if 'long' in name else '6', '320')
         elif name.endswith('.png'):
             with open(path, 'wb') as f:
                 f.write(bytes(self._picture(os.path.basename(os.path.dirname(name)) or 'Alone').representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, {})))

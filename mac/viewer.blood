@@ -1,0 +1,351 @@
+/// Small pictures side by side, one of them as large as the window, and a video that fills the window or the screen.
+/// An app says only what to show: see `Photos` and `Video` in `plasma.View`.
+namespace plasma.mac
+
+/// How big a small picture is, with room below it for what it shows, and how far they are apart.
+const THUMB: Size = Size { width: 168.0, height: 128.0 }
+const APART: f64 = 12.0
+
+/// The tag of small picture `i` of the page's group `g` is `PHOTO + g * 1000 + i`.
+const PHOTO: i64 = 9000000
+/// The tag of the button that has video `i` fill the window is `FILM + i * 2`, and the next one fills the screen.
+const FILM: i64 = 10000000
+/// The viewer's own buttons.
+const CLOSE: i64 = 11000000
+const BEFORE: i64 = 11000001
+const AFTER: i64 = 11000002
+const WHOLE: i64 = 11000003
+
+/// A page's group of small pictures. `across` is how many stood side by side when it was last looked at.
+struct Small { outer: Obj, parts: Vec<Obj>, photos: Vec<plasma.Photo>, wide: f64 = 0.0, tall: Option<Obj> = .None }
+/// A video of the page. Its view stays the same when the page is drawn again, so it plays on. `drawn` says that the page
+/// as it is now has it, in `slot`.
+struct Film { file: str, says: str, slot: Obj, view: Obj, player: Obj, drawn: bool }
+
+/// What covers the page: a picture among others, or a video. `y` is how far the page was scrolled.
+struct Viewer { cover: Obj, room: Obj, photos: Vec<plasma.Photo>, at: u64, picture: Option<Obj> = .None, says: Obj, count: Obj, ways: Vec<Obj>, film: Option<str> = .None, big: Option<Obj> = .None, inside: bool = true, y: f64, sided: bool = false }
+
+/// A button that shows a symbol, and says what it does.
+fn sign(name: str, label: str, tag: i64, queue: Obj) -> Obj needs { Kit } {
+    let b = Kit.button(class(c"NSButton"), str_of(""), .Some(queue), .Some(Kit.sel(c"addObject:")))
+    Kit.set_bezel(b, 1)
+    Kit.set_image(b, Kit.symbol(class(c"NSImage"), str_of(name), .Some(str_of(label))))
+    Kit.set_image_position(b, 1)
+    Kit.set_spoken(b, .Some(str_of(label)))
+    Kit.set_tip(b, str_of(label))
+    Kit.set_tag(b, tag)
+    Kit.set_resist(b, 1000.0, 0)
+    b
+}
+
+fn photos(items: Vec<plasma.Photo>, mut p: Pressables) -> Obj needs { Kit } {
+    // A sheet has no room to show one larger.
+    if p.base == SHEET {
+        let all: Vec<plasma.View> = []
+        for i in items { all.push(.Picture { file: i.file.clone(), spoken: .Says { text: i.says.clone() } }) }
+        return stack(all, true, 12.0, 0.0, mut p)
+    }
+    let outer = make(c"PlasmaPage")
+    let (parts, there): (Vec<Obj>, Vec<plasma.Photo>) = ([], [])
+    let first = PHOTO + p.photos.len().to_i64() * 1000
+    for i in items {
+        let image: Option<Obj> = if i.file == "" { .None } else { kept(Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(i.file))) }
+        let part = if image is .Some(m) {
+            let b = borderless(c"PlasmaLink", i.says)
+            Kit.set_font(b, font(.Footnote))
+            Kit.set_image(b, .Some(m))
+            // Above its words, and smaller to fit.
+            Kit.set_image_position(b, 5)
+            Kit.set_scaling(b, 0)
+            Kit.set_break(b, 4)
+            Kit.set_spoken(b, .Some(str_of(i.says)))
+            Kit.set_tip(b, str_of(i.says))
+            Kit.set_target(b, .Some(p.queue))
+            Kit.set_action(b, Kit.sel(c"addObject:"))
+            Kit.set_tag(b, first + there.len().to_i64())
+            p.named.push(Named { name: i.says.clone(), control: b })
+            there.push(i.clone())
+            b
+        } else { words(if i.says == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", i.says) }, .Footnote, .Secondary, true) }
+        Kit.add_view(outer, part)
+        parts.push(part)
+    }
+    let g = Small { outer, parts, photos: there }
+    // As on most windows, until its width is known.
+    place(mut g, 4.0 * (THUMB.width + APART))
+    g.wide = 0.0
+    p.photos.push(g)
+    outer
+}
+
+/// Puts a group's pictures on as many lines as they need.
+fn place(mut g: Small, wide: f64) needs { Kit } {
+    if g.wide == wide || wide <= 0.0 { return }
+    g.wide = wide
+    let across = std.num.max(((wide + APART) / (THUMB.width + APART)).to_u64(), 1)
+    let mirrored = is_mirrored()
+    for i in 0..g.parts.len() {
+        let x = (i % across).to_f64() * (THUMB.width + APART)
+        Kit.set_frame(g.parts[i], Rect { x: if mirrored { wide - x - THUMB.width } else { x }, y: (i / across).to_f64() * (THUMB.height + APART), width: THUMB.width, height: THUMB.height })
+    }
+    let lines = (g.parts.len() + across - 1) / across
+    let high = if lines == 0 { 0.0 } else { lines.to_f64() * (THUMB.height + APART) - APART }
+    if g.tall is .Some(c) { Kit.set_active(c, false) }
+    let tall = Kit.exactly(Kit.height(g.outer), high)
+    Kit.set_active(tall, true)
+    g.tall = .Some(tall)
+}
+
+fn film(file: str, says: str, mut p: Pressables) -> Obj needs { Kit } {
+    let slot = make(c"NSView")
+    Kit.set_active(Kit.exactly(Kit.height(slot), MEDIA_HEIGHT), true)
+    let at: Option<u64> = .None
+    for i in 0..p.films.len() { if at is .None && p.films[i].file == file && !p.films[i].drawn { at = .Some(i) } }
+    let i = at ?? {
+        let view = make(c"AVPlayerView")
+        let player = Kit.player(class(c"AVPlayer"), Kit.file_url(class(c"NSURL"), str_of(file)))
+        Kit.set_player(view, player)
+        Kit.set_spoken(view, .Some(str_of(says)))
+        Kit.push(p.held, view)
+        p.films.push(Film { file: file.clone(), says: says.clone(), slot, view, player, drawn: false })
+        p.films.len() - 1
+    }
+    let f = p.films[i].clone()
+    // Not taken from where it fills the window: it comes back here after that.
+    if !f.drawn && Kit.attached(f.view, Kit.sel(c"plasmaAway")) is .None { Kit.remove_view(f.view); hold(slot, f.view, 0.0) }
+    f.slot = slot
+    f.drawn = true
+    p.films[i] = f
+    if p.base == SHEET { return slot }
+    let row = make(c"NSStackView")
+    Kit.set_way(row, 0)
+    Kit.set_spacing(row, 8.0)
+    for one in [("macwindow", own("Fill the Window"), 0i64), ("arrow.up.left.and.arrow.down.right", own("Fill the Screen"), 1i64)] {
+        let b = sign(one.0, one.1, FILM + i.to_i64() * 2 + one.2, p.queue)
+        // Two videos have two buttons each, told apart by what they show.
+        if says != "" { Kit.set_spoken(b, .Some(str_of(own_with("%1, %2", one.1, says)))) }
+        p.named.push(Named { name: "${one.1} $says", control: b })
+        Kit.add_arranged(row, b)
+    }
+    let both = make(c"NSStackView")
+    Kit.set_way(both, 1)
+    Kit.set_alignment(both, 5)
+    Kit.set_spacing(both, 8.0)
+    Kit.add_arranged(both, slot)
+    Kit.add_arranged(both, row)
+    Kit.set_active(Kit.pin(Kit.width(slot), Kit.width(both), 0.0), true)
+    both
+}
+
+/// Before a page is drawn: the videos of the one before, which this one may have too.
+fn films_again(mut p: Pressables) needs { Kit } {
+    let left: Vec<Film> = []
+    for f in p.films { if f.drawn { let g = f.clone(); g.drawn = false; left.push(g) } else { Kit.drop_same(p.held, f.view) } }
+    p.films = left
+    p.photos = []
+}
+/// After it: one that isn't on this page doesn't go on speaking.
+fn hush_films(p: Pressables) needs { Kit } { for f in p.films { if !f.drawn { Kit.pause(f.player) } } }
+
+/// Covers the page. What is in `photos` is shown one at a time, or otherwise the video `film`.
+fn open_viewer(mut w: Window, photos: Vec<plasma.Photo>, at: u64, film: Option<str>, inside: bool) needs { Kit } {
+    let cover = card(Kit.color_window(class(c"NSColor")), .None, 0.0)
+    let room = make(c"NSView")
+    let bar = make(c"NSStackView")
+    Kit.set_way(bar, 0)
+    Kit.set_spacing(bar, 10.0)
+    Kit.set_insets(bar, Insets { top: 10.0, left: 16.0, bottom: 12.0, right: 16.0 })
+    let says = words("", .Body, .Label, false)
+    Kit.set_break(says, 4)
+    Kit.set_resist(says, 250.0, 0)
+    Kit.set_hug(says, 1.0, 0)
+    let count = words("", .Body, .Secondary, false)
+    Kit.set_resist(count, 1000.0, 0)
+    let ways: Vec<Obj> = []
+    if film is .None {
+        for one in [("chevron.backward", own("Previous Picture"), BEFORE), ("chevron.forward", own("Next Picture"), AFTER)] { ways.push(sign(one.0, one.1, one.2, w.queue)) }
+        for b in ways { Kit.add_arranged(bar, b) }
+    }
+    Kit.add_arranged(bar, says)
+    Kit.add_arranged(bar, count)
+    if film is .Some(_) { ways.push(sign("arrow.up.left.and.arrow.down.right", own("Fill the Screen"), WHOLE, w.queue)); Kit.add_arranged(bar, ways[0]) }
+    let close = Kit.button(class(c"NSButton"), str_of(own("Close")), .Some(w.queue), .Some(Kit.sel(c"addObject:")))
+    Kit.set_tag(close, CLOSE)
+    Kit.set_resist(close, 1000.0, 0)
+    Kit.add_arranged(bar, close)
+    ways.push(close)
+    let all = Kit.content_view(cover)
+    for v in [room, bar] { Kit.set_auto(v, false); Kit.add_view(all, v); Kit.set_active(Kit.pin(Kit.leading(v), Kit.leading(all), 0.0), true); Kit.set_active(Kit.pin(Kit.trailing(v), Kit.trailing(all), 0.0), true) }
+    for pair in [(Kit.top(room), Kit.top(all)), (Kit.bottom(room), Kit.top(bar)), (Kit.bottom(bar), Kit.bottom(all))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    Kit.set_auto(cover, false)
+    Kit.add_view(w.pane, cover)
+    for pair in [(Kit.top(cover), Kit.top(Kit.safe_area(w.pane))), (Kit.leading(cover), Kit.leading(w.pane)), (Kit.trailing(cover), Kit.trailing(w.pane)), (Kit.bottom(cover), Kit.bottom(w.pane))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    let y = std.num.max(Kit.bounds(Kit.clip_of(w.page)).y, 0.0)
+    w.viewer = .Some(Viewer { cover, room, photos: photos.clone(), at, says, count, ways, film: film.clone(), inside, y })
+    fit_viewer(mut w)
+    Kit.set_hidden(Kit.at(Kit.children(w.pane), 0), true)
+    if photos.len() > 0 { show_photo(mut w, at, false) }
+    Kit.lay_out(w.pane)
+    let _ = Kit.focus(w.window, close)
+}
+
+/// The sidebar stays away while something fills the window, also when the page is drawn again.
+fn fit_viewer(mut w: Window) needs { Kit } {
+    let v = (w.viewer ?? return).clone()
+    if !w.has_side { return }
+    Kit.set_collapsed(w.side, true)
+    w.has_side = false
+    v.sided = true
+    w.viewer = .Some(v)
+}
+
+/// Shows picture `at` of those that are looked at. With `tells`, VoiceOver says which one it is now.
+fn show_photo(mut w: Window, at: u64, tells: bool) needs { Kit } {
+    let v = (w.viewer ?? return).clone()
+    if at >= v.photos.len() { return }
+    v.at = at
+    let one = v.photos[at]
+    if v.picture is .Some(old) { Kit.remove_view(old) }
+    let count = own_with("%1 of %2", "${at + 1}", "${v.photos.len()}")
+    if kept(Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(one.file))) is .Some(i) {
+        let view = Kit.image_view(class(c"NSImageView"), i)
+        // As large as there is room for, whole.
+        Kit.set_scaling(view, 3)
+        for way in [0i64, 1i64] { Kit.set_resist(view, 1.0, way); Kit.set_hug(view, 1.0, way) }
+        Kit.set_spoken(view, .Some(str_of(own_with("%1, %2", one.says, count))))
+        hold(v.room, view, 12.0)
+        v.picture = .Some(view)
+    } else { v.picture = .None }
+    Kit.set_typed(v.says, str_of(one.says))
+    Kit.set_tip(v.says, str_of(one.says))
+    Kit.set_typed(v.count, str_of(count))
+    Kit.set_enabled(v.ways[0], at > 0)
+    Kit.set_enabled(v.ways[1], at + 1 < v.photos.len())
+    if tells {
+        let about = make(c"NSMutableDictionary")
+        Kit.put(about, str_of(own_with("%1, %2", one.says, count)), str_of("AXAnnouncementKey"))
+        Kit.post_spoken(w.window, str_of("AXAnnouncementRequested"), about)
+    }
+    w.viewer = .Some(v)
+}
+
+/// Puts a video in `room` with the same player, so it goes on from where it is.
+fn move_film(f: Film, room: Obj) needs { Kit } {
+    Kit.remove_view(f.view)
+    hold(room, f.view, 0.0)
+}
+fn film_of(w: Window, p: Pressables) -> Option<Film> {
+    let file = (w.viewer ?? return .None).film ?? return .None
+    for f in p.films { if f.file == file { return .Some(f.clone()) } }
+    .None
+}
+
+fn open_film(mut w: Window, i: u64, whole: bool, p: Pressables) needs { Kit } {
+    if i >= p.films.len() || w.viewer is .Some(_) { return }
+    let f = p.films[i].clone()
+    Kit.attach(f.view, Kit.sel(c"plasmaAway"), .Some(f.view), 0)
+    open_viewer(mut w, [], 0, .Some(f.file.clone()), !whole)
+    if w.viewer is .Some(v) { Kit.set_typed(v.says, str_of(f.says)); move_film(f, v.room) }
+    if whole { fill_screen(mut w, p) }
+    let _ = Kit.focus(w.window, f.view)
+}
+
+/// A black window as big as the screen, over the menu bar and the Dock. In a test it stays behind all others.
+fn fill_screen(mut w: Window, p: Pressables) needs { Kit } {
+    let v = (w.viewer ?? return).clone()
+    let f = film_of(w, p) ?? return
+    if v.big is .Some(_) { return }
+    let app = Kit.app(class(c"NSApplication"))
+    let at = Kit.frame_of(Kit.screen_of(w.window) ?? Kit.main_screen(class(c"NSScreen")))
+    let big = ours(Kit.init_window(Kit.alloc(class(c"PlasmaBig")), Rect { x: at.x, y: at.y, width: at.width, height: at.height }, 0, 2, false))
+    Kit.keep_when_closed(big, false)
+    Kit.attach(app, Kit.sel(c"plasmaBig"), .Some(big), 1)
+    Kit.set_title(big, str_of(f.says))
+    Kit.set_background(big, Kit.color_black(class(c"NSColor")))
+    let all = Kit.content_view(big)
+    // Above the picture, never on it: the player's own controls are below.
+    let close = sign("arrow.down.right.and.arrow.up.left", own("Close"), CLOSE, w.queue)
+    let room = make(c"NSView")
+    for x in [room, close] { Kit.set_auto(x, false); Kit.add_view(all, x) }
+    for pair in [(Kit.top(close), Kit.top(all), 8.0f64), (Kit.trailing(close), Kit.trailing(all), -12.0), (Kit.top(room), Kit.bottom(close), 8.0), (Kit.leading(room), Kit.leading(all), 0.0), (Kit.trailing(room), Kit.trailing(all), 0.0), (Kit.bottom(room), Kit.bottom(all), 0.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+    move_film(f, room)
+    if told("PLASMA_BEHIND") is .Some(_) { Kit.show_behind(big, .None) } else {
+        // The Dock and the menu bar come when the pointer is at their edge.
+        Kit.set_presentation(app, 1 | 4)
+        Kit.show(big, .None)
+    }
+    v.big = .Some(big)
+    w.viewer = .Some(v)
+    let _ = Kit.focus(big, f.view)
+}
+
+/// One step back: from the whole screen to the window if it was there before, or to the page. With `all`, to the page.
+fn close_viewer(mut w: Window, all: bool, p: Pressables) needs { Kit } {
+    let v = (w.viewer ?? return).clone()
+    let f = film_of(w, p)
+    if v.big is .Some(b) {
+        let app = Kit.app(class(c"NSApplication"))
+        if f is .Some(x) { move_film(x, v.room) }
+        if told("PLASMA_BEHIND") is .None { Kit.set_presentation(app, 0) }
+        Kit.hide(b, .None)
+        Kit.attach(app, Kit.sel(c"plasmaBig"), .None, 1)
+        if told("PLASMA_BEHIND") is .None { Kit.show(w.window, .None) }
+        v.big = .None
+        w.viewer = .Some(v.clone())
+        if v.inside && !all { if f is .Some(x) { let _ = Kit.focus(w.window, x.view) }; return }
+    }
+    w.viewer = .None
+    if f is .Some(x) {
+        Kit.attach(x.view, Kit.sel(c"plasmaAway"), .None, 0)
+        if x.drawn { move_film(x, x.slot) } else { Kit.remove_view(x.view); Kit.pause(x.player) }
+    }
+    Kit.remove_view(v.cover)
+    Kit.set_hidden(Kit.at(Kit.children(w.pane), 0), false)
+    if v.sided && !w.has_side { Kit.set_collapsed(w.side, false); w.has_side = true }
+    Kit.lay_out(w.pane)
+    if all { return }
+    // Where the page was, with the keyboard on what was looked at.
+    let clip = Kit.clip_of(w.page)
+    Kit.scroll_clip(clip, Size { width: 0.0, height: v.y })
+    Kit.scrolled_clip(Kit.clip_of(clip), clip)
+    let name = if f is .Some(x) { "${own(if v.inside { "Fill the Window" } else { "Fill the Screen" })} ${x.says}" } else if v.at < v.photos.len() { v.photos[v.at].says.clone() } else { "" }
+    for n in p.named { if n.name == name { let _ = Kit.focus(w.window, n.control); break } }
+}
+
+/// What was pressed, if it is the viewer's or leads to it.
+fn view_press(mut w: Window, tag: i64, p: Pressables) needs { Kit } {
+    if tag >= CLOSE {
+        let at = if w.viewer is .Some(v) { v.at } else { return }
+        if tag == CLOSE { close_viewer(mut w, false, p) } else if tag == WHOLE { fill_screen(mut w, p) } else if tag == AFTER { show_photo(mut w, at + 1, true) } else if at > 0 { show_photo(mut w, at - 1, true) }
+        return
+    }
+    if tag >= FILM { open_film(mut w, ((tag - FILM) / 2).to_u64(), (tag - FILM) % 2 == 1, p); return }
+    let (g, i) = (((tag - PHOTO) / 1000).to_u64(), ((tag - PHOTO) % 1000).to_u64())
+    if g < p.photos.len() && w.viewer is .None { open_viewer(mut w, p.photos[g].photos, i, .None, true) }
+}
+
+/// A key while something covers the page: Escape goes back, and the arrows to the pictures before and after.
+fn view_key(mut w: Window, event: Obj, p: Pressables) -> bool needs { Kit } {
+    let v = (w.viewer ?? return false).clone()
+    if Kit.event_kind(event) != KEY_DOWN || Kit.mods(event) & (SHIFT | CONTROL | OPTION | CMD) != 0 { return false }
+    match Kit.key_code(event) {
+        53 => close_viewer(mut w, false, p)
+        123 | 124 => {
+            if v.film is .Some(_) { return false }
+            let on = (Kit.key_code(event) == 124) != is_mirrored()
+            if on { show_photo(mut w, v.at + 1, true) } else if v.at > 0 { show_photo(mut w, v.at - 1, true) }
+        }
+        _ => { return false }
+    }
+    true
+}
+
+/// Once for each turn of the loop: the small pictures stand in as many lines as the page's width asks for.
+fn tend_photos(w: Window, mut p: Pressables) needs { Kit } {
+    for i in 0..p.photos.len() {
+        let g = p.photos[i].clone()
+        if g.wide == 0.0 { Kit.lay_out(w.page) }
+        place(mut g, Kit.bounds(g.outer).width)
+        p.photos[i] = g
+    }
+}

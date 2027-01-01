@@ -198,7 +198,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
         return .None
     }
     if !Kit.is_kind(control, class(c"UISearchTextField")) { end_letter(this) }
-    if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
+    if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return clicked(this, unpacked(m)) }
     // A letter that is still being put together, as in Japanese, isn't there yet: drawn again, the screen would end it.
     if Kit.is_kind(control, class(c"UISearchTextField")) {
         if Kit.composing(control) is .Some(_) { return .None }

@@ -173,6 +173,12 @@ pub extern service Kit {
     @objc("setImageScaling:") fn set_scaling(v: Obj, how: u64)
     @objc("fileURLWithPath:") fn file_url(c: Obj, path: Obj) -> Obj
     @objc("playerWithURL:") fn player(c: Obj, url: Obj) -> Obj
+    @objc("pause") fn pause(p: Obj)
+    @objc("screen") fn screen_of(w: Obj) -> Option<Obj>
+    @objc("mainScreen") fn main_screen(c: Obj) -> Obj
+    @objc("frame") fn frame_of(o: Obj) -> Rect
+    @objc("setPresentationOptions:") fn set_presentation(app: Obj, how: u64)
+    @objc("blackColor") fn color_black(c: Obj) -> Obj
     @objc("setPlayer:") fn set_player(v: Obj, p: Obj)
     @objc("constraintEqualToAnchor:constant:") fn pin(a: Obj, b: Obj, by: f64) -> Obj
     @objc("constraintEqualToConstant:") fn exactly(a: Obj, points: f64) -> Obj
@@ -687,6 +693,11 @@ fn define_classes() needs { Kit } {
         let _ = Kit.add_flag(v, Kit.sel(c"wantsUpdateLayer"), Kit.yes_cb(), c"B@:")
         let _ = Kit.add_act(v, Kit.sel(c"updateLayer"), Kit.tint_cb(), c"v@:")
         Kit.register(v)
+    }
+    // A window without a title bar takes no keys by itself.
+    if Kit.new_class(class(c"NSWindow"), c"PlasmaBig", 0) is .Some(b) {
+        let _ = Kit.add_flag(b, Kit.sel(c"canBecomeKeyWindow"), Kit.yes_cb(), c"B@:")
+        Kit.register(b)
     }
     // What leads somewhere shows the pointing hand, as links do.
     for (parent, name) in [(c"NSButton", c"PlasmaLink"), (c"NSTableCellView", c"PlasmaPlace")] {

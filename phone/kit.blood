@@ -279,6 +279,8 @@ pub extern service Kit {
 
     @objc("setFont:") fn set_font(o: Obj, f: Obj)
     @objc("setAdjustsFontForContentSizeCategory:") fn set_scales(o: Obj, yes: bool)
+    @objc("setPagingEnabled:") fn set_paging(s: Obj, yes: bool)
+    @objc("setModalPresentationStyle:") fn set_over(c: Obj, how: i64)
     @objc("setNumberOfLines:") fn set_lines(o: Obj, n: i64)
     @objc("set") fn set_fill(c: Obj)
     @objc("colorWithAlphaComponent:") fn fainter(c: Obj, a: f64) -> Obj

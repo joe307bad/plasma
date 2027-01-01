@@ -67,7 +67,11 @@ pub enum View {
     /// A picture from a file on this device, such as a screenshot or a mockup, scaled to fit.
     /// `spoken` says what it shows. Without a file yet, it says that in words.
     Picture { file: str, spoken: Spoken }
-    /// A video from a file on this device, with the system's own controls. It plays when pressed.
+    /// Small pictures side by side, in order, on as many lines as the page needs. Pressing one shows it as large as the
+    /// window or the iPhone's screen has room for, with the others before and after it. Plasma does that by itself.
+    Photos { items: Vec<Photo> }
+    /// A video from a file on this device, with the system's own controls. It plays when pressed. On a Mac it can also fill
+    /// the window or the whole screen, and goes on from where it was; an iPhone plays it over the whole screen.
     Video { file: str, spoken: Spoken }
     /// Lines with columns, such as items and how each stands at each step. `first` names the first
     /// column, which holds each line's title and note; `columns` name the rest, one cell each. An
@@ -188,6 +192,10 @@ pub fn Act.said(a: Act, l: Language = Language.english()) -> str { if a.on { l.w
 pub struct Toggle { pub title: str, pub on: bool, pub message: Msg, pub caret: Option<bool> = .None, pub apart: bool = false, pub lead: str = "" }
 /// What VoiceOver says for one: colour and a caret alone would say nothing.
 pub fn Toggle.said(t: Toggle, label: str, l: Language = Language.english()) -> str { l.with(match t.caret { .Some(up) => if up { "%1: %2, ascending" } else { "%1: %2, descending" }, .None => if t.on { "%1: %2, on" } else { "%1: %2, off" } }, label, t.title) }
+
+/// A picture from a file on this device, among others, and what it shows: see `Photos`. Without a file yet, it says so.
+@derive(Eq, Show)
+pub struct Photo { pub file: str, pub says: str }
 
 /// A small field in a line of `Links`. Whenever its words change, also when its button or Escape clears it, `message` is
 /// sent: read them with `typed_in(label)`, and give them back as `value`. The cursor stays where it is when the screen is

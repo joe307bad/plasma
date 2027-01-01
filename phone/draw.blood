@@ -897,6 +897,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
             setting(label, s, .None)
         }
+        .Photos { items } => small_photos(items, p)
         .Links { label, items, find } => links(label, items, find, p)
         .Fold { title, note, open, message, items } => {
             let outer = line(true, 8.0)

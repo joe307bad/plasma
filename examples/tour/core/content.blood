@@ -47,6 +47,10 @@ fn pictures(m: Model, mut s: plasma.Screen) {
         .Picture { file: file_at(m, "icon.png"), spoken: .Says { text: t.said("The tour's icon") } }
         plasma.note(t.said("A PNG, whole and never stretched."))
     ] })
+    s.body.push(.Group { title: t.said("Side by Side"), items: [
+        .Photos { items: [plasma.Photo { file: file_at(m, "lake.jpg"), says: t.said("A lake") }, plasma.Photo { file: file_at(m, "icon.png"), says: t.said("An icon") }] }
+        plasma.note(t.said("Press one to see it as large as there is room for, with the others beside it."))
+    ] })
 }
 
 const DAYS: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -260,10 +264,12 @@ fn files(m: Model, mut s: plasma.Screen) {
         .Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Add Files"), plasma.Msg { kind: CHOOSE }) }] }
         plasma.note(t.said("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it."))
     ] })
-    for f in m.given {
-        let what = plasma.Spoken.Says { text: called(f) }
-        s.body.push(.Group { title: called(f), items: [if is_video(f) { plasma.View.Video { file: f.clone(), spoken: what } } else { plasma.View.Picture { file: f.clone(), spoken: what } }] })
-    }
+    let photos: Vec<plasma.Photo> = []
+    for f in m.given { if !is_video(f) { photos.push(plasma.Photo { file: f.clone(), says: called(f) }) } }
+    if photos.len() == 1 { s.body.push(.Group { title: photos[0].says.clone(), items: [.Picture { file: photos[0].file.clone(), spoken: .Says { text: photos[0].says.clone() } }] }) }
+    // Several stand side by side, and one that is pressed shows large.
+    if photos.len() > 1 { s.body.push(.Group { title: t.said("Pictures"), items: [.Photos { items: photos }] }) }
+    for f in m.given { if is_video(f) { s.body.push(.Group { title: called(f), items: [.Video { file: f.clone(), spoken: .Says { text: called(f) } }] }) } }
     if m.refused != "" { s.alert = .Some(plasma.Alert.tells(t.said("Some files can't be shown"), m.refused, plasma.Msg { kind: READ })) }
 }
 

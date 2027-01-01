@@ -89,6 +89,59 @@ Keys typed in a line of links' small field narrow what is below it on a Mac
     VoiceOver Says    Write the screen    Draw it on a Mac    Draw it on an iPhone
     VoiceOver Was Told    2 found    0 found
 
+Small pictures stand side by side on a Mac, and one shows as large as the window
+    [Documentation]    As many on a line as the window has room for. Pressed, one is shown large with what it is and which of them, the
+    ...                arrows lead to the others, and Escape or Close back to the same place on the page. Real keys, in the window's own queue.
+    [Tags]    case:plasma/production/viewer-mac
+    Open The Tour With    film.mov    Step 1.png    Step 2.png    Step 3.png    Step 4.png    Step 5.png    Step 6.png    Step 7.png
+    Side By Side Are    1300    5    2
+    Side By Side Are    900    3    3    1
+    Keep A Picture    small
+    Remember Where Is    Step 3.png
+    VoiceOver Presses    Step 3.png
+    VoiceOver Says    Step 3.png, 3 of 7    Previous Picture    Next Picture    Close
+    VoiceOver Does Not Say    Give It Files
+    Keep A Picture    large
+    Keys Are Pressed    right
+    VoiceOver Says    Step 4.png, 4 of 7
+    Keys Are Pressed    left    left    left
+    VoiceOver Says    Step 1.png, 1 of 7
+    Keys Are Pressed    left
+    VoiceOver Says    Step 1.png, 1 of 7
+    VoiceOver Presses    Next Picture
+    VoiceOver Says    Step 2.png, 2 of 7
+    VoiceOver Was Told    Step 4.png, 4 of 7    Step 2.png, 2 of 7
+    Keys Are Pressed    escape
+    VoiceOver Says    Give It Files
+    Is Where It Was    Step 3.png
+    VoiceOver Presses    Step 7.png
+    VoiceOver Says    Step 7.png, 7 of 7
+    VoiceOver Presses    Close
+    Is Where It Was    Step 3.png
+
+A video fills the window or the screen on a Mac, and plays on
+    [Documentation]    With a button or Escape it goes back, one step at a time, and it is never begun again. The window that is as
+    ...                big as the screen opens behind all others here, so nobody's work is covered.
+    [Tags]    case:plasma/production/viewer-mac
+    Open The Tour With    long.mov
+    The Video Plays
+    The Video Goes On    in the page
+    VoiceOver Presses    Fill the Window, long.mov
+    The Video Goes On    in the window
+    VoiceOver Does Not Say    Give It Files
+    Keep A Picture    film-window
+    VoiceOver Presses    Fill the Screen
+    The Video Goes On    on the screen
+    Keys Are Pressed    escape
+    The Video Goes On    in the window
+    Keys Are Pressed    escape
+    The Video Goes On    in the page
+    VoiceOver Says    Give It Files
+    VoiceOver Presses    Fill the Screen, long.mov
+    The Video Goes On    on the screen
+    VoiceOver Presses    Close
+    The Video Goes On    in the page
+
 Text is easy to read on a Mac, light and dark
     [Documentation]    Measured in pictures of the window: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast

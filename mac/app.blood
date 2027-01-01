@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, viewer: Option<Viewer>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
 /// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
 struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
@@ -173,7 +173,7 @@ fn open_window(p: Pressables, bar: Obj) -> Window needs { Kit } {
     Kit.set_toolbar_style(w, 3)
     // The page says where it is, so the toolbar holds the same things on every screen.
     Kit.set_title_visibility(w, 1)
-    Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0, full, bar, menus: "", own: 0, acts: [], sheet: .None, asking: .None }
+    Window { window: w, delegate, table, page, pane, toast: .None, queue: p.queue, split, side, picks, tabs: .None, has_side: true, tools: "", choices: "", fixed: 0, built: 0, full, bar, menus: "", own: 0, acts: [], sheet: .None, asking: .None, viewer: .None }
 }
 
 /// Everything that decides what the toolbar holds on every page.
@@ -535,6 +535,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     p.more = []
     p.covers = []
     p.found = std.mem.replace(mut p.finds, [])
+    films_again(mut p)
     p.moving.clear()
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
@@ -765,7 +766,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 by_key = Kit.event_kind(e) == KEY_DOWN
                 heed_pointer(mut w, e)
                 // An editor's keys, in the sheet if there is one. Nothing is typed while a question waits.
-                let taken = if w.asking is .Some(_) { false } else if w.sheet is .Some(_) { key_for(mut q, e) } else { key_for(mut p, e) }
+                let taken = if w.asking is .Some(_) { false } else if w.sheet is .Some(_) { key_for(mut q, e) } else { view_key(mut w, e, p) || key_for(mut p, e) }
                 if !taken { Kit.send_event(app, e) }
             }
         } else if !steps.is_empty() && seconds_until(next_step) <= 0.0 {
@@ -834,6 +835,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
             // Everything else waits for the answer.
             if w.asking is .Some(_) { continue }
+            if tag >= PHOTO { view_press(mut w, tag, p); continue }
             // The switch, known by itself: a toolbar's group doesn't keep a tag. Another view was heard above;
             // the one that shows, pressed again, leads back to its first page.
             if w.tabs is .Some(g) {
@@ -901,7 +903,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 if next.draft != s.draft { forget_editors(mut w, mut p) }
                 s = next
                 at = s.selected
+                // What covers a page goes with it.
+                if !same { close_viewer(mut w, true, p) }
                 body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
+                hush_films(p)
             } else {
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
@@ -920,6 +925,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
         }
         ask_if_asked(mut w, s)
+        fit_viewer(mut w)
+        if w.viewer is .None { tend_photos(w, mut p) }
         extend(mut w, s, body, if drawn { 0.0 } else { NEAR }, mut p)
         // Before it shows: an editor that is new here gets its look, and one that went gives the window back.
         if changed { for m in tend_all(mut w, mut p, mut q) { on(mut state, m) } }
@@ -951,6 +958,8 @@ fn heed(app: Obj, queue: Obj) -> Obj needs { Kit } {
     Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSTableViewSelectionDidChangeNotification"), .None)
     // Whatever scrolls: the page, a long list, the sidebar or a sheet. Another row may be under the pointer then.
     Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSViewBoundsDidChangeNotification"), .None)
+    // Another width asks for other lines of small pictures.
+    Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSWindowDidResizeNotification"), .None)
     // Before it waits, and only where the loop itself does: not while a menu is open.
     Kit.observe_loop(Kit.main_loop(), Kit.loop_observer(0, 32, true, 0, Kit.idle_cb(), 0), str_of("kCFRunLoopDefaultMode"))
     picks
