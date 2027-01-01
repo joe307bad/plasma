@@ -41,7 +41,7 @@ pub fn own_words() -> Vec<str> {
         "Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Close", "Minimize", "Cancel", "Dismiss", "Dismiss Message"
         "Edit %1", "Change %1", "Go to %1", "Open %1", "Show This %1", "Showing this %1", "Increase", "Decrease", "Reverse Order"
         "%1, open", "%1, closed", "%1, on", "%1: %2, on", "%1: %2, off", "%1: %2, ascending", "%1: %2, descending", "oldest first", "newest first"
-        "%1 of %2", "%1, which isn't here yet", "A picture that isn't here yet", "A video that isn't here yet", "A video", "Play %1", "%1, to watch on a Mac"
+        "%1 of %2", "%1, which isn't here yet", "A picture that isn't here yet", "A video that isn't here yet", "A video", "Play %1", "Pause %1", "Play", "Pause", "%1, to watch on a Mac"
         "Done", "Failed", "To do", "Open", "Parts", "More", "Nothing to show", "Autosaved: %1", "Fill the Window", "Fill the Screen", "Previous Picture", "Next Picture", "%1, %2", "lines: %1", "words: %1"
     ] { out.push(t.clone()) }
     for g in toolbar() { for t in g { if !out.contains(t.name) { out.push(t.name.clone()) } } }

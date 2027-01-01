@@ -1,0 +1,85 @@
+/// A short moving picture, and the button that pauses it and plays it on. ImageIO reads one frame after the other: a picture that
+/// UIKit animates by itself has all of them in memory at once.
+namespace plasma.phone
+
+fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
+    let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(image)))
+    Kit.set_content_mode(view, 1)
+    Kit.set_is_spoken(view, true)
+    Kit.set_spoken(view, .Some(str_of(says)))
+    Kit.set_resist(view, 1.0, 0)
+    Kit.set_active(Kit.exactly(Kit.height(view), 280.0), true)
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaClips")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaClips"), .Some(new), 1); new }
+    let button = Kit.button(class(c"UIButton"), Kit.glass(class(c"UIButtonConfiguration")), .None)
+    Kit.attach(button, Kit.sel(c"plasmaAct"), .Some(packed(plasma.Msg { kind: CLIP, arg: Kit.count(all) })), 1)
+    Kit.on_press(button, p.target, Kit.sel(c"plasmaPress:"), 64)
+    Kit.set_active(Kit.at_least(Kit.height(button), SMALLEST_TAP), true)
+    Kit.push(all, view)
+    Kit.attach(view, Kit.sel(c"plasmaFile"), .Some(str_of(file)), 1)
+    Kit.attach(view, Kit.sel(c"plasmaSays"), .Some(str_of(says)), 1)
+    Kit.attach(view, Kit.sel(c"plasmaButton"), .Some(button), 1)
+    // As it was before the page was drawn again. At first it plays, unless this person wants less motion.
+    let asked = Kit.attached(p.screen, Kit.sel(c"plasmaAsked")) ?? { let new = make(c"NSMutableDictionary"); Kit.attach(p.screen, Kit.sel(c"plasmaAsked"), .Some(new), 1); new }
+    Kit.attach(view, Kit.sel(c"plasmaAsked"), .Some(asked), 1)
+    let plays = if Kit.get(asked, str_of(file)) is .Some(n) { Kit.value(n) == 1 } else { !Kit.still() }
+    if plays { play_clip(view) } else { name_clip(view, false) }
+    let out = line(true, 8.0)
+    Kit.add_arranged(out, view)
+    Kit.add_arranged(out, button)
+    out
+}
+
+/// After how many frames that nobody could see it stops.
+const MISSED: u64 = 50
+
+/// The button of moving picture `i` of the screen that shows was pressed.
+fn clip_press(this: Obj, i: u64) needs { Kit } {
+    let all = Kit.attached(on_top(this) ?? return, Kit.sel(c"plasmaClips")) ?? return
+    if i >= Kit.count(all) { return }
+    let view = Kit.at(all, i)
+    // The next frame finds it gone, and is the last.
+    let plays = Kit.attached(view, Kit.sel(c"plasmaPlays")) is .Some(_)
+    if Kit.attached(view, Kit.sel(c"plasmaAsked")) is .Some(a) { if Kit.attached(view, Kit.sel(c"plasmaFile")) is .Some(f) { Kit.put(a, Kit.number(class(c"NSNumber"), if plays { 0 } else { 1 }), f) } }
+    if plays { Kit.attach(view, Kit.sel(c"plasmaPlays"), .None, 1); name_clip(view, false) } else { play_clip(view) }
+}
+fn name_clip(view: Obj, plays: bool) needs { Kit } {
+    let b = Kit.attached(view, Kit.sel(c"plasmaButton")) ?? return
+    let look = Kit.glass(class(c"UIButtonConfiguration"))
+    Kit.set_title(look, str_of(own(if plays { "Pause" } else { "Play" })))
+    Kit.set_configuration(b, look)
+    let says = told(Kit.attached(view, Kit.sel(c"plasmaSays")))
+    Kit.set_spoken(b, .Some(str_of(if plays { own_with("Pause %1", says) } else { own_play(says) })))
+}
+
+fn play_clip(view: Obj) needs { Kit } {
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    let b = ours(Kit.frame_block(FrameBlock { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.frame_cb(), shape: Kit.bytes(shape) }))
+    Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
+    // ImageIO keeps the block while it plays, and that the view.
+    Kit.attach(b, Kit.sel(c"plasmaView"), .Some(view), 1)
+    // Which play this is: one that was paused and began again has two for a moment.
+    Kit.attach(view, Kit.sel(c"plasmaPlays"), .Some(shape), 1)
+    let file = Kit.file_url(class(c"NSURL"), Kit.attached(view, Kit.sel(c"plasmaFile")) ?? return)
+    let _ = Kit.animate_file(file, .None, b)
+    name_clip(view, true)
+}
+
+/// ImageIO has the next frame. Nobody looks at one on a screen that is covered, and one whose screen is gone is let go.
+@c_fn("plasma_phone_frame") pub fn next_frame(block: Obj, n: u64, image: Obj, stop: u64) needs { Calls } {
+    let view = Calls.attached(block, Calls.sel(c"plasmaView")) ?? return
+    let shape = Calls.attached(block, Calls.sel(c"plasmaShape")) ?? return
+    let mine = if Calls.attached(view, Calls.sel(c"plasmaPlays")) is .Some(s) { s.raw == shape.raw } else { false }
+    if !mine { Calls.set_bytes(stop, 1, 1); return }
+    if Calls.window_of(view) is .None {
+        // Gone for some seconds, or under another screen: there it waits for Play again.
+        let missed = if Calls.attached(block, Calls.sel(c"plasmaMissed")) is .Some(m) { Calls.value(m) } else { 0 }
+        Calls.attach(block, Calls.sel(c"plasmaMissed"), .Some(Calls.number(Calls.class_named(c"NSNumber") ?? return, missed + 1)), 1)
+        if missed < MISSED { return }
+        Calls.set_bytes(stop, 1, 1)
+        Calls.attach(view, Calls.sel(c"plasmaPlays"), .None, 1)
+        if Calls.attached(Calls.class_named(c"PlasmaScene") ?? return, Calls.sel(c"plasmaThis")) is .Some(this) { Calls.on_main(this, Calls.sel(c"plasmaPress:"), view, false) }
+        return
+    }
+    Calls.attach(block, Calls.sel(c"plasmaMissed"), .None, 1)
+    Calls.set_image(view, .Some(Calls.image_from(Calls.class_named(c"UIImage") ?? return, image)))
+}

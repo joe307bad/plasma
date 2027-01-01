@@ -18,6 +18,8 @@ const PLAY: u32 = 0xfffffff9
 /// Nor these: show one of a page's small pictures over the whole screen, and put them away.
 const SHOW: u32 = 0xfffffff8
 const SHUT: u32 = 0xfffffff7
+/// Nor this: pauses a moving picture of the page, or plays it on.
+const CLIP: u32 = 0xfffffff6
 
 /// `-PlasmaClicks "MS KIND ARG, MS KIND ARG"` when launching: so many milliseconds after the screen before it
 /// showed, what a button with that message would do; KIND 0 goes back, and
@@ -65,6 +67,7 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
     }
     if m.kind == PLAY { play_film(this, m.arg); return .None }
     if m.kind == SHOW { show_photo(this, m.arg); return .None }
+    if m.kind == CLIP { clip_press(this, m.arg); return .None }
     if m.kind == SHUT { shut_photos(this); return .None }
     if m.kind != CLICKED { return .Some(m) }
     let (_, press) = asked_click(m.arg) ?? return .None

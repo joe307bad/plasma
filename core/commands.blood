@@ -54,7 +54,7 @@ fn controls(v: View, lang: Language, mut out: Vec<Command>) {
         .Quoted { items } => for i in items { controls(i, lang, mut out) }
         .Grid { head, rows } => { for c in head { addresses(c, lang, mut out) }; for r in rows { for c in r { addresses(c, lang, mut out) } } }
         // Apple's player has keys of its own.
-        .Video { .. } | .Photos { .. } => {}
+        .Video { .. } | .Photos { .. } | .Clip { .. } => {}
         .Row { items, .. } => for i in items { controls(i, lang, mut out) }
         .Column { items, .. } => for i in items { controls(i, lang, mut out) }
         .Group { items, .. } => for i in items { controls(i, lang, mut out) }

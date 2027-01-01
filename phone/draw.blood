@@ -898,6 +898,11 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             setting(label, s, .None)
         }
         .Photos { items } => small_photos(items, p)
+        .Clip { file, spoken } => {
+            let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
+            let image: Option<Obj> = if file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(file)) }
+            clip(file, said, image ?? return words(if said == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", said) }, .Callout, .Secondary), p)
+        }
         .Links { label, items, find } => links(label, items, find, p)
         .Fold { title, note, open, message, items } => {
             let outer = line(true, 8.0)

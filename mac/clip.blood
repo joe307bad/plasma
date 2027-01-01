@@ -1,0 +1,51 @@
+/// A short moving picture, and the button that pauses it and plays it on.
+namespace plasma.mac
+
+/// The tag of the button of moving picture `i` is `CLIP + i`.
+const CLIP: i64 = 12000000
+struct Clip { file: str, says: str, view: Obj, button: Obj, plays: bool }
+
+fn clip(file: str, says: str, image: Obj, mut p: Pressables) -> Obj needs { Kit } {
+    let view = Kit.image_view(class(c"NSImageView"), image)
+    Kit.set_scaling(view, 0)
+    Kit.set_spoken(view, .Some(str_of(says)))
+    for way in [0i64, 1i64] { Kit.set_resist(view, 1.0, way) }
+    Kit.set_active(Kit.exactly(Kit.height(view), MEDIA_HEIGHT), true)
+    // As it was before the page was drawn again. At first it plays, unless this person wants less motion.
+    let kept = "${if Kit.still(Kit.workspace(class(c"NSWorkspace"))) { "plays" } else { "paused" }} $file"
+    let plays = p.paused.contains(kept) == Kit.still(Kit.workspace(class(c"NSWorkspace")))
+    let button = Kit.button(class(c"NSButton"), str_of(""), .Some(p.queue), .Some(Kit.sel(c"addObject:")))
+    Kit.set_tag(button, CLIP + p.clips.len().to_i64())
+    p.named.push(Named { name: "Play $says", control: button })
+    let c = Clip { file: file.clone(), says: says.clone(), view, button, plays }
+    runs(c)
+    p.clips.push(c)
+    let both = make(c"NSStackView")
+    Kit.set_way(both, 1)
+    Kit.set_alignment(both, 5)
+    Kit.set_spacing(both, 8.0)
+    for v in [view, button] { Kit.add_arranged(both, v) }
+    both
+}
+
+/// Has it play or stand still, and the button say what it does next.
+fn runs(c: Clip) needs { Kit } {
+    Kit.set_animates(c.view, c.plays)
+    Kit.set_title(c.button, str_of(own(if c.plays { "Pause" } else { "Play" })))
+    Kit.set_spoken(c.button, .Some(str_of(own_with(if c.plays { "Pause %1" } else { "Play %1" }, c.says))))
+}
+
+/// The button of moving picture `i` was pressed.
+fn clip_press(i: u64, mut p: Pressables) needs { Kit } {
+    if i >= p.clips.len() { return }
+    let c = p.clips[i].clone()
+    c.plays = !c.plays
+    runs(c)
+    let still = Kit.still(Kit.workspace(class(c"NSWorkspace")))
+    let kept = "${if still { "plays" } else { "paused" }} ${c.file}"
+    let left: Vec<str> = []
+    for k in p.paused { if k != kept { left.push(k.clone()) } }
+    if c.plays == still { left.push(kept) }
+    p.paused = left
+    p.clips[i] = c
+}

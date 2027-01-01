@@ -16,6 +16,10 @@ namespace plasma.phone
 /// `needs`, which Blood allows in a fetched package, where a callback may not `provide` a layer.
 @target(os: "macos")
 pub extern service Calls {
+    @objc("setImage:") fn set_image(v: Obj, i: Option<Obj>)
+    @objc("imageWithCGImage:") fn image_from(c: Obj, image: Obj) -> Obj
+    @objc("window") fn window_of(v: Obj) -> Option<Obj>
+    fn set_bytes(at: u64, with: i32, count: u64) -> u64 = "memset"
     @objc("userInterfaceStyle") fn darkness(traits: Obj) -> i64
     @objc("accessibilityContrast") fn strength(traits: Obj) -> i64
     @objc("resolvedColorWithTraitCollection:") fn resolved(c: Obj, traits: Obj) -> Obj
@@ -582,6 +586,10 @@ pub extern service Kit {
     fn block(b: Block) -> Obj = "_Block_copy"
     fn ink_block(b: InkBlock) -> Obj = "_Block_copy"
     @c_symbol("plasma_phone_ink") fn ink_cb() -> std.ffi.CFn<fn(Obj, Obj) -> Obj>
+    @c_symbol("plasma_phone_frame") fn frame_cb() -> std.ffi.CFn<fn(Obj, u64, Obj, u64)>
+    fn frame_block(b: FrameBlock) -> Obj = "_Block_copy"
+    fn animate_file(url: Obj, how: Option<Obj>, b: Obj) -> i32 = "CGAnimateImageAtURLWithBlock"
+    @objc("setConfiguration:") fn set_configuration(b: Obj, look: Obj)
     @objc("colorWithDynamicProvider:") fn adapting(c: Obj, provider: Obj) -> Obj
     @objc("setAttributedPlaceholder:") fn set_styled_hint(f: Obj, text: Obj)
     @c_symbol("plasma_phone_documents") fn documents_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
@@ -604,6 +612,8 @@ pub extern service Kit {
 @derive(Copy) @repr(C) pub struct CopyBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
 /// And for one that says what a colour is.
 @derive(Copy) @repr(C) pub struct InkBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj) -> Obj>, shape: u64 }
+/// And for one that is given the next frame of a moving picture, and where to say that it is the last.
+@derive(Copy) @repr(C) pub struct FrameBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, u64, Obj, u64)>, shape: u64 }
 @derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
 
 /// Every class named here ships with iOS 26.

@@ -70,6 +70,9 @@ pub enum View {
     /// Small pictures side by side, in order, on as many lines as the page needs. Pressing one shows it as large as the
     /// window or the iPhone's screen has room for, with the others before and after it. Plasma does that by itself.
     Photos { items: Vec<Photo> }
+    /// A short moving picture from a GIF on this device. It plays again and again by itself, with a button to pause it. Where the
+    /// person asked for less motion it stands still until they press Play.
+    Clip { file: str, spoken: Spoken }
     /// A video from a file on this device, with the system's own controls. It plays when pressed. On a Mac it can also fill
     /// the window or the whole screen, and goes on from where it was; an iPhone plays it over the whole screen.
     Video { file: str, spoken: Spoken }
