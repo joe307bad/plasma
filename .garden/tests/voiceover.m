@@ -5,7 +5,7 @@
 //   press NAME            presses the element with this name, or chooses the row that has it in it
 //   set NAME<tab>VALUE    goes to the field with this name and gives it a value
 //   key TEXT              types it where the keyboard is, a letter at a time; `key escape`, `key left` and `key command-f` press those
-//   film play|now         plays the video there is, or only looks at it: FILM seconds, rate, its width and height, its window's, and the screen's
+//   film play|pause|now   does that with the video there is, or only looks at it: FILM seconds, rate, its width and height, its window's, and the screen's
 //   size WIDTH HEIGHT     the window's content
 //   more NAME, less NAME  turns a slider or a stepper up or down
 //   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
@@ -117,11 +117,12 @@ static AVPlayerView *film_in(NSView *v) {
   for (NSView *s in v.subviews) { AVPlayerView *f = film_in(s); if (f) return f; }
   return nil;
 }
-static BOOL film(BOOL plays) {
+static BOOL film(NSString *does) {
   for (NSWindow *w in NSApp.windows) {
     AVPlayerView *f = w.visible ? film_in(w.contentView) : nil;
     if (!f) continue;
-    if (plays) [f.player play];
+    if ([does isEqual:@"play"]) [f.player play];
+    if ([does isEqual:@"pause"]) [f.player pause];
     NSSize a = f.bounds.size, b = w.frame.size, c = (w.screen ?: NSScreen.mainScreen).frame.size;
     fprintf(stderr, "FILM %f %f %f %f %f %f %f %f\n", CMTimeGetSeconds(f.player.currentTime), f.player.rate, a.width, a.height, b.width, b.height, c.width, c.height);
     return YES;
@@ -153,7 +154,7 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
     else for (NSUInteger i = 0; i < name.length; i++) key([name substringWithRange:NSMakeRange(i, 1)], 0, 0);
     return YES;
   }
-  if ([what isEqual:@"film"]) return film([name isEqual:@"play"]);
+  if ([what isEqual:@"film"]) return film(name);
   if ([what isEqual:@"size"]) { NSArray *n = [name componentsSeparatedByString:@" "]; for (NSWindow *w in NSApp.windows) if (w.toolbar) { [w setContentSize:NSMakeSize([n[0] doubleValue], [n[1] doubleValue])]; return YES; } return NO; }
   if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
   if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
