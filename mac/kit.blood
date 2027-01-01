@@ -183,6 +183,8 @@ pub extern service Kit {
     @objc("presentationOptions") fn presentation(app: Obj) -> u64
     @objc("setCollectionBehavior:") fn set_collection(w: Obj, how: u64)
     @objc("pause") fn pause(p: Obj)
+    @objc("representations") fn kinds_of(i: Obj) -> Obj
+    @objc("setProperty:withValue:") fn set_property(r: Obj, name: Obj, value: Option<Obj>)
     @objc("setAnimates:") fn set_animates(v: Obj, yes: bool)
     @objc("screen") fn screen_of(w: Obj) -> Option<Obj>
     @objc("mainScreen") fn main_screen(c: Obj) -> Obj

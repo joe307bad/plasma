@@ -3,9 +3,29 @@ namespace plasma.mac
 
 /// The tag of the button of moving picture `i` is `CLIP + i`.
 const CLIP: i64 = 12000000
-struct Clip { file: str, says: str, view: Obj, button: Obj, plays: bool }
+/// And of those in a sheet: that, and so much more.
+const IN_SHEET: i64 = 500000
+struct Clip { file: str, says: str, stamp: f64, view: Obj, button: Obj, both: Obj, plays: bool }
+
+/// Before a page is drawn: the moving pictures of the one before, which this one may have too.
+fn clips_again(mut p: Pressables) { p.old_clips = std.mem.replace(mut p.clips, []) }
 
 fn clip(file: str, says: str, image: Obj, mut p: Pressables) -> Obj needs { Kit } {
+    let (tag, stamp) = (CLIP + (if p.base == SHEET { IN_SHEET } else { 0 }) + p.clips.len().to_i64(), stamp_of(file))
+    // One that was on the page before it was drawn again goes on, or stands still, where it is.
+    for i in 0..p.old_clips.len() {
+        let c = p.old_clips[i].clone()
+        if c.file != file || c.says != says || c.stamp != stamp { continue }
+        let _ = p.old_clips.remove(i)
+        Kit.set_tag(c.button, tag)
+        p.named.push(Named { name: "Play $says", control: c.button })
+        let both = c.both
+        p.clips.push(c)
+        return both
+    }
+    // Again and again, whatever the file says: 0 is without an end.
+    let kinds = Kit.kinds_of(image)
+    if Kit.count(kinds) > 0 { if Kit.is_kind(Kit.at(kinds, 0), class(c"NSBitmapImageRep")) { Kit.set_property(Kit.at(kinds, 0), str_of("NSImageLoopCount"), .Some(Kit.decimal(class(c"NSNumber"), 0.0))) } }
     let view = Kit.image_view(class(c"NSImageView"), image)
     Kit.set_scaling(view, 0)
     Kit.set_spoken(view, .Some(str_of(says)))
@@ -15,12 +35,12 @@ fn clip(file: str, says: str, image: Obj, mut p: Pressables) -> Obj needs { Kit 
     let kept = "${if Kit.still(Kit.workspace(class(c"NSWorkspace"))) { "plays" } else { "paused" }} $file"
     let plays = p.paused.contains(kept) == Kit.still(Kit.workspace(class(c"NSWorkspace")))
     let button = Kit.button(class(c"NSButton"), str_of(""), .Some(p.queue), .Some(Kit.sel(c"addObject:")))
-    Kit.set_tag(button, CLIP + p.clips.len().to_i64())
+    Kit.set_tag(button, tag)
     p.named.push(Named { name: "Play $says", control: button })
-    let c = Clip { file: file.clone(), says: says.clone(), view, button, plays }
+    let both = make(c"NSStackView")
+    let c = Clip { file: file.clone(), says: says.clone(), stamp, view, button, both, plays }
     runs(c)
     p.clips.push(c)
-    let both = make(c"NSStackView")
     Kit.set_way(both, 1)
     Kit.set_alignment(both, 5)
     Kit.set_spacing(both, 8.0)

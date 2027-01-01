@@ -193,7 +193,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // A screen that opened a moment ago, or is scrolled, with lines left to make.
     if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) } else { tidy_bunches(control, AT_REST) }; return .None }
     // A moving picture that stopped, as nobody saw it.
-    if Kit.attached(control, Kit.sel(c"plasmaFile")) is .Some(_) { name_clip(control, false); return .None }
+    if Kit.attached(control, Kit.sel(c"plasmaFile")) is .Some(_) { clip_unseen(this, control); return .None }
     // An editor's text view, which scrolls too, or a test's next step in one. What it sends goes the way of a button's.
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return clicked(this, (edited(this, control) ?? return .None) ?? return .None) }
     // The screen was turned, or its window has another size.
@@ -272,6 +272,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaPhotos"), .None, 1)
+    Kit.attach(c, Kit.sel(c"plasmaOldClips"), Kit.attached(c, Kit.sel(c"plasmaClips")), 1)
     Kit.attach(c, Kit.sel(c"plasmaClips"), .None, 1)
     let aside = slid(c)
     Kit.attach(c, Kit.sel(c"plasmaSlides"), .None, 1)

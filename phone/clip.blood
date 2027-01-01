@@ -3,15 +3,28 @@
 namespace plasma.phone
 
 fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaClips")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaClips"), .Some(new), 1); new }
+    let act = packed(plasma.Msg { kind: CLIP, arg: Kit.count(all) })
+    // One that was on the page before it was drawn again goes on, or stands still, where it is.
+    if Kit.attached(p.screen, Kit.sel(c"plasmaOldClips")) is .Some(old) {
+        for i in 0..Kit.count(old) {
+            let v = Kit.at(old, i)
+            if told(Kit.attached(v, Kit.sel(c"plasmaFile"))) != file || told(Kit.attached(v, Kit.sel(c"plasmaSays"))) != says { continue }
+            let (out, button) = (Kit.held_by(v) ?? break, Kit.attached(v, Kit.sel(c"plasmaButton")) ?? break)
+            Kit.drop_at(old, i)
+            Kit.attach(button, Kit.sel(c"plasmaAct"), .Some(act), 1)
+            Kit.push(all, v)
+            return out
+        }
+    }
     let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(image)))
     Kit.set_content_mode(view, 1)
     Kit.set_is_spoken(view, true)
     Kit.set_spoken(view, .Some(str_of(says)))
     Kit.set_resist(view, 1.0, 0)
     Kit.set_active(Kit.exactly(Kit.height(view), 280.0), true)
-    let all = Kit.attached(p.screen, Kit.sel(c"plasmaClips")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaClips"), .Some(new), 1); new }
     let button = Kit.button(class(c"UIButton"), Kit.glass(class(c"UIButtonConfiguration")), .None)
-    Kit.attach(button, Kit.sel(c"plasmaAct"), .Some(packed(plasma.Msg { kind: CLIP, arg: Kit.count(all) })), 1)
+    Kit.attach(button, Kit.sel(c"plasmaAct"), .Some(act), 1)
     Kit.on_press(button, p.target, Kit.sel(c"plasmaPress:"), 64)
     Kit.set_active(Kit.at_least(Kit.height(button), SMALLEST_TAP), true)
     Kit.push(all, view)
@@ -29,8 +42,16 @@ fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
     out
 }
 
-/// After how many frames that nobody could see it stops.
-const MISSED: u64 = 50
+/// After how many frames that nobody could see it stops, and how often it looks then whether somebody can, in seconds.
+const MISSED: u64 = 10
+const LOOKS: f64 = 0.5
+
+/// A moving picture that stopped, as nobody saw it: it goes on once it is in sight again. One whose page is gone is let go.
+fn clip_unseen(this: Obj, view: Obj) needs { Kit } {
+    if Kit.attached(view, Kit.sel(c"plasmaPlays")) is .None { return }
+    if Kit.window(view) is .Some(_) { play_clip(view); return }
+    if Kit.held_by(view) is .Some(_) { Kit.later(this, Kit.sel(c"plasmaPress:"), view, LOOKS) }
+}
 
 /// The button of moving picture `i` of the screen that shows was pressed.
 fn clip_press(this: Obj, i: u64) needs { Kit } {
@@ -60,8 +81,13 @@ fn play_clip(view: Obj) needs { Kit } {
     // Which play this is: one that was paused and began again has two for a moment.
     Kit.attach(view, Kit.sel(c"plasmaPlays"), .Some(shape), 1)
     let file = Kit.file_url(class(c"NSURL"), Kit.attached(view, Kit.sel(c"plasmaFile")) ?? return)
-    let _ = Kit.animate_file(file, .None, b)
-    name_clip(view, true)
+    // Again and again, whatever the file says, and on from where it was paused. The names are ImageIO's own.
+    let how = make(c"NSMutableDictionary")
+    Kit.put(how, Kit.decimal(class(c"NSNumber"), std.f64.INFINITY), str_of("LoopCount"))
+    if Kit.attached(view, Kit.sel(c"plasmaAt")) is .Some(n) { Kit.put(how, n, str_of("StartIndex")) }
+    let plays = Kit.animate_file(file, .Some(how), b) == 0
+    if !plays { Kit.attach(view, Kit.sel(c"plasmaPlays"), .None, 1) }
+    name_clip(view, plays)
 }
 
 /// ImageIO has the next frame. Nobody looks at one on a screen that is covered, and one whose screen is gone is let go.
@@ -71,15 +97,15 @@ fn play_clip(view: Obj) needs { Kit } {
     let mine = if Calls.attached(view, Calls.sel(c"plasmaPlays")) is .Some(s) { s.raw == shape.raw } else { false }
     if !mine { Calls.set_bytes(stop, 1, 1); return }
     if Calls.window_of(view) is .None {
-        // Gone for some seconds, or under another screen: there it waits for Play again.
+        // Gone, or under another screen: see `clip_unseen`.
         let missed = if Calls.attached(block, Calls.sel(c"plasmaMissed")) is .Some(m) { Calls.value(m) } else { 0 }
         Calls.attach(block, Calls.sel(c"plasmaMissed"), .Some(Calls.number(Calls.class_named(c"NSNumber") ?? return, missed + 1)), 1)
         if missed < MISSED { return }
         Calls.set_bytes(stop, 1, 1)
-        Calls.attach(view, Calls.sel(c"plasmaPlays"), .None, 1)
         if Calls.attached(Calls.class_named(c"PlasmaScene") ?? return, Calls.sel(c"plasmaThis")) is .Some(this) { Calls.on_main(this, Calls.sel(c"plasmaPress:"), view, false) }
         return
     }
     Calls.attach(block, Calls.sel(c"plasmaMissed"), .None, 1)
+    Calls.attach(view, Calls.sel(c"plasmaAt"), .Some(Calls.number(Calls.class_named(c"NSNumber") ?? return, n)), 1)
     Calls.set_image(view, .Some(Calls.image_from(Calls.class_named(c"UIImage") ?? return, image)))
 }

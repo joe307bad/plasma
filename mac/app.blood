@@ -537,7 +537,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     p.covers = []
     p.found = std.mem.replace(mut p.finds, [])
     films_again(mut p)
-    p.clips = []
+    clips_again(mut p)
     p.moving.clear()
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
@@ -837,6 +837,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             }
             // Everything else waits for the answer.
             if w.asking is .Some(_) { continue }
+            if tag >= CLIP + IN_SHEET { clip_press((tag - CLIP - IN_SHEET).to_u64(), mut q); continue }
             if tag >= CLIP { clip_press((tag - CLIP).to_u64(), mut p); continue }
             if tag >= PHOTO { view_press(mut w, tag, p); continue }
             // The switch, known by itself: a toolbar's group doesn't keep a tag. Another view was heard above;

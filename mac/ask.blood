@@ -143,6 +143,8 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
             q.finds.clear()
             q.found.clear()
             films_again(mut q)
+            clips_again(mut q)
+            q.old_clips = []
             hush_films(mut q, [])
             for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
         }
@@ -162,6 +164,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     q.covers = []
     q.found = std.mem.replace(mut q.finds, [])
     films_again(mut q)
+    clips_again(mut q)
     let asks: Vec<plasma.View> = []
     for v in s.body() { asks.push(v.clone()) }
     let body = stack(asks, true, 14.0, 0.0, mut q)
