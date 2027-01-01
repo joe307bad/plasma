@@ -8,6 +8,11 @@ namespace plasma.phone
 const FAR: f64 = 1.5
 const NEAR: f64 = 0.5
 
+/// How many screens from its top a page that nobody scrolls has its lines for. Once it is scrolled it gets them for two,
+/// before the next picture is drawn. UIKit goes through every view of both pages when one opens over the other or goes
+/// back, so more would make that slower, for lines nobody may ever see.
+const AT_REST: f64 = 1.25
+
 /// Where the next line of `card` goes on the screen `c`: into the last bunch, or a new one if that is full, is
 /// another card's, or was taken out.
 fn bunch_for(c: Obj, card: Obj) -> Obj needs { Kit } {

@@ -180,7 +180,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // What was done beside the app: see `answer`.
     if Kit.is_kind(control, class(c"NSArray")) { return .Some(unpacked(Kit.at(control, 0))) }
     // A screen that opened a moment ago, or is scrolled, with lines left to make.
-    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
+    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, AT_REST) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
     // An editor's text view, which scrolls too, or a test's next step in one.
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
