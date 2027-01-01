@@ -141,11 +141,11 @@ pub fn on(mut m: Model, what: plasma.Msg) {
         CHANGED => if i is .Some(k) { let today = m.today; m.book.things[k].changed(today); m.at.toast = "Changed today" }
         EARLIER => if i is .Some(_) { m.at.draft = Draft { id: what.arg, day: m.today }; m.at.asks = .Earlier }
         EARLIER_SAVE => { if m.book.at(m.at.draft.id) is .Some(k) { let day = m.at.draft.day; m.book.things[k].changed(day) }; m.at.asks = .Nothing }
-        UNDO => if i is .Some(k) { let _ = m.book.things[k].changes.pop() ?? 0 }
-        WANT => if i is .Some(k) { let on_it = m.book.shopping(m.today).contains(k); m.book.things[k].want = !on_it; m.book.things[k].bought = false }
+        UNDO => if i is .Some(k) { m.book.things[k].take_back() }
+        WANT => if i is .Some(k) { m.book.things[k].want = !m.book.things[k].want; m.book.things[k].bought = false; m.book.things[k].listed = m.today }
         DELETE => if i is .Some(k) { let _ = try m.book.things.remove(k); if m.at.open == what.arg { m.at.open = 0 }; if !m.book.rooms().contains(m.at.room) { m.at.room = "" } }
         NO_PHOTO => if i is .Some(k) { m.book.things[k].photo = "" }
-        BOUGHT => if i is .Some(k) { m.book.things[k].bought = !m.book.things[k].bought }
+        BOUGHT => if i is .Some(k) { m.book.things[k].bought = !m.book.things[k].bought; m.book.things[k].listed = m.today }
         COPY_LIST | COPY_ALL => m.at.toast = "Copied"
         WEEKS => m.book.weeks = std.num.clamp(what.arg, 1, 12)
         ERASE => { m.book = Book { next_id: m.book.next_id, weeks: m.book.weeks }; m.at.room = ""; m.at.open = 0; m.at.toast = "Everything is erased" }
@@ -179,14 +179,13 @@ fn save(mut m: Model) {
     m.at.asks = .Nothing
 }
 
-/// What a photo's copy is called in the app's folder: its own name each time, so a new one is never taken for the old.
-pub fn photo_name(m: Model, id: u64, from: str) -> str {
-    let old = if m.book.at(id) is .Some(k) { m.book.things[k].photo.clone() } else { "" }
-    let n: u64 = 1
-    let words = from.split(".")
-    let dot = if words.len() > 1 { words[words.len() - 1].lower() } else { "jpg" }
-    while "$id-$n.$dot" == old { n += 1 }
-    "$id-$n.$dot"
+const PICTURES: [str; 12] = ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "webp", "bmp", "avif", "dng"]
+/// The ending of a file's name, such as `jpg`, if it says that the file is a picture. Photos also hands over recordings.
+pub fn picture_ending(path: str) -> Option<str> {
+    let words = path.split(".")
+    let dot = words[words.len() - 1].lower()
+    for known in PICTURES { if words.len() > 1 && dot == known { return .Some(dot) } }
+    .None
 }
 pub fn set_photo(mut m: Model, id: u64, name: str) { if m.book.at(id) is .Some(k) { m.book.things[k].photo = name.clone() } }
 /// The photos that `before` had and this book hasn't: their files can go, once the book is kept.
@@ -201,8 +200,8 @@ pub fn draw(m: Model) -> plasma.Screen {
     s.tabs = [plasma.Tab { title: "Things", symbol: .Checklist, message: msg(TAB, 0) }, plasma.Tab { title: "Shopping", symbol: .List, message: msg(TAB, 1) }, plasma.Tab { title: "Settings", symbol: .Gear, message: msg(TAB, 2), compact: true }]
     s.tab = m.at.tab
     if m.at.open > 0 || m.at.ideas { s.back = .Some(msg(BACK)) }
-    // It may be open past midnight.
-    s.follow = .Some(msg(NOW))
+    // It may be open past midnight. A sheet is left alone: on a Mac it would be drawn again under a day half typed.
+    if m.at.asks == .Nothing { s.follow = .Some(msg(NOW)) }
     s.sheet = sheet(m)
     if m.at.toast != "" { s.toast = .Some(.Done { text: m.at.toast.clone(), hide: msg(HIDE) }) }
     if m.at.needs_name { s.alert = .Some(plasma.Alert.tells("It needs a name", "Such as Furnace Filter. Everything else can wait.", msg(UNDERSTOOD))) }
@@ -228,7 +227,12 @@ fn things(m: Model) -> plasma.Screen {
     for t in m.book.things { match t.state(m.today, m.book.weeks) { .Late => late += 1, .Soon => soon += 1, _ => {} } }
     s.subtitle = if late + soon == 0 { "Nothing is due" } else if soon == 0 { "$late due now" } else if late == 0 { "$soon due soon" } else { "$late due now, $soon soon" }
     let rooms = m.book.rooms()
-    if rooms.len() > 1 {
+    if rooms.len() > 4 {
+        // More than fit beside each other.
+        let (names, chosen): (Vec<str>, u64) = (["All"], 0)
+        for i in 0..rooms.len() { names.push(rooms[i].clone()); if m.at.room == rooms[i] { chosen = i + 1 } }
+        s.body.push(.Menu { label: "Room", options: names, chosen, message: msg(ROOM) })
+    } else if rooms.len() > 1 {
         let all: Vec<plasma.Toggle> = [plasma.Toggle { title: "All", on: m.at.room == "", message: msg(ROOM) }]
         for i in 0..rooms.len() { all.push(plasma.Toggle { title: short(rooms[i]), on: m.at.room == rooms[i], message: msg(ROOM, i + 1) }) }
         s.body.push(.Links { label: "Room", items: all })
@@ -287,7 +291,10 @@ fn thing(m: Model, k: u64) -> plasma.Screen {
     let takes: Vec<plasma.View> = [if t.takes == "" { plasma.note("Not written down yet. Edit says what it takes.") } else { plasma.text(t.takes, .Title2) }]
     if t.shop != "" { takes.push(plasma.note("Buy at ${t.shop}")) }
     if t.notes != "" { takes.push(plasma.text(t.notes, .Body)) }
-    takes.push(.Switch { label: "On the shopping list", on: m.book.shopping(m.today).contains(k), message: msg(WANT, t.id) })
+    let due = t.state(m.today, m.book.weeks)
+    if due == .Late || due == .Soon { takes.push(plasma.note("On the shopping list, as it is due.")) } else {
+        takes.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(if t.want { "Take Off Shopping List" } else { "Add to Shopping List" }, msg(WANT, t.id)) }] })
+    }
     s.body.push(.Group { title: "What It Takes", items: takes })
 
     let when: Vec<plasma.View> = []

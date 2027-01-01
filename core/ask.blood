@@ -33,6 +33,9 @@ pub fn Day.number(d: Day) -> u64 { d.number }
 /// Seconds from the start of 1970 to the start of the day, in universal time, as Apple's dates count.
 pub fn Day.seconds(d: Day) -> f64 { (d.number.to_i64() - EPOCH).to_f64() * 86400.0 }
 /// The day that so many seconds from the start of 1970 are in.
+/// The day that a moment falls on, in seconds since 1970 where it is told. `from_seconds` is for a day's own first
+/// moment, which may have lost a little on its way, and so takes a day's last minute for the next day.
+pub fn Day.of_moment(s: f64) -> Day { Day.from_number((std.num.max(s + EPOCH.to_f64() * 86400.0, 0.0) / 86400.0).to_i64().to_u64()) }
 pub fn Day.from_seconds(s: f64) -> Day { Day.from_number(std.num.max((s / 86400.0 + EPOCH.to_f64() + 0.001).to_i64(), 0).to_u64()) }
 /// Its year, month and day.
 pub fn Day.parts(d: Day) -> (u64, u64, u64) {
@@ -92,7 +95,7 @@ test "a day's number and its parts say the same" {
     let days: Vec<(u64, u64, u64)> = [(1600, 1, 1), (1969, 12, 31), (1970, 1, 1), (2000, 2, 29), (2026, 12, 29), (2100, 3, 1), (9999, 12, 31)]
     for (y, m, d) in days {
         let day = Day.new(y, m, d)
-        assert day.parts() == (y, m, d) && Day.from_number(day.number()) == day && Day.from_seconds(day.seconds()) == day
+        assert day.parts() == (y, m, d) && Day.from_number(day.number()) == day && Day.from_seconds(day.seconds()) == day && Day.of_moment(day.seconds()) == day && Day.of_moment(day.seconds() + 86399.9) == day
         assert Day.from_iso(day.iso()) == .Some(day)
     }
     assert Day.new(1970, 1, 1).seconds() == 0.0 && Day.new(2000, 1, 1).seconds() == 946684800.0

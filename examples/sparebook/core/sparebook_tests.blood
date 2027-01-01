@@ -65,7 +65,13 @@ test "a thing is added from an idea, and needs a name" {
 
 test "the shopping list takes what is wanted, ticks what is bought, and can be copied" {
     let m = full()
+    m.go("6")
+    assert shown(m).contains("Add to Shopping List")
     on(mut m, msg(WANT, 6))
+    assert shown(m).contains("Take Off Shopping List")
+    // What is due is on it anyway.
+    m.go("1")
+    assert !shown(m).contains("Shopping List") && shown(m).contains("as it is due")
     m.go("shopping")
     assert draw(m).subtitle == "5 to buy" && shown(m).contains("For Furnace Filter, at Hardware Store")
     on(mut m, msg(BOUGHT, 1))
@@ -84,9 +90,8 @@ test "a room narrows the things, and goes when its last thing does" {
 
 test "a photo's file goes with its thing, and a new photo has a new name" {
     let m = full()
-    assert photo_name(m, 1, "/tmp/IMG.1.HEIC") == "1-1.heic"
+    assert picture_ending("/tmp/IMG.1.HEIC") == .Some("heic") && picture_ending("/tmp/1.MOV") is .None && picture_ending("/tmp/png") is .None
     set_photo(mut m, 1, "1-1.heic")
-    assert photo_name(m, 1, "x.heic") == "1-2.heic"
     let before = m.book.clone()
     set_photo(mut m, 1, "1-2.heic")
     assert gone(before, m.book) == ["1-1.heic"] && gone(before, before).is_empty()
@@ -116,9 +121,47 @@ test "the book is kept and read, and one that can't be read is set aside whole" 
         let before = m.book.clone()
         on(mut m, msg(NO_PHOTO, 1))
         assert keep("/home", before, m.book) == "" && !std.sys.Fs.exists("/home/photos/1-1.jpg")?
+        // One that another book left there is never written over.
+        std.sys.write_text("/home/photos/1-1.jpg", "another's")?
+        take_photo(mut m, "/home", 1, "/new.JPG")
+        assert m.book.things[0].photo == "1-2.jpg" && std.sys.Fs.read_text("/home/photos/1-1.jpg")? == "another's"
+        on(mut m, msg(UNDERSTOOD))
+        take_photo(mut m, "/home", 1, "/film.mov")
+        assert draw(m).alert is .Some(_) && m.book.things[0].photo == "1-2.jpg"
         std.sys.write_text("/home/book.json", "{\"things\":[")?
+        assert keep("/home", Book {}, m.book) != "" && std.sys.Fs.read_text("/home/book.json")? == "{\"things\":["
         let broken = load("/home")
         assert broken.0 == Book {} && broken.1.contains("unreadable-1.json")
         assert std.sys.Fs.read_text("/home/unreadable-1.json")? == "{\"things\":["
     }
+}
+
+test "the shopping list follows what was changed, and when" {
+    let m = full()
+    // Changed today already, then listed and bought: changing it again uses it.
+    on(mut m, msg(CHANGED, 6))
+    on(mut m, msg(WANT, 6))
+    on(mut m, msg(BOUGHT, 6))
+    on(mut m, msg(CHANGED, 6))
+    assert !m.book.shopping(m.today).contains(5) && m.book.things[5].changes.len() == 2
+    // A slip taken back puts it on the list again.
+    on(mut m, msg(UNDO, 6))
+    assert m.book.things[5].want && m.book.things[5].bought && m.book.shopping(m.today).contains(5)
+    // What was bought today wasn't used by a change long ago that is written down only now.
+    on(mut m, msg(BOUGHT, 1))
+    on(mut m, msg(EARLIER, 1))
+    on(mut m, msg(LAST_IS, m.today - 94))
+    on(mut m, msg(EARLIER_SAVE))
+    assert m.book.things[0].last() == .Some(m.today - 94) && m.book.things[0].bought
+}
+
+test "many rooms become a menu, and a sheet is left alone while it is up" {
+    let m = full()
+    assert shown(m).contains("View.Links") && draw(m).follow is .Some(_)
+    for i in 0..8 { m.book.things[i].room = "Room $i" }
+    assert shown(m).contains("View.Menu") && !shown(m).contains("View.Links")
+    on(mut m, msg(ROOM, 2))
+    assert m.at.room == "Room 1" && plasma.audit(draw(m)) == []
+    on(mut m, msg(ADD))
+    assert draw(m).follow is .None
 }

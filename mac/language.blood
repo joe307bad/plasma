@@ -30,5 +30,5 @@ fn sides(top: f64, start: f64, bottom: f64, end: f64) -> Insets needs { Kit } { 
 /// stay open past midnight, or travel.
 pub fn today() -> plasma.Day needs { Kit } {
     let ahead = Kit.ahead_of_gmt(Kit.local_zone(class(c"NSTimeZone")))
-    plasma.Day.from_seconds(Kit.seconds_of(Kit.now(class(c"NSDate"))) + ahead.to_f64())
+    plasma.Day.of_moment(Kit.seconds_of(Kit.now(class(c"NSDate"))) + ahead.to_f64())
 }

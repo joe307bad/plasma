@@ -21,7 +21,13 @@ pub struct Thing {
     /// Put on the shopping list by hand, and bought already.
     pub want: bool = false
     pub bought: bool = false
+    /// The day that either was last said, by number: what is bought today wasn't used months ago.
+    pub listed: u64 = 0
+    /// What the latest change took off the list, to put it back if that change is taken back.
+    pub used: Used = Used {}
 }
+@derive(Copy, Eq, Show, std.Json)
+pub struct Used { pub day: u64 = 0, pub want: bool = false, pub bought: bool = false }
 
 /// Everything that is kept. Blood's JSON leaves out what it doesn't know and fills in what is missing, so a book from an
 /// older Sparebook stays readable.
@@ -52,12 +58,20 @@ pub fn Thing.state(t: Thing, today: u64, weeks: u64) -> State {
     let due = t.due() ?? return .Whenever
     if due <= today { .Late } else if due <= today + weeks * 7 { .Soon } else { .Later }
 }
-/// Changed on that day. What was bought for it is used.
+/// Changed on that day. What was bought for it until then is used.
 pub fn Thing.changed(mut t: Thing, day: u64) {
-    if t.changes.contains(day) { return }
-    t.changes.push(day)
-    t.changes.sort()
-    if t.last() == .Some(day) { t.want = false; t.bought = false }
+    if !t.changes.contains(day) { t.changes.push(day); t.changes.sort() }
+    if t.last() == .Some(day) && day >= t.listed && (t.want || t.bought) {
+        t.used = Used { day, want: t.want, bought: t.bought }
+        t.want = false
+        t.bought = false
+    }
+}
+/// Takes back the latest change, and with it what it did to the shopping list.
+pub fn Thing.take_back(mut t: Thing) {
+    let day = t.changes.pop() ?? return
+    if t.used.day == day { t.want = t.want || t.used.want; t.bought = t.bought || t.used.bought }
+    t.used = Used {}
 }
 /// How many days it usually lasts, once it was changed twice.
 pub fn Thing.lasts(t: Thing) -> Option<u64> {

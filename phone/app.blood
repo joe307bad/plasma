@@ -540,6 +540,23 @@ pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
     show_toast(this, s.toast)
     show_asks(this, s)
 }
+/// What the page on top of main view `i` was opened with, if somebody went deeper there. It may be another than the
+/// one that shows: each tab keeps its pages.
+pub fn open_in(this: Obj, i: u64) -> Option<plasma.Msg> needs { Kit } {
+    let nav = view_at(this, i) ?? return .None
+    if Kit.count(Kit.roots(nav)) < 2 { return .None }
+    .Some(unpacked(Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaHere")) ?? return .None))
+}
+/// Draws that page again, or goes back from it when what it showed is gone.
+pub fn renew_page(this: Obj, i: u64, s: Option<plasma.Screen>) needs { Kit } {
+    let nav = view_at(this, i) ?? return
+    if s is .Some(page) { fill(this, Kit.top_controller(nav), page) } else { let _ = Kit.pop_all(nav, false) }
+}
+fn view_at(this: Obj, i: u64) -> Option<Obj> needs { Kit } {
+    let tabs = Kit.attached(this, Kit.sel(c"plasmaTabs")) ?? return if i == 0 { Kit.attached(this, Kit.sel(c"plasmaNavigation")) } else { .None }
+    let all = Kit.roots(tabs)
+    if i < Kit.count(all) { .Some(page_of(Kit.at(all, i))) } else { .None }
+}
 /// Whether the person has gone deeper than the first screen. Beside a sidebar they always have: the
 /// page is one of its places.
 pub fn is_deep(this: Obj) -> bool needs { Kit } {

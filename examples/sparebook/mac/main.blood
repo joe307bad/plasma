@@ -1,17 +1,19 @@
 /// Sparebook on a Mac. For tests and pictures, `--show PLACE` opens at a place, such as `shopping`, and `--sample` with a
-/// book to show, which isn't kept.
+/// book to show, in a folder of its own, so that it never takes the place of somebody's.
 namespace sparebook.mac
 
 /// In its sandbox, home is the app's own container.
-fn folder() -> str needs { std.sys.Env } { "${std.os.env("HOME") ?? "."}/Library/Application Support/Sparebook" }
+fn folder() -> str needs { std.sys.Env } { "${std.os.env("HOME") ?? "."}/Library/Application Support/${if showing() { "Sample" } else { "Sparebook" }}" }
+fn showing() -> bool needs { std.sys.Env } { for a in std.os.args() { if a == "--sample" { return true } }; false }
 
 pub fn main() {
     provide { std.sys.Host, plasma.mac.Kit } {
         let argv = std.os.args()
-        let showing = false
-        for a in argv { if a == "--sample" { showing = true } }
         let m = sparebook.Model { today: plasma.mac.today().number(), folder: "${folder()}/photos" }
-        if showing { m.book = sparebook.sample(m.today) } else { let (book, trouble) = sparebook.load(folder()); m.book = book; m.at.trouble = trouble }
+        if showing() { let _ = sparebook.keep(folder(), sparebook.Book {}, sparebook.sample(m.today)) }
+        let (book, trouble) = sparebook.load(folder())
+        m.book = book
+        m.at.trouble = trouble
         for i in 0..argv.len() { if argv[i] == "--show" && i + 1 < argv.len() { m.go(argv[i + 1]) } }
         plasma.mac.run<sparebook.Model>(sparebook.NAME, m, |m: sparebook.Model| -> plasma.Screen { sparebook.draw(m) }, |mut m: sparebook.Model, move msg: plasma.Msg| {
             m.today = plasma.mac.today().number()
@@ -23,7 +25,7 @@ pub fn main() {
                 let chosen = plasma.mac.choose_files(["public.image"])
                 if chosen.len() > 0 { sparebook.take_photo(mut m, folder(), msg.arg, chosen[0]) }
             } else { sparebook.on(mut m, msg) }
-            if m.book != before && !showing { let trouble = sparebook.keep(folder(), before, m.book); if trouble != "" { m.at.trouble = trouble } }
+            if m.book != before { let trouble = sparebook.keep(folder(), before, m.book); if trouble != "" { m.at.trouble = trouble } }
         })
     }
 }

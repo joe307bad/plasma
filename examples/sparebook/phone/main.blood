@@ -41,14 +41,19 @@ fn keep(before: sparebook.Book, mut m: sparebook.Model) needs { std.sys.Env, std
 /// The first screen of a main view.
 fn first(m: sparebook.Model, tab: u64) -> plasma.Screen { let t = m.clone(); t.at.tab = tab; t.at.open = 0; t.at.ideas = false; sparebook.draw(t) }
 /// The screen that `m` leads to, from whichever main view.
-fn deeper(m: sparebook.Model, to: plasma.Msg) -> plasma.Screen { let t = m.clone(); sparebook.on(mut t, to); sparebook.draw(t) }
+fn deeper(m: sparebook.Model, to: plasma.Msg) -> plasma.Screen { let t = m.clone(); t.at.tab = 0; sparebook.on(mut t, to); sparebook.draw(t) }
 fn is_page(m: plasma.Msg) -> bool { m.kind == sparebook.GO || m.kind == sparebook.IDEAS_PAGE }
 
-/// Draws all there is again: the three main views, and the page on top of the one that shows.
+/// Draws all there is again: the three main views, and the pages open in them, whether they show or not.
 fn renew(this: plasma.phone.Obj, m: sparebook.Model) needs { plasma.phone.Kit } {
     for i in 0..3 { plasma.phone.renew(this, i, sparebook.NAME, first(m, i)) }
-    if !plasma.phone.is_deep(this) { return }
-    if plasma.phone.here(this) is .Some(h) { if is_page(h) { plasma.phone.update(this, h, deeper(m, h)) } }
+    for i in 0..3 {
+        if plasma.phone.open_in(this, i) is .Some(h) {
+            // What it showed may be deleted.
+            let there = h.kind != sparebook.GO || m.book.at(h.arg) is .Some(_)
+            if is_page(h) { plasma.phone.renew_page(this, i, if there { .Some(deeper(m, h)) } else { .None }) }
+        }
+    }
 }
 
 @c_fn("sparebook_opened") pub fn opened(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, scene: plasma.phone.Obj, _session: plasma.phone.Obj, _options: plasma.phone.Obj) {
@@ -83,21 +88,17 @@ fn renew(this: plasma.phone.Obj, m: sparebook.Model) needs { plasma.phone.Kit } 
         let before = m.book.clone()
         // The system's own sheets, which leave the page as it is until something was chosen in them.
         if msg.kind == sparebook.PHOTO {
-            m.at.draft.id = msg.arg
-            keep(before, mut m)
-            plasma.phone.ask_which(this, "Add Photo", [("Photos", plasma.Msg { kind: sparebook.PHOTOS }), ("Files", plasma.Msg { kind: sparebook.BROWSE })])
+            plasma.phone.ask_which(this, "Add Photo", [("Photos", plasma.Msg { kind: sparebook.PHOTOS, arg: msg.arg }), ("Files", plasma.Msg { kind: sparebook.BROWSE, arg: msg.arg })])
             return
         }
-        if msg.kind == sparebook.PHOTOS || msg.kind == sparebook.BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: sparebook.GIVEN }, msg.kind == sparebook.PHOTOS, ["public.image"]); return }
+        if msg.kind == sparebook.PHOTOS || msg.kind == sparebook.BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: sparebook.GIVEN, arg: msg.arg }, msg.kind == sparebook.PHOTOS, ["public.image"]); return }
         for name in sparebook.reads(msg) { sparebook.give(mut m, name, plasma.phone.typed_in(this, name)) }
         if sparebook.copies(m, msg) is .Some(words) { plasma.phone.copy(words) }
         if msg.kind == sparebook.GIVEN {
-            let id = m.at.draft.id
-            for p in plasma.phone.words_with(control).split("\n") { if p != "" { sparebook.take_photo(mut m, folder(), id, p); break } }
+            // Whose it is came with it: copying can take a while, and the person may be elsewhere by now.
+            for p in plasma.phone.words_with(control).split("\n") { if p != "" { sparebook.take_photo(mut m, folder(), msg.arg, p); break } }
         } else { sparebook.on(mut m, msg) }
         keep(before, mut m)
-        // Its page went with it.
-        if msg.kind == sparebook.DELETE { plasma.phone.home(this) }
         if is_page(msg) { plasma.phone.enter(this, msg, deeper(m, msg), true) } else { renew(this, m) }
     }
 }
