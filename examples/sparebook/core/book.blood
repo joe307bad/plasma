@@ -70,8 +70,8 @@ pub fn Thing.changed(mut t: Thing, day: u64) {
 /// Takes back the latest change, and with it what it did to the shopping list.
 pub fn Thing.take_back(mut t: Thing) {
     let day = t.changes.pop() ?? return
-    if t.used.day == day { t.want = t.want || t.used.want; t.bought = t.bought || t.used.bought }
-    t.used = Used {}
+    // An earlier change may have used something too, and be taken back next.
+    if t.used.day == day { t.want = t.want || t.used.want; t.bought = t.bought || t.used.bought; t.used = Used {} }
 }
 /// How many days it usually lasts, once it was changed twice.
 pub fn Thing.lasts(t: Thing) -> Option<u64> {

@@ -96,7 +96,9 @@ fn renew(this: plasma.phone.Obj, m: sparebook.Model) needs { plasma.phone.Kit } 
         if sparebook.copies(m, msg) is .Some(words) { plasma.phone.copy(words) }
         if msg.kind == sparebook.GIVEN {
             // Whose it is came with it: copying can take a while, and the person may be elsewhere by now.
-            for p in plasma.phone.words_with(control).split("\n") { if p != "" { sparebook.take_photo(mut m, folder(), msg.arg, p); break } }
+            // Without a path, Photos couldn't fetch it: it may be in iCloud only, and the phone offline.
+            let path = plasma.phone.words_with(control).split("\n")[0]
+            if path == "" { m.at.trouble = "That photo couldn't be copied. Is it in iCloud, and the device offline?" } else { sparebook.take_photo(mut m, folder(), msg.arg, path) }
         } else { sparebook.on(mut m, msg) }
         keep(before, mut m)
         if is_page(msg) { plasma.phone.enter(this, msg, deeper(m, msg), true) } else { renew(this, m) }

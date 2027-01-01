@@ -143,7 +143,7 @@ pub fn on(mut m: Model, what: plasma.Msg) {
         EARLIER_SAVE => { if m.book.at(m.at.draft.id) is .Some(k) { let day = m.at.draft.day; m.book.things[k].changed(day) }; m.at.asks = .Nothing }
         UNDO => if i is .Some(k) { m.book.things[k].take_back() }
         WANT => if i is .Some(k) { m.book.things[k].want = !m.book.things[k].want; m.book.things[k].bought = false; m.book.things[k].listed = m.today }
-        DELETE => if i is .Some(k) { let _ = try m.book.things.remove(k); if m.at.open == what.arg { m.at.open = 0 }; if !m.book.rooms().contains(m.at.room) { m.at.room = "" } }
+        DELETE => if i is .Some(k) { let _ = try m.book.things.remove(k); if m.at.open == what.arg { m.at.open = 0 }; settle_room(mut m) }
         NO_PHOTO => if i is .Some(k) { m.book.things[k].photo = "" }
         BOUGHT => if i is .Some(k) { m.book.things[k].bought = !m.book.things[k].bought; m.book.things[k].listed = m.today }
         COPY_LIST | COPY_ALL => m.at.toast = "Copied"
@@ -153,6 +153,9 @@ pub fn on(mut m: Model, what: plasma.Msg) {
         _ => {}
     }
 }
+
+/// Shows all rooms again once the chosen one is gone, or is the only one: nothing is there to choose by then.
+fn settle_room(mut m: Model) { let rooms = m.book.rooms(); if rooms.len() < 2 || !rooms.contains(m.at.room) { m.at.room = "" } }
 
 fn save(mut m: Model) {
     let d = m.at.draft.clone()
@@ -166,7 +169,7 @@ fn save(mut m: Model) {
             m.book.things[k].notes = d.notes.clone()
             m.book.things[k].every = EVERY[d.every]
         }
-        if !m.book.rooms().contains(m.at.room) { m.at.room = "" }
+        settle_room(mut m)
     } else if m.at.asks == .Add {
         let id = m.book.next_id
         for t in m.book.things { id = std.num.max(id, t.id + 1) }
@@ -179,13 +182,14 @@ fn save(mut m: Model) {
     m.at.asks = .Nothing
 }
 
-const PICTURES: [str; 12] = ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "webp", "bmp", "avif", "dng"]
-/// The ending of a file's name, such as `jpg`, if it says that the file is a picture. Photos also hands over recordings.
+const RECORDINGS: [str; 10] = ["mov", "mp4", "m4v", "qt", "avi", "webm", "mkv", "3gp", "3g2", "mpg"]
+/// The ending of a picture's name, such as `jpg`, or nothing for a recording, which Photos hands over too. Everything else
+/// that can be chosen is a picture, of whatever kind.
 pub fn picture_ending(path: str) -> Option<str> {
     let words = path.split(".")
     let dot = words[words.len() - 1].lower()
-    for known in PICTURES { if words.len() > 1 && dot == known { return .Some(dot) } }
-    .None
+    for r in RECORDINGS { if dot == r { return .None } }
+    if words.len() > 1 && dot != "" && !dot.contains("/") { .Some(dot) } else { .Some("jpg") }
 }
 pub fn set_photo(mut m: Model, id: u64, name: str) { if m.book.at(id) is .Some(k) { m.book.things[k].photo = name.clone() } }
 /// The photos that `before` had and this book hasn't: their files can go, once the book is kept.

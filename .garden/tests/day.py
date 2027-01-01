@@ -144,6 +144,9 @@ def check():
     idle = held[1::2]
     if len(idle) > 1:
         print('day: %.1f MB in use when it was idle at first, %.1f at last' % (idle[0], idle[-1]))
+    # Three rounds an hour. Without them it only stood there, or hung.
+    if len(idle) < HOURS * 3 - 2:
+        wrong.append('it was used %d times, where a day has %d' % (len(idle), HOURS * 3))
     if len(idle) > 1 and idle[-1] - idle[0] > MOST_MB:
         wrong.append('the day left %.1f MB' % (idle[-1] - idle[0]))
     if looks and looks[-1]['cpu_s'] > MOST_CPU:

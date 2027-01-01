@@ -88,9 +88,18 @@ test "a room narrows the things, and goes when its last thing does" {
     assert m.at.room == "" && m.at.open == 0 && draw(m).title == "Things" && shown(m).contains("Oven Bulb")
 }
 
+test "the last room that is left hides nothing" {
+    let m = full()
+    for i in 0..8 { m.book.things[i].room = if i == 0 { "Kitchen" } else if i == 1 { "Hallway" } else { "" } }
+    on(mut m, msg(ROOM, 1))
+    assert m.at.room == "Hallway" && !shown(m).contains("Oven Bulb")
+    on(mut m, msg(DELETE, 1))
+    assert m.at.room == "" && shown(m).contains("Oven Bulb")
+}
+
 test "a photo's file goes with its thing, and a new photo has a new name" {
     let m = full()
-    assert picture_ending("/tmp/IMG.1.HEIC") == .Some("heic") && picture_ending("/tmp/1.MOV") is .None && picture_ending("/tmp/png") is .None
+    assert picture_ending("/tmp/IMG.1.HEIC") == .Some("heic") && picture_ending("/tmp/1.MOV") is .None && picture_ending("/tmp/png") == .Some("jpg") && picture_ending("/tmp/1.CR3") == .Some("cr3")
     set_photo(mut m, 1, "1-1.heic")
     let before = m.book.clone()
     set_photo(mut m, 1, "1-2.heic")
@@ -147,6 +156,15 @@ test "the shopping list follows what was changed, and when" {
     // A slip taken back puts it on the list again.
     on(mut m, msg(UNDO, 6))
     assert m.book.things[5].want && m.book.things[5].bought && m.book.shopping(m.today).contains(5)
+    // Also if another slip came after it, the day after.
+    on(mut m, msg(CHANGED, 6))
+    m.today += 1
+    on(mut m, msg(CHANGED, 6))
+    on(mut m, msg(UNDO, 6))
+    assert !m.book.things[5].want
+    on(mut m, msg(UNDO, 6))
+    assert m.book.things[5].want && m.book.things[5].bought && m.book.things[5].changes.len() == 1
+    m.today -= 1
     // What was bought today wasn't used by a change long ago that is written down only now.
     on(mut m, msg(BOUGHT, 1))
     on(mut m, msg(EARLIER, 1))

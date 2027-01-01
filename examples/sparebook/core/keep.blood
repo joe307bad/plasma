@@ -36,7 +36,7 @@ pub fn keep(folder: str, before: Book, now: Book) -> str needs { std.sys.Fs } {
 /// that was set aside still has its photos here.
 pub fn take_photo(mut m: Model, folder: str, id: u64, from: str) needs { std.sys.Fs } {
     if m.book.at(id) is .None { return }
-    let dot = if picture_ending(from) is .Some(d) { d } else { m.at.trouble = "That isn't a picture."; return }
+    let dot = if picture_ending(from) is .Some(d) { d } else { m.at.trouble = "That is a recording. Choose a picture."; return }
     let n: u64 = 1
     while std.sys.Fs.exists("$folder/photos/$id-$n.$dot") ?? false { n += 1 }
     let name = "$id-$n.$dot"

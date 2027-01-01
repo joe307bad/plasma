@@ -6,6 +6,7 @@ from device import ROOT, SHOTS, TARGET, Mac, Phone, helper, run, until
 APP, ID = os.path.join(TARGET, 'sparebook-mac'), 'com.joebad.sparebook'
 PHONE_APP = os.path.join(TARGET, 'phone', 'Sparebook.app')
 STORE = os.path.join(ROOT, 'examples', 'sparebook', 'store')
+BUILT = os.environ.get('SPAREBOOK_BUILT')  # by whoever runs parts of this at the same time
 ICON = 'examples/sparebook/icon.png'
 # The first day that Plasma counts from is in the year 1; Python counts from there too, from 1.
 ZONES = ['Pacific/Kiritimati', 'Pacific/Pago_Pago']  # 25 hours apart, and so never the same day
@@ -50,6 +51,8 @@ class sparebook:
 
     # On a Mac
     def sparebook_is_built_for_a_mac(self):
+        if BUILT:
+            return
         run('blood', 'build', 'sparebook.mac.main', '-o', 'target/sparebook-mac')
 
     def _mac(self, home, *options, do='', **env):
@@ -76,7 +79,7 @@ class sparebook:
         os.remove(photo)
         # Its copy is its own: what it was made from may go.
         self._mac(home, '--show', '1')
-        self.app.shows('sparebook-mac-thing', 'Hood Filter', 'Change Photo', 'It lasts 45 days on average', without=('Due since',))
+        self.app.shows('sparebook-mac-thing', 'Hood Filter', 'It lasts 45 days on average', 'Photo', without=('Due since',))
         kept = os.path.join(home, 'Library', 'Application Support', 'Sparebook', 'photos', book_in(home)['things'][0]['photo'])
         expect('there is no photo at %s' % kept, os.path.getsize(kept) == os.path.getsize(os.path.join(ROOT, ICON)))
         self._mac(home, '--show', 'shopping')
@@ -106,6 +109,8 @@ class sparebook:
 
     # On an iPhone
     def sparebook_is_built_for_an_iphone(self):
+        if BUILT:
+            return
         run('sh', 'phone/bundle.sh', 'sparebook.phone', 'sparebook_main', 'Sparebook', ID, '1.0', '1', 'sim', 'target/phone', ICON)
 
     def sparebook_is_on_an_iphone(self):
@@ -122,7 +127,7 @@ class sparebook:
 
     def an_iphone_keeps_what_is_written_down(self):
         self._tap('PRESS=Add Thing', 'FIELD:Name=Hood Filter', 'FIELD:Takes=27 x 50', 'FIELD:Where=Kitchen', 'FIELD:Buy At=Corner Shop', 'PRESS=Save')
-        t = book_in(self.home)['things'][0]
+        t = book_in(self.home)['things'][-1]
         expect('it is kept wrong: %s' % t, (t['name'], t['takes'], t['room'], t['shop']) == ('Hood Filter', '27 x 50', 'Kitchen', 'Corner Shop'))
         self.phone.shows('sparebook-iphone-added', 'Hood Filter', 'in 3 months')
         self._tap('SAY=again')
