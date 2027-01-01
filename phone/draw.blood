@@ -341,8 +341,9 @@ fn links(label: str, items: Vec<plasma.Toggle>, find: Option<plasma.Find>, p: Pr
         Kit.set_about(box, str_of(f.reads))
         Kit.attach(box, Kit.sel(c"plasmaReads"), .Some(str_of(f.reads)), 1)
         note_press(box, f.message, p)
-        // Whenever it changes, and when Return puts the keyboard away.
-        Kit.on_press(box, p.target, Kit.sel(c"plasmaPress:"), 131072 | 524288)
+        Kit.on_press(box, p.target, Kit.sel(c"plasmaPress:"), 131072)
+        // Return puts the keyboard away. It changes nothing: drawn again meanwhile, the page would bring the keyboard back.
+        Kit.on_press(box, p.target, Kit.sel(c"plasmaClose:"), 524288)
         Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
         // By itself it is half as wide again, and leaves little of the line in sight. Large text needs its room.
         Kit.set_active(if is_large() { Kit.at_least(Kit.width(box), FIND) } else { Kit.exactly(Kit.width(box), FIND) }, true)

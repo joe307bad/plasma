@@ -534,7 +534,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     p.later = []
     p.more = []
     p.covers = []
-    p.finds = []
+    p.found = std.mem.replace(mut p.finds, [])
     p.moving.clear()
     Kit.set_title(w.window, str_of(s.title))
     Kit.set_subtitle(w.window, str_of(s.subtitle))
@@ -722,6 +722,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     ask_if_asked(mut w, s)
     // A date picker that is being typed in, whose page waits to be drawn again until it is left.
     let dated: Option<Obj> = .None
+    // Whether there is something new to draw that waits for a letter.
+    let waits = false
     // What a test does in the page's editor, a step at a time.
     let edits = edit_steps()
     let edit: u64 = 0
@@ -823,7 +825,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         if watch_list(mut p) is .Some(m) { on(mut state, m); changed = true; picked = true; pressed = true }
         // Nothing was pressed: the page stays where it is scrolled to.
         let narrowed = false
-        if w.asking is .None && w.sheet is .None { if watch_finds(mut p) is .Some(m) { on(mut state, m); changed = true; narrowed = true } }
+        if w.asking is .None { if (if w.sheet is .None { watch_finds(mut p) } else { watch_finds(mut q) }) is .Some(m) { on(mut state, m); changed = true; narrowed = true } }
         for i in 0..Kit.count(w.queue) {
             let tag = Kit.tag(Kit.at(w.queue, i))
             if tag == ANSWER || tag == ANSWER + 1 {
@@ -873,6 +875,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         }
         Kit.clear(w.queue)
         if dated is .Some(d) { if !has_focus(w, d) { changed = true } }
+        // Nothing was pressed: what is new waits until the letter that is being put together is there.
+        let composing = composes(p) || composes(q)
+        if changed && !pressed && composing { waits = true; changed = false }
+        if waits && !composing { waits = false; changed = true }
         if changed {
             dated = .None
             let next = draw(state)
@@ -900,12 +906,12 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
             }
-            if narrowed { tell_found(w.window, p) }
             if picked { heard_list(mut p) }
             begin_work(w.delegate, working, s.work, work is .Some(_))
             working = s.work
             w.menus_late = true
             if s.sheet != sheet { show_sheet(mut w, sheet, s.sheet, mut q) }
+            if narrowed { if w.sheet is .Some(o) { tell_found(o, q) } else { tell_found(w.window, p) } }
             if toast_changed {
                 w.toast = show_toast(w.pane, w.toast, s.toast, p.queue)
                 // On screen before its work begins.

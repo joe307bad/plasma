@@ -43,6 +43,13 @@ fn label_in_use(fields: Obj) -> str needs { Kit } {
     ""
 }
 
+/// Whether a letter is being put together in a field that narrows the page, as in Japanese.
+fn composes(fields: Obj) -> bool needs { Kit } {
+    let box = Kit.get(fields, str_of(label_in_use(fields))) ?? return false
+    if !Kit.is_kind(box, class(c"UISearchTextField")) { return false }
+    Kit.composing(box) is .Some(_)
+}
+
 /// What a new question or sheet is shown over.
 fn under(this: Obj) -> Option<Obj> needs { Kit } {
     if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { return .Some(n) }

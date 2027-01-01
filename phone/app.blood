@@ -200,11 +200,11 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
     // A letter that is still being put together, as in Japanese, isn't there yet: drawn again, the screen would end it.
     if Kit.is_kind(control, class(c"UISearchTextField")) { if Kit.composing(control) is .Some(_) { return .None } }
-    // While a line is slid aside, a tap anywhere else only puts it back.
+    // While a line is slid aside, a tap anywhere else only puts it back. What is typed counts too.
     if Kit.attached(this, Kit.sel(c"plasmaOpen")) is .Some(open) {
         Kit.attach(this, Kit.sel(c"plasmaOpen"), .None, 1)
         // One that was drawn again since isn't there any more.
-        if Kit.window(open) is .Some(_) { Kit.slide_to(open, Size { width: 0.0, height: 0.0 }, true); return .None }
+        if Kit.window(open) is .Some(_) { Kit.slide_to(open, Size { width: 0.0, height: 0.0 }, true); if !Kit.is_kind(control, class(c"UISearchTextField")) { return .None } }
     }
     if edited(this, control) is .Some(m) { return m }
     if toast_message(this, control) is .Some(m) { return .Some(m) }
@@ -238,6 +238,11 @@ fn view_of(c: Obj) -> Obj needs { Kit } { Kit.attached(c, Kit.sel(c"plasmaPage")
 /// Fills a view controller with a screen's body, title and buttons.
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     speak(s.language)
+    // A letter is being put together in a field that narrows the page, which a new one would end. What is new is drawn
+    // with the letter's own message.
+    if told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}" {
+        if Kit.attached(c, Kit.sel(c"plasmaFields")) is .Some(f) { if composes(f) { return } }
+    }
     // Nothing is kept between calls but what is attached: here, the screen as text but for how far its
     // progress is. If only that changed, the bar moves, and all else is left alone.
     let still: str = if s.progress().is_empty() { "" } else { "${s.still()}" }

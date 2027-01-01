@@ -6,9 +6,9 @@ namespace plasma.mac
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
 /// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false, finds: Vec<Finder> = [] }
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false, finds: Vec<Finder> = [], found: Vec<Finder> = [] }
 /// A field that narrows the page while somebody types: what it held when the app last heard of it.
-struct Finder { box: Obj, had: str, message: plasma.Msg, reads: str }
+struct Finder { label: str, box: Obj, had: str, message: plasma.Msg, reads: str }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -146,6 +146,11 @@ fn watch_finds(mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
         return .Some(p.finds[i].message)
     }
     .None
+}
+/// Whether a letter is being put together in one of them, as in Japanese. Drawn again, the page would end it.
+fn composes(p: Pressables) -> bool needs { Kit } {
+    for f in p.finds { if Kit.editor_of(f.box) is .Some(e) { if Kit.composing(e) { return true } } }
+    false
 }
 /// VoiceOver says how much was found.
 fn tell_found(window: Obj, p: Pressables) needs { Kit } {
@@ -670,7 +675,10 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 typable(box, f.label, f.value, mut p)
                 if f.reads != "" { Kit.set_help(box, str_of(f.reads)) }
                 Kit.set_active(Kit.exactly(Kit.width(box), FIND), true)
-                p.finds.push(Finder { box, had: text_in(box), message: f.message, reads: f.reads.clone() })
+                // What the app last heard of, which a letter that was being put together when the page was drawn again isn't yet.
+                let had = text_in(box)
+                if p.old is .Some(_) { for o in p.found { if o.label == f.label { had = o.had.clone(); break } } }
+                p.finds.push(Finder { label: f.label.clone(), box, had, message: f.message, reads: f.reads.clone() })
                 Kit.add_arranged(row, box)
             }
             row

@@ -155,6 +155,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     q.later = []
     q.more = []
     q.covers = []
+    q.found = std.mem.replace(mut q.finds, [])
     let asks: Vec<plasma.View> = []
     for v in s.body() { asks.push(v.clone()) }
     let body = stack(asks, true, 14.0, 0.0, mut q)
