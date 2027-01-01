@@ -344,7 +344,8 @@ fn links(label: str, items: Vec<plasma.Toggle>, find: Option<plasma.Find>, p: Pr
         // Whenever it changes, and when Return puts the keyboard away.
         Kit.on_press(box, p.target, Kit.sel(c"plasmaPress:"), 131072 | 524288)
         Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
-        Kit.set_active(Kit.at_least(Kit.width(box), FIND), true)
+        // By itself it is half as wide again, and leaves little of the line in sight. Large text needs its room.
+        Kit.set_active(if is_large() { Kit.at_least(Kit.width(box), FIND) } else { Kit.exactly(Kit.width(box), FIND) }, true)
         Kit.set_resist(box, 1000.0, 0)
         Kit.add_arranged(row, box)
         Kit.set_space_after(row, 8.0, box)
@@ -400,8 +401,8 @@ fn links(label: str, items: Vec<plasma.Toggle>, find: Option<plasma.Find>, p: Pr
     Kit.push(slides, one)
     scroll
 }
-/// How wide the field in a line of links is at least.
-const FIND: f64 = 190.0
+/// How wide the field in a line of links is.
+const FIND: f64 = 216.0
 /// What the line of a page's parts is called. The one that is open is always in sight there.
 const PARTS: str = "Parts"
 
