@@ -18,3 +18,4 @@ shipping	Quality	Shipping an app	Mac and iPhone bundles, the sandbox, signing in
 reference	Reference	API reference	Every public type and function in plasma, plasma.mac and plasma.phone.
 tokens	Reference	Tokens	Every colour, text style, spacing and symbol a screen can use, and what each becomes on screen.
 faq	Reference	FAQ	Common questions about Plasma, Blood, SwiftUI, the App Store and what comes next.
+sparebook	Examples	Sparebook	Help with Sparebook, the notebook of what the things at home take, and what it does with what you write in it. Nothing leaves your device.

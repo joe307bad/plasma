@@ -216,7 +216,7 @@ class sparebook:
         with open(os.path.join(folder, 'PrivacyInfo.xcprivacy'), 'rb') as f:
             told = plistlib.load(f)
         named = {t['NSPrivacyAccessedAPIType'].replace('NSPrivacyAccessedAPICategory', '') for t in told['NSPrivacyAccessedAPITypes']}
-        words = run('nm', '-u', program).splitlines() + run('strings', '-', program).splitlines()
+        words = run('nm', '-u', program).splitlines() + run('strings', '-', program, errors='replace').splitlines()
         uses = {k for k, pattern in wants.items() if any(re.search(pattern, w) for w in words)}
         print('%s uses %s, and its manifest gives a reason for %s' % (program, sorted(uses), sorted(named)))
         expect('no reason is given for %s' % sorted(uses - named), uses <= named)

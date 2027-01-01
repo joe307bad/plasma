@@ -11,8 +11,8 @@ for on in "${@:-mac}"; do case $on in
     xcrun --sdk macosx swiftc -O examples/sparebook/store/frame.swift -o "$work/frame"
     for at in $places; do
       name=mac-${at%%=*} place=${at#*=sample/}; home=$(mktemp -d)
-      # A window takes the look that its app is told, so the pictures don't depend on this Mac's.
-      HOME=$home PLASMA_BEHIND=1 target/sparebook-mac --sample --show "$place" -AppleInterfaceStyle Light 2>/dev/null & app=$!
+      # Light or dark, as this Mac is.
+      HOME=$home PLASMA_BEHIND=1 target/sparebook-mac --sample --show "$place" 2>/dev/null & app=$!
       for _ in $(seq 60); do python3 .garden/tests/photograph.py $app "$work/$name.png" 2>/dev/null && break; sleep 0.5; done
       sleep 2; python3 .garden/tests/photograph.py $app "$work/$name.png"; kill $app; rm -rf "$home"
       "$work/frame" "$work/$name.png" "$out/$name.png" 2880 1800

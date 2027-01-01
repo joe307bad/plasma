@@ -6,7 +6,7 @@ Everything here is ready, and nothing was sent. What follows needs Joe's Apple a
 |---|---|
 | `listing.toml` | The texts and answers to paste |
 | `pictures/` | Screenshots in sizes that Apple takes: `iphone-*` (1206 × 2622), `ipad-*` (2064 × 2752), `mac-*` (2880 × 1800) |
-| `pictures.sh` | Makes them again |
+| `pictures.sh` | Makes them again. The Mac's are dark, as the Mac they were made on was: for light ones, run it again in Light Mode |
 | `../icon.png` | The icon, 1024 × 1024. The apps have it in them already |
 
 ## Before

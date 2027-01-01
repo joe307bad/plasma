@@ -3,8 +3,6 @@ title: Sparebook
 description: Help with Sparebook, the notebook of what the things at home take, and what it does with what you write in it. Nothing leaves your device.
 ---
 
-# Sparebook: help and privacy
-
 Sparebook is a notebook for a Mac, an iPhone and an iPad. It keeps what the things at home take, such as the size of a filter or the kind of bulb, when each was last changed, when it is due again, and what to buy. It is also an [example](https://github.com/joe307bad/plasma/tree/main/examples/sparebook) of an app built with Plasma.
 
 ## Help
@@ -37,4 +35,4 @@ Last changed on January 1, 2027.
 - It sees only the photos that you choose for it.
 - What you copy is on your device's clipboard, where other apps can read it when you paste it.
 - Deleting a thing deletes its photo and its changes. Deleting the app from an iPhone or iPad deletes the book with it. On a Mac, use Erase Everything first.
-- The link to this page opens in your browser. This site counts as any other website you visit.
+- The link to this page opens in your browser, and the app sends nothing with it.
