@@ -354,11 +354,13 @@ pub extern service Kit {
     @objc("selectedSegment") fn segment(c: Obj) -> i64
     @objc("sliderWithValue:minValue:maxValue:target:action:") fn slider(c: Obj, value: f64, least: f64, most: f64, target: Obj, action: Sel) -> Obj
     @objc("setContinuous:") fn set_continuous(c: Obj, yes: bool)
+    @objc("setVertical:") fn set_upright(c: Obj, yes: bool)
     @objc("setNumberOfTickMarks:") fn set_ticks(s: Obj, n: i64)
     @objc("setAllowsTickMarkValuesOnly:") fn set_ticks_only(s: Obj, yes: bool)
     @objc("setIncrement:") fn set_increment(s: Obj, by: f64)
     @objc("setValueWraps:") fn set_wraps(s: Obj, yes: bool)
     @objc("integerValue") fn integer_value(c: Obj) -> i64
+    @objc("doubleValue") fn exact_value(c: Obj) -> f64
 
     fn clock(which: i32) -> u64 = "clock_gettime_nsec_np"
     @c_symbol("plasma_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
@@ -582,6 +584,7 @@ pub extern service Calls {
     @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
     @objc("setLineJoinStyle:") fn set_join(p: Obj, style: u64)
     @objc("setLineCapStyle:") fn set_ends(p: Obj, style: u64)
+    @objc("setWindingRule:") fn set_rule(p: Obj, rule: u64)
     @objc("fill") fn fill(p: Obj)
     @objc("stroke") fn stroke(p: Obj)
 }

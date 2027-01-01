@@ -5,6 +5,7 @@
 //   press NAME            presses the element with this name, or chooses the row that has it in it
 //   set NAME<tab>VALUE    goes to the field with this name and gives it a value
 //   more NAME, less NAME  turns a slider or a stepper up or down
+//   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
 //   scroll                the page, a screen down, as VoiceOver does when it goes on
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
@@ -73,6 +74,25 @@ static BOOL act(NSString *name, NSString *action) {
   id e = find(name, ^BOOL(AXUIElementRef x) { return [actions(x) containsObject:action]; });
   return e && AXUIElementPerformAction((__bridge AXUIElementRef)e, (__bridge CFStringRef)action) == kAXErrorSuccess;
 }
+// The events come one after the other in time, as a hand's do: a slider that finds them all waiting takes only the last.
+static BOOL drag(NSString *from, NSString *to) {
+  double x, y, u, v;
+  if (sscanf(from.UTF8String, "%lf %lf", &x, &y) != 2 || sscanf(to.UTF8String, "%lf %lf", &u, &v) != 2) return NO;
+  double top = NSMaxY(NSScreen.screens[0].frame);
+  NSWindow *w = nil;
+  for (NSWindow *o in NSApp.orderedWindows) if (!w && o.visible && NSPointInRect(NSMakePoint(x, top - y), o.frame)) w = o;
+  if (!w) return NO;
+  NSInteger n = w.windowNumber;
+  for (int i = 0; i <= 12; i++) {
+    double part = MIN(i, 10) / 10.0;
+    NSPoint at = [w convertPointFromScreen:NSMakePoint(x + (u - x) * part, top - (y + (v - y) * part))];
+    NSEventType kind = i == 0 ? NSEventTypeLeftMouseDown : i == 12 ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDragged;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, i * 25 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+      [NSApp postEvent:[NSEvent mouseEventWithType:kind location:at modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:n context:nil eventNumber:1 clickCount:1 pressure:i == 12 ? 0 : 1] atStart:NO];
+    });
+  }
+  return YES;
+}
 static BOOL obey(NSString *what, NSString *name, NSString *value) {
   if ([what isEqual:@"tree"]) { tree(); return YES; }
   if ([what isEqual:@"scroll"]) {
@@ -89,6 +109,7 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
     AXError went = bar ? AXUIElementSetAttributeValue((__bridge AXUIElementRef)bar, kAXValueAttribute, (__bridge CFNumberRef)@(MIN(1, at + 0.5))) : kAXErrorNoValue;
     return went == kAXErrorSuccess;
   }
+  if ([what isEqual:@"drag"]) return drag(name, value);
   if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
   if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
   if ([what isEqual:@"more"]) return act(name, @"AXIncrement");

@@ -55,6 +55,7 @@ The package names its exported symbols, such as `ffi: Ffi { symbols: ["myapp_ope
 | `renew(this, i, name, screen)` | Redraws the first screen of main view `i` |
 | `open_in(this, i)`, `renew_page(this, i, screen)` | What is open on top of main view `i`, and drawing it again. Each tab keeps its pages, so do this for all of them when what they show has changed |
 | `turn(this, i)` | Changes to main view `i` |
+| `back(this)` | Goes back one page, as the back button does: after something was done on a page with a form |
 | `home(this)` | Goes back to the first screen |
 | `is_deep(this)` | Whether a screen is pushed on top of the first |
 

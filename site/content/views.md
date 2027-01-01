@@ -238,6 +238,25 @@ Something of the app's own, such as a chart. It is made of lines, filled areas, 
 
 `spoken` says what the drawing shows, as VoiceOver can't read shapes. The audit reports a shape that leaves the frame. On an iPhone the words stop growing at the largest ordinary text size, where they would run into each other, so say in `spoken` or in text what matters.
 
+### Dots that differ in more than colour
+
+Not everybody tells green from red. Where dots mean different things, give them another `fill`, or the `form` `.Square`, as well as another colour:
+
+```blood
+.Dot { at: plasma.Point { x: 0.5, y: 0.2 }, size: 13.0, color: .Bad, fill: .Crossed, form: .Square }
+```
+
+### Limits beside a drawing
+
+```blood
+.Drawing { shapes, spoken, limits: [
+    plasma.Limit { label: "At Least", value: m.low, most: 12, reads: "${m.low} km", message: plasma.Msg { kind: LOW }, side: .Leading }
+    plasma.Limit { label: "At Most", value: m.far, most: 12, reads: "${m.far} km", message: plasma.Msg { kind: FAR } }
+] }
+```
+
+A `Limit` is a value that a person moves up and down beside the drawing, such as the range in which a result is fine. It is the system's own slider, upright and as high as the drawing. At `value` its knob is as high as `y` 1 - value / most in the drawing, so draw what belongs to it there. Letting go sends `message` with the new value as `arg`; keep one limit from passing another when you take it. VoiceOver reads `label` with `reads`, and a Mac's Actions menu has Increase and Decrease for each. For a number that has to be exact, offer a [field](#fields-and-editors) too.
+
 ![Charts the tour draws itself, on a Mac](shot:tour-drawing)
 ![The same on an iPhone](shot:tour-iphone-drawing)
 

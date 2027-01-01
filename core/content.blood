@@ -21,11 +21,29 @@ pub enum Shape {
     Area { points: Vec<Point>, color: Color }
     /// A filled box from its top left corner, with its corners slightly rounded, such as a bar.
     Box { at: Point, wide: f64, high: f64, color: Color }
-    /// A round dot with its middle at `at`.
-    Dot { at: Point, size: f64, color: Color }
+    /// A dot with its middle at `at`. Where dots mean different things, give them another `fill` or `form` too, as not
+    /// everybody tells their colours apart.
+    Dot { at: Point, size: f64, color: Color, fill: Fill = .Full, form: Form = .Round }
     /// A word or two with their middle at `at`, such as a name on an axis.
     Words { text: str, at: Point, color: Color }
 }
+
+/// A limit that a person moves up and down beside a `Drawing`, such as the most that is fine in a chart. It is the
+/// system's own slider, upright, as high as the drawing: `value` of `most` steps is that part of the way up, so what belongs
+/// to it in the drawing is at `y` 1 - value / most. `reads` is the value in words. Letting go sends `message` with the value
+/// as `arg`.
+@derive(Eq, Show)
+pub struct Limit { pub label: str, pub value: u64, pub most: u64, pub reads: str, pub message: Msg, pub side: Side = .Trailing }
+/// What a control that goes up to `most` is set to once VoiceOver turns it up or down: by a tenth of it, as the system does, but
+/// never by less than a whole step.
+pub fn turned(value: u64, most: u64, up: bool) -> u64 {
+    let by = std.num.max(most / 10, 1)
+    if up { std.num.min(value + by, most) } else if value > by { value - by } else { 0 }
+}
+
+/// Which side of a drawing a limit is on. Two on one side stand beside each other.
+@derive(Copy, Eq, Show)
+pub enum Side { Leading, Trailing }
 
 fn inside(p: Point) -> bool { p.x >= 0.0 && p.x <= 1.0 && p.y >= 0.0 && p.y <= 1.0 }
 
@@ -135,4 +153,9 @@ test "screens that differ only in how far their progress is are the same but for
     let done = counting(1.0, "100%")
     done.body.push(note("Done"))
     assert done.still() != counting(1.0, "100%").still()
+}
+
+test "VoiceOver turns a limit by a tenth, and always by a whole step" {
+    assert turned(2, 4, true) == 3 && turned(2, 4, false) == 1 && turned(6, 12, true) == 7
+    assert turned(4, 4, true) == 4 && turned(0, 4, false) == 0 && turned(95, 100, true) == 100 && turned(5, 100, false) == 0 && turned(50, 100, false) == 40
 }

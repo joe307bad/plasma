@@ -93,10 +93,31 @@ fn climb(t: plasma.Language) -> plasma.View {
     ], spoken: .Says { text: t.said("The climb: from 200 metres up to 860, then down to 350") } }
 }
 
-fn drawing(t: plasma.Language, mut s: plasma.Screen) {
+/// Here the whole height is the scale, so that a limit's knob is as high as its line.
+fn up(n: u64) -> f64 { 1.0 - n.to_f64() / MOST.to_f64() }
+
+/// The same walks as points, and the range in which a day is fine, which is set beside them.
+fn fine(m: Model, t: plasma.Language) -> plasma.View {
+    let (top, bottom) = (up(m.far), up(m.low))
+    let shapes: Vec<plasma.Shape> = [.Area { points: [plasma.Point { x: 0.0, y: top }, plasma.Point { x: 1.0, y: top }, plasma.Point { x: 1.0, y: bottom }, plasma.Point { x: 0.0, y: bottom }], color: .Good }]
+    for y in [top, bottom] { shapes.push(.Line { points: [plasma.Point { x: 0.0, y }, plasma.Point { x: 1.0, y }], thick: 1.5, color: .Good }) }
+    let good: u64 = 0
+    for i in 0..7 {
+        let ok = WALKED[i] >= m.low && WALKED[i] <= m.far
+        if ok { good += 1 }
+        shapes.push(.Dot { at: plasma.Point { x: (i.to_f64() + 0.5) / 7.0, y: up(WALKED[i]) }, size: 13.0, color: if ok { .Good } else { .Bad }, fill: if ok { .Full } else { .Crossed }, form: if ok { .Round } else { .Square } })
+    }
+    .Drawing { shapes, spoken: .Says { text: t.with("Fine on %1 of %2 days", "$good", "7") }, limits: [
+        plasma.Limit { label: t.said("At Least"), value: m.low, most: MOST, reads: t.with("%1 km", "${m.low}"), message: plasma.Msg { kind: LOW }, side: .Leading }
+        plasma.Limit { label: t.said("At Most"), value: m.far, most: MOST, reads: t.with("%1 km", "${m.far}"), message: plasma.Msg { kind: FAR } }
+    ] }
+}
+
+fn drawing(m: Model, t: plasma.Language, mut s: plasma.Screen) {
     s.subtitle = t.said("Drawn by the app, in the system's colours")
     s.body.push(.Group { title: t.said("Kilometres Walked"), items: [chart(t), plasma.note(t.said("The line is the average. Eight or more is green."))] })
     s.body.push(.Group { title: t.said("The Climb"), items: [climb(t)] })
+    s.body.push(.Group { title: t.said("A Fine Day"), items: [fine(m, t), plasma.note(t.with("A day is fine from %1 to %2 kilometres. Move the limits beside the chart.", "${m.low}", "${m.far}"))] })
 }
 
 /// Below this the slow work counts the primes, one by one, in a hundred parts.
@@ -160,6 +181,18 @@ test "the list has ten thousand plants, all different, and one can be chosen" {
 test "the chart says what it shows" {
     assert chart(plasma.Language.english()) is .Drawing { .. }
     if chart(plasma.Language.english()) is .Drawing { spoken, .. } { assert spoken == .Says { text: "Kilometres walked: Mon 4, Tue 7, Wed 3, Thu 8, Fri 5, Sat 11, Sun 9" } }
+}
+
+test "a limit is moved beside the chart, and never past the other" {
+    let m = Model {}
+    m.go("drawing")
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Fine on 5 of 7 days")
+    on(mut m, plasma.Msg { kind: FAR, arg: 12 })
+    assert "${draw(m).body}".contains("Fine on 6 of 7 days") && Model.from_saved(m.saved()).far == 12
+    on(mut m, plasma.Msg { kind: FAR, arg: 1 })
+    assert m.far == m.low && plasma.audit(draw(m)) == []
+    // VoiceOver and the menus reach it as they reach a slider.
+    assert "${plasma.commands(draw(m))}".contains("At Least")
 }
 
 test "slow work says how far it is, can be stopped, and starts afresh" {

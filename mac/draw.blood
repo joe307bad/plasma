@@ -145,7 +145,11 @@ fn meaning(control: Obj, tag: i64, p: Pressables) -> Option<Press> needs { Kit }
     if Kit.is_kind(control, class(c"NSSwitch")) { hit.message.arg = if Kit.state(control) > 0 { 1 } else { 0 } }
     if Kit.is_kind(control, class(c"NSPopUpButton")) { hit.message.arg = std.num.max(Kit.chosen(control), 0).to_u64() }
     if Kit.is_kind(control, class(c"NSDatePicker")) { hit.message.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
-    if Kit.is_kind(control, class(c"NSSlider")) || Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
+    if Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
+    // The nearest whole value, which may be the one above.
+    if Kit.is_kind(control, class(c"NSSlider")) { hit.message.arg = std.num.max(Kit.exact_value(control) + 0.5, 0.0).to_u64() }
+    // A limit is where the app has it. If the app keeps it there, nothing is drawn again, so its knob goes back now.
+    if Kit.attached(control, Kit.sel(c"plasmaLimit")) is .Some(n) { Kit.set_value(control, Kit.exact_value(n)) }
     .Some(hit)
 }
 
@@ -705,7 +709,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             setting(label, s, .Some(words(reads, .Body, .Secondary, false)))
         }
         .List { label, hint, items, chosen } => draw_list(label, hint, items, chosen, mut p)
-        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Drawing { shapes, spoken, limits } => if limits.is_empty() { draw_shapes(shapes, spoken) } else { with_limits(draw_shapes(shapes, spoken), limits, mut p) }
         .Progress { label, part, reads } => {
             let head = make(c"NSStackView")
             Kit.set_way(head, 0)
