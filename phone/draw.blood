@@ -4,7 +4,8 @@ namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
 /// `later` holds the lines of tables that aren't made yet, and what stands far down a card: see `grow`. `waits` says whether
-/// anything may wait there. Not on a page with something to type in, which is kept from one drawing to the next.
+/// anything may wait there. Not on a page with something to type in, which is kept from one drawing to the next, nor above a
+/// list, whose table asks for its cells itself.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
 /// `screen` is the view controller being filled.

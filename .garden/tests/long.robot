@@ -26,6 +26,10 @@ A long text that is scrolled as soon as it opened is whole, to its last words
     [Tags]    case:plasma/production/pages-phone
     A Long Text Is Whole Wherever It Is Scrolled
 
+A card with many lines above a list shows all of them
+    [Tags]    case:plasma/production/pages-phone
+    A Card Above A List Is Whole
+
 A page with something to type in ends where the keyboard begins
     [Documentation]    One without fills the screen.
     [Tags]    case:plasma/production/pages-phone

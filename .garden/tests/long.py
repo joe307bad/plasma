@@ -6,7 +6,7 @@ from robot.api.deco import keyword, library
 from device import ROOT, TARGET, Phone, helper, run, until
 
 BEFORE = 'v0.0.16'
-READ, TYPE, TEXT = 1, 2, 3  # bench/long/main.blood
+READ, TYPE, TEXT, LIST = 1, 2, 3, 4  # bench/long/main.blood
 TURNS, OPENINGS = 4, 16
 NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
 
@@ -90,6 +90,11 @@ class long:
         assert [g[4] for g in got] == [0] * len(got), 'empty points in sight: %s' % got
         assert got[-1][3] > 1700, 'the text is only %d points long' % got[-1][3]
         self.phone.shows('iphone-long-text-end', 'Criterion 8')
+
+    @keyword
+    def a_card_above_a_list_is_whole(self):
+        self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % LIST)
+        self.phone.shows('iphone-long-list', 'Detail 1', 'Detail 8', 'Plant 1')
 
     @keyword
     def what_is_typed_stays_above_the_keyboard(self):
