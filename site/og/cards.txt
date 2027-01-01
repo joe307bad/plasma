@@ -11,6 +11,7 @@ tables	Guides	Tables and sections	Tables of lines with coloured dots and words, 
 mac	Guides	Mac	Running an app with plasma.mac.run, reading fields, menus, links into the app, and what the window does by itself.
 iphone	Guides	iPhone and iPad	How an iPhone and iPad app starts, the callbacks UIKit calls, moving between screens, and the launch options for tests.
 guidelines	Quality	Guidelines	Which of Apple's Human Interface Guidelines Plasma enforces, and whether the compiler, a test or a real screen catches each one.
+everyone	Quality	For everyone	VoiceOver, contrast, other languages and writing from right to left, and what an app has to do for each.
 testing	Quality	Testing	Unit tests and audits of every screen, the refusal checks, use-case tests with Robot Framework, and checks on a simulated iPhone and iPad.
 measuring	Quality	Measuring apps	How launch time and memory are measured, and how a Plasma app compares with the apps Apple ships.
 shipping	Quality	Shipping an app	Mac and iPhone bundles, the sandbox, signing in the cloud, TestFlight, and a notarized download for a release.

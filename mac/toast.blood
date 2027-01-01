@@ -19,7 +19,7 @@ fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) 
     Kit.set_way(row, 0)
     Kit.set_alignment(row, 10)
     Kit.set_spacing(row, 10.0)
-    Kit.set_insets(row, Insets { top: 0.0, left: 16.0, bottom: 0.0, right: if toast is .Failed { .. } { 8.0 } else { 18.0 } })
+    Kit.set_insets(row, sides(0.0, 16.0, 0.0, if toast is .Failed { .. } { 8.0 } else { 18.0 }))
     match toast {
         .Working { .. } => {
             let spinner = make(c"NSProgressIndicator")
@@ -29,15 +29,15 @@ fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) 
             Kit.spin(spinner, .None)
             Kit.add_arranged(row, spinner)
         }
-        .Done { .. } => Kit.add_arranged(row, mark(.Check, .Good, "Done"))
-        .Failed { .. } => Kit.add_arranged(row, mark(.Failed, .Bad, "Failed"))
+        .Done { .. } => Kit.add_arranged(row, mark(.Check, .Good, own("Done")))
+        .Failed { .. } => Kit.add_arranged(row, mark(.Failed, .Bad, own("Failed")))
     }
     let said = words(toast.text(), .Body, .Label, false)
     Kit.set_break(said, 4)
     Kit.set_resist(said, 250.0, 0)
     Kit.add_arranged(row, said)
     if toast is .Failed { .. } {
-        let b = Kit.button(class(c"NSButton"), str_of("Dismiss"), .Some(queue), .Some(Kit.sel(c"addObject:")))
+        let b = Kit.button(class(c"NSButton"), str_of(own("Dismiss")), .Some(queue), .Some(Kit.sel(c"addObject:")))
         Kit.set_tag(b, TOAST)
         Kit.add_arranged(row, b)
     }

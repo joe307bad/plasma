@@ -15,10 +15,12 @@ fn most() -> u64 needs { std.sys.Env } { std.num.parse_u64(std.os.env("TOUR_FILM
 pub fn main() {
     provide { std.sys.Host, plasma.mac.Kit, Hooks } {
         // In a bundle's resources, or beside the program.
-        let first = tour.Model { films: true, files: "${plasma.mac.app_folder()}/records" }
+        let t = tour.language(plasma.mac.wanted_language())
+        let first = tour.Model { films: true, files: "${plasma.mac.app_folder()}/records", notes: tour.sample(t), language: t.clone() }
         let argv = std.os.args()
-        if argv.len() == 2 && argv[0] == "--show" { first.go(argv[1]) }
-        plasma.mac.run<tour.Model>(tour.NAME, first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
+        // Others are the system's, such as `-AppleLanguages "(ar)"`.
+        for i in 0..argv.len() { if argv[i] == "--show" && i + 1 < argv.len() { first.go(argv[i + 1]) } }
+        plasma.mac.run<tour.Model>(t.said(tour.NAME), first, |m: tour.Model| -> plasma.Screen { tour.draw(m) }, |mut m: tour.Model, move msg: plasma.Msg| {
             // A field's text is read where the app is drawn.
             if msg.kind == tour.GREET { tour.greet(mut m, plasma.mac.typed()); return }
             if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }
@@ -33,15 +35,15 @@ pub fn main() {
                     m.filming = .None
                     match plasma.mac.recording() {
                         .Going { seconds, .. } => m.filming = .Some(seconds)
-                        .Kept { file, full, why } => { let _ = tour.take(mut m, [file.clone()]); m.film = if full { "It was stopped near its greatest size." } else if why != "" { "It ended early: $why" } else { "It is below." } }
-                        .Failed { why } => m.film = "Nothing was recorded: $why"
+                        .Kept { file, full, why } => { let _ = tour.take(mut m, [file.clone()]); m.film = if full { m.language.said("It was stopped near its greatest size.") } else if why != "" { m.language.with("It ended early: %1", why) } else { m.language.said("It is below.") } }
+                        .Failed { why } => m.film = m.language.with("Nothing was recorded: %1", why)
                         _ => {}
                     }
                     return
                 }
                 _ => {}
             }
-            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(name)) }
+            for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(m.language.said(name))) }
             tour.on(mut m, msg)
         }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }), .None, .Some(plasma.Msg { kind: tour.GIVEN }), .Some(plasma.Msg { kind: tour.RECORDS }))
     }

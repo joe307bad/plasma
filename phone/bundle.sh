@@ -2,6 +2,7 @@
 # Links an iPhone and iPad app written in Blood and wraps it in a bundle. Nothing but Apple's linker and
 # asset compiler touches it. Run on a Mac with Xcode 26. The last part of IDENTIFIER is also what
 # the app's links start with.
+# PLASMA_LANGUAGES in the environment is every language the app has beside English, such as "ar de".
 # usage: bundle.sh PACKAGE ENTRY NAME IDENTIFIER VERSION BUILD (sim|device) OUT_DIR ICON.png [FILE...]
 set -eu
 package=$1 entry=$2 name=$3 id=$4 version=$5 build=$6 kind=$7 out=$8 icon=$9; shift 9
@@ -23,7 +24,8 @@ xcrun actool "$work/Assets.xcassets" --compile "$app" --platform "$sdk" --minimu
 sdk_version=$(xcrun --sdk "$sdk" --show-sdk-version); xcode=$(xcodebuild -version | awk '/Build version/{print $3}')
 sdk_build=$(xcrun --sdk "$sdk" --show-sdk-build-version); os_build=$(sw_vers -buildVersion)
 xcode_number=$(xcodebuild -version | awk '/^Xcode/{split($2,v,"."); printf "%02d%d%d", v[1], v[2], v[3]}')
-sed -e "s/@SCHEME@/${id##*.}/g" -e "s/@NAME@/$name/g" -e "s/@ID@/$id/g" -e "s/@VERSION@/$version/g" -e "s/@BUILD@/$build/g" -e "s/@PLATFORM@/$platform/g" \
+languages="<string>en</string>"; for l in ${PLASMA_LANGUAGES:-}; do languages="$languages<string>$l</string>"; done
+sed -e "s|@LANGUAGES@|$languages|" -e "s/@SCHEME@/${id##*.}/g" -e "s/@NAME@/$name/g" -e "s/@ID@/$id/g" -e "s/@VERSION@/$version/g" -e "s/@BUILD@/$build/g" -e "s/@PLATFORM@/$platform/g" \
   -e "s/@SDK_KIND@/$sdk/g" -e "s/@SDK@/$sdk$sdk_version/g" -e "s/@SDK_VERSION@/$sdk_version/g" -e "s/@SDK_BUILD@/$sdk_build/g" -e "s/@XCODE@/$xcode_number/g" \
   -e "s/@XCODE_BUILD@/$xcode/g" -e "s/@OS_BUILD@/$os_build/g" "$here/Info.plist" > "$app/Info.plist"
 # PlistBuddy splits its command on spaces, so the merged file goes where its path has none.

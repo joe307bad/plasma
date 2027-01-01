@@ -78,7 +78,8 @@ pub fn recording() -> Recording needs { Kit } {
     let said = (Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaRecording")) ?? return .None).to_str() ?? "").clone()
     let now = read_recording(said)
     if now is .Kept { .. } || now is .Failed { .. } { Kit.attach(app, Kit.sel(c"plasmaRecording"), .None, 1) }
-    now
+    // macOS says why in the person's language; what Plasma says itself is put into it here.
+    match now { .Kept { file, full, why } => .Kept { file: file.clone(), full, why: own(why) }, .Failed { why } => .Failed { why: own(why) }, _ => now }
 }
 
 /// As it is written between the window's loop and the app.
@@ -147,7 +148,7 @@ fn begin_choosing(mut t: Taking) needs { Kit } {
         let screen = Kit.at(all, i)
         let at = Kit.frame(screen)
         let w = panel_at(at, c"PlasmaVeil", 1000)
-        Kit.set_title(w, str_of("Choose what to record"))
+        Kit.set_title(w, str_of(own("Choose what to record")))
         // Hardly seen, but enough that the pointer meets it and not what is behind.
         Kit.set_background(w, Kit.faint(Kit.color_black(class(c"NSColor")), 0.2))
         Kit.set_hears_moves(w, true)
@@ -163,7 +164,7 @@ fn begin_choosing(mut t: Taking) needs { Kit } {
         Kit.add_layer(Kit.layer(v), hole)
         let row = make(c"NSStackView")
         Kit.set_insets(row, Insets { top: 0.0, left: 20.0, bottom: 0.0, right: 20.0 })
-        Kit.add_arranged(row, words("Drag over what to record. Escape cancels.", .Headline, .Label, false))
+        Kit.add_arranged(row, words(own("Drag over what to record. Escape cancels."), .Headline, .Label, false))
         let hint = capsule(row)
         Kit.add_view(v, hint)
         Kit.set_active(Kit.pin(Kit.middle_x(hint), Kit.middle_x(v), 0.0), true)
@@ -262,12 +263,12 @@ fn show_marks(mut t: Taking, r: Obj, queue: Obj) needs { Kit } {
     let row = make(c"NSStackView")
     Kit.set_spacing(row, 10.0)
     Kit.set_insets(row, Insets { top: 0.0, left: 16.0, bottom: 0.0, right: 8.0 })
-    if symbol(.Dot, "Recording") is .Some(i) { let dot = Kit.image_view(class(c"NSImageView"), i); Kit.set_tint(dot, color(.Bad)); Kit.add_arranged(row, dot) }
+    if symbol(.Dot, own("Recording")) is .Some(i) { let dot = Kit.image_view(class(c"NSImageView"), i); Kit.set_tint(dot, color(.Bad)); Kit.add_arranged(row, dot) }
     let time = words("0:00", .Body, .Label, false)
     Kit.set_font(time, Kit.digits(class(c"NSFont"), 13.0, 0.0))
     Kit.set_active(Kit.exactly(Kit.width(time), 40.0), true)
     Kit.add_arranged(row, time)
-    let stop = Kit.button(class(c"PlasmaStop"), str_of("Stop Recording"), .Some(queue), .Some(Kit.sel(c"addObject:")))
+    let stop = Kit.button(class(c"PlasmaStop"), str_of(own("Stop Recording")), .Some(queue), .Some(Kit.sel(c"addObject:")))
     Kit.set_tag(stop, END_IT)
     Kit.add_arranged(row, stop)
     let glass = capsule(row)
@@ -276,7 +277,7 @@ fn show_marks(mut t: Taking, r: Obj, queue: Obj) needs { Kit } {
     let y = if around.y - high - 8.0 >= all.y { around.y - high - 8.0 } else if around.y + around.height + 8.0 + high <= all.y + all.height { around.y + around.height + 8.0 } else { all.y + 8.0 }
     let x = std.num.max(std.num.min(p.x + (p.width - wide) / 2.0, all.x + all.width - wide - 8.0), all.x + 8.0)
     let panel = panel_at(Rect { x, y, width: wide, height: high }, c"NSPanel", level)
-    Kit.set_title(panel, str_of("Recording"))
+    Kit.set_title(panel, str_of(own("Recording")))
     Kit.set_dragged_anywhere(panel, true)
     let inside = make(c"NSView")
     Kit.set_content(panel, inside)
@@ -313,7 +314,7 @@ fn block_of(f: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>) -> Obj needs { Ki
     let holder = class(c"PlasmaRecorder")
     // Its shape has to last as long as the block does.
     let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
-    let b = ours(Kit.block(Block { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: f, shape: Kit.bytes(shape) }))
+    let b = ours(Kit.block_telling(Telling { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: f, shape: Kit.bytes(shape) }))
     Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
     // ScreenCaptureKit may still have the one before this.
     let all = Kit.attached(holder, Kit.sel(c"plasmaBlocks")) ?? make(c"NSMutableArray")

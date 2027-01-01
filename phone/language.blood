@@ -1,0 +1,38 @@
+/// Which language the app is in.
+namespace plasma.phone
+
+/// The language of the screen that shows, for what Plasma says itself. UIKit's callbacks and what is drawn later ask for it
+/// too, so the app holds it.
+fn speak(l: plasma.Language) needs { Kit } {
+    let app = class(c"PlasmaScene")
+    Kit.attach(app, Kit.sel(c"plasmaLanguage"), if l.code == "en" { .None } else { .Some(str_of(l.table())) }, 1)
+    Kit.attach(app, Kit.sel(c"plasmaCode"), .Some(str_of(l.code)), 1)
+}
+fn language() -> plasma.Language needs { Kit } {
+    let app = class(c"PlasmaScene")
+    let t = Kit.attached(app, Kit.sel(c"plasmaLanguage")) ?? return plasma.Language.english()
+    plasma.Language.new((Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaCode")) ?? t).to_str() ?? "").clone(), (Kit.utf8(t).to_str() ?? "").clone())
+}
+/// One of Plasma's own words in that language, and one with an app's word in it.
+fn own(text: str) -> str needs { Kit } { language().said(text) }
+fn own_with(text: str, first: str, second: str = "") -> str needs { Kit } { language().with(text, first, second) }
+
+/// The language this person wants, among those the app's bundle says it has: such as `ar`, or `pt-BR`. An app chooses its
+/// words by it. The system runs the whole app from right to left where that language does.
+pub fn wanted_language() -> str needs { Kit } { (Kit.utf8(Kit.first(Kit.localizations(Kit.bundle(class(c"NSBundle")))) ?? return "en").to_str() ?? "en").clone() }
+
+/// Whether the app runs from right to left.
+fn is_mirrored() -> bool needs { Kit } { Kit.direction(Kit.running(class(c"UIApplication"))) == 1 }
+
+/// Has what slides sideways begin at the right in an app from right to left. UIKit begins every scroll view at its left, so
+/// the whole of it is turned over, and each thing in `row` is turned back.
+fn begin_at_start(scroll: Obj, row: Obj) needs { Kit } {
+    if !is_mirrored() { return }
+    let over = Turn { a: -1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0 }
+    // UISemanticContentAttributeForceLeftToRight.
+    Kit.set_way(scroll, 3)
+    Kit.set_way(row, 3)
+    Kit.set_turn(scroll, over)
+    let all = Kit.subviews(row)
+    for i in 0..Kit.count(all) { Kit.set_turn(Kit.at(all, i), over) }
+}

@@ -10,8 +10,28 @@ namespace plasma.mac
 @derive(Copy) @repr(C) pub struct Rect { x: f64, y: f64, width: f64, height: f64 }
 @derive(Copy) @repr(C) pub struct Insets { top: f64, left: f64, bottom: f64, right: f64 }
 
+/// A C block, which AppKit asks for a colour. It captures nothing: what it needs is attached to it. `_Block_copy` makes one
+/// that lasts from this, whose size `Shape` says.
+@derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj) -> Obj>, shape: u64 }
+@derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
+
 @target(os: "macos")
 pub extern service Kit {
+    @objc("defaultCenter") fn notices(c: Obj) -> Obj
+    @objc("addObserver:selector:name:object:") fn listen(c: Obj, who: Obj, does: Sel, name: Obj, of: Option<Obj>)
+    @c_symbol("plasma_idle") fn idle_cb() -> std.ffi.CFn<fn(Obj, u64, u64)>
+    fn main_loop() -> Obj = "CFRunLoopGetMain"
+    fn loop_observer(allocator: u64, moments: u64, repeats: bool, order: i64, call: std.ffi.CFn<fn(Obj, u64, u64)>, context: u64) -> Obj = "CFRunLoopObserverCreate"
+    fn observe_loop(l: Obj, o: Obj, mode: Obj) = "CFRunLoopAddObserver"
+    @objc("userInterfaceLayoutDirection") fn direction(app: Obj) -> i64
+    @objc("preferredLocalizations") fn localizations(b: Obj) -> Obj
+    @objc("firstObject") fn first(a: Obj) -> Option<Obj>
+    @c_symbol("plasma_ink") fn ink_cb() -> std.ffi.CFn<fn(Obj, Obj) -> Obj>
+    fn block(b: Block) -> Obj = "_Block_copy"
+    @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
+    @objc("bytes") fn bytes(d: Obj) -> u64
+    @objc("colorWithName:dynamicProvider:") fn adapting(c: Obj, name: Option<Obj>, provider: Obj) -> Obj
+    @objc("setPlaceholderAttributedString:") fn set_styled_hint(f: Obj, text: Obj)
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
     fn memory() -> Memory = "mstats"
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
@@ -74,9 +94,7 @@ pub extern service Kit {
     @objc("load") fn load(b: Obj) -> bool
     @objc("defaultManager") fn files(c: Obj) -> Obj
     @objc("attributesOfItemAtPath:error:") fn about_file(m: Obj, path: Obj, why: Option<Obj>) -> Option<Obj>
-    @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
-    @objc("bytes") fn bytes(d: Obj) -> u64
-    fn block(b: Block) -> Obj = "_Block_copy"
+    fn block_telling(b: Telling) -> Obj = "_Block_copy"
     fn new_queue(name: std.ffi.CStr, how: Option<Obj>) -> Obj = "dispatch_queue_create"
     fn later_on(queue: Obj, what: Obj, f: std.ffi.CFn<fn(Obj)>) = "dispatch_async_f"
     fn add_frame(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, i64)>, types: std.ffi.CStr) -> bool = "class_addMethod"
@@ -540,8 +558,7 @@ pub extern service Kit {
 @derive(Copy) @repr(C) pub struct Timing { long: i64, long_scale: i32, long_flags: u32, long_epoch: i64, at: i64, at_scale: i32, at_flags: u32, at_epoch: i64, read: i64, read_scale: i32, read_flags: u32, read_epoch: i64 }
 /// A C block, which ScreenCaptureKit calls when it is ready. It captures nothing. `_Block_copy` makes one that lasts from
 /// this, whose size `Shape` says.
-@derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
-@derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
+@derive(Copy) @repr(C) pub struct Telling { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
 /// An `NSRange`.
 @derive(Copy) @repr(C) pub struct Span { from: u64, count: u64 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
@@ -570,6 +587,18 @@ fn str_of(text: str) -> Obj needs { Kit } {
 /// `needs`, which Blood allows in a fetched package, where a callback may not `provide` a layer.
 @target(os: "macos")
 pub extern service Calls {
+    @objc("sharedWorkspace") fn workspace(c: Obj) -> Obj
+    @objc("accessibilityDisplayShouldIncreaseContrast") fn wants_contrast(w: Obj) -> bool
+    @objc("userInterfaceLayoutDirection") fn direction(app: Obj) -> i64
+    @objc("UTF8String") fn utf8(s: Obj) -> std.ffi.CStr
+    @objc("name") fn name_of_look(look: Obj) -> Obj
+    @objc("colorUsingColorSpace:") fn in_space(c: Obj, space: Obj) -> Option<Obj>
+    @objc("sRGBColorSpace") fn srgb(c: Obj) -> Obj
+    @objc("redComponent") fn red(c: Obj) -> f64
+    @objc("greenComponent") fn green(c: Obj) -> f64
+    @objc("blueComponent") fn blue(c: Obj) -> f64
+    @objc("colorWithSRGBRed:green:blue:alpha:") fn color(c: Obj, r: f64, g: f64, b: f64, a: f64) -> Obj
+    @objc("labelColor") fn color_label(c: Obj) -> Obj
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName"
     fn class_named(name: std.ffi.CStr) -> Option<Obj> = "objc_getClass"
     fn attach(o: Obj, key: Sel, value: Option<Obj>, policy: u64) = "objc_setAssociatedObject"
@@ -667,6 +696,17 @@ pub shareable extern service Waker {
         Calls.attach(app, Calls.sel(c"plasmaLink"), .Some(Calls.address(Calls.at(all, 0))), 1)
         Calls.post(app, Calls.own_event(Calls.class_named(c"NSEvent") ?? return, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
     }
+}
+/// The event loop is about to sleep. What VoiceOver presses or chooses comes without an event, so the loop wouldn't look at
+/// it before the next one, such as the pointer's: it is woken.
+@c_fn("plasma_idle") pub fn idle(_observer: Obj, _moment: u64, _context: u64) needs { Calls } {
+    let app = Calls.app(Calls.class_named(c"NSApplication") ?? return)
+    let waits = false
+    for key in [Calls.sel(c"plasmaQueue"), Calls.sel(c"plasmaPicks")] { if Calls.attached(app, key) is .Some(q) { if Calls.count(q) > 0 { waits = true } } }
+    // Once for each turn of the loop, which says when it has looked.
+    if !waits || Calls.attached(app, Calls.sel(c"plasmaWoken")) is .Some(_) { return }
+    Calls.attach(app, Calls.sel(c"plasmaWoken"), .Some(app), 0)
+    Calls.post(app, Calls.own_event(Calls.class_named(c"NSEvent") ?? return, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
 }
 @c_fn("plasma_yes") pub fn yes(_this: Obj, _cmd: Sel) -> bool { true }
 

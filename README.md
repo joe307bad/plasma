@@ -106,12 +106,12 @@ Package {
     deps: [
         Dep { name: "myapp" }
         Dep { name: "plasma", source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "core" } }
-        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_dragged", "plasma_draw", "plasma_dropped", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_pasted", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_screen_again", "plasma_screen_begun", "plasma_screen_ended", "plasma_screen_found", "plasma_screen_frame", "plasma_screen_stopped", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "mac" } }
+        Dep { name: "plasma.mac", allow_ffi: true, allow_callbacks: ["plasma_dragged", "plasma_draw", "plasma_dropped", "plasma_idle", "plasma_ink", "plasma_links", "plasma_list_cell", "plasma_list_count", "plasma_pasted", "plasma_point", "plasma_row_count", "plasma_row_view", "plasma_screen_again", "plasma_screen_begun", "plasma_screen_ended", "plasma_screen_found", "plasma_screen_frame", "plasma_screen_stopped", "plasma_tool_item", "plasma_tool_names", "plasma_yes"], source: .Git { url: "https://github.com/joe307bad/plasma.git", tag: "v0.0.13", path: "mac" } }
     ]
 }
 ```
 
-`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_close", "plasma_phone_copied", "plasma_phone_documents", "plasma_phone_drag", "plasma_phone_draw", "plasma_phone_drop", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_photos", "plasma_phone_picked", "plasma_phone_ready", "plasma_phone_rest", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab", "plasma_phone_yes"]`. [Install](https://plasma.joebad.com/install/) has the details.
+`blood pkg lock` records the commit and a hash of what it fetched. For an iPhone, depend on `plasma.phone` the same way, with `path: "phone"` and `allow_callbacks: ["plasma_phone_answer", "plasma_phone_awake", "plasma_phone_close", "plasma_phone_copied", "plasma_phone_documents", "plasma_phone_drag", "plasma_phone_draw", "plasma_phone_drop", "plasma_phone_ink", "plasma_phone_list_cell", "plasma_phone_list_chosen", "plasma_phone_list_count", "plasma_phone_list_parts", "plasma_phone_list_search", "plasma_phone_list_title", "plasma_phone_photos", "plasma_phone_picked", "plasma_phone_ready", "plasma_phone_rest", "plasma_phone_row", "plasma_phone_rows", "plasma_phone_tab", "plasma_phone_yes"]`. [Install](https://plasma.joebad.com/install/) has the details.
 
 ## A screen in Plasma
 
@@ -210,7 +210,7 @@ The markdown editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdo
 
 ## Project status
 
-Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, forms with fields, editors, switches, menus and dates, sheets and alerts, a menu item for every control on a Mac, markdown, pictures and video, long lists, drawings, progress for slow work, the 13 compile-time rules and the run-time audit. Not yet: contrast checks. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
+Works today: the Mac, iPhone and iPad renderers, sidebar, toolbar, tabs, choices, tables, sections, forms with fields, editors, switches, menus and dates, sheets and alerts, a menu item for every control on a Mac, markdown, pictures and video, long lists, drawings, progress for slow work, the 13 compile-time rules and the run-time audit. Text is easy to read in light, dark and high contrast, and an app can be in [any language](https://plasma.joebad.com/everyone/), also from right to left. The scenarios in [`.garden/garden.toml`](.garden/garden.toml) are the roadmap.
 
 Limits:
 

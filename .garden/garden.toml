@@ -173,14 +173,23 @@ about = "The menu bar has an item for every control on the screen, made from the
 [[scenario.case]]
 id = "voiceover"
 name = "A whole app can be used with VoiceOver"
+about = "Everything has a name, and a whole task can be done through what VoiceOver finds and presses."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["On every page of the tour each control, field and picture has a name, on a Mac and an iPhone", "An event with a guest is made and saved through VoiceOver alone"]
 
 [[scenario.case]]
 id = "contrast"
 name = "Text is easy to read in light, dark and high contrast"
+about = "Measured in pictures of the app, as WCAG and Apple count it."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["Every text stands out by 4.5 to 1, light and dark, on a Mac and an iPhone", "With more contrast asked for it is 7 to 1"]
 
 [[scenario.case]]
 id = "languages"
 name = "An app can be translated, also right to left"
+about = "An app gives its words in a table, Plasma says its own in the same language, and the window turns round where the language does."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["The tour is in Arabic on a Mac and an iPhone, menus and what VoiceOver says too", "Columns, choices and links run from right to left", "An event is made in Arabic"]
 
 [[scenario.case]]
 id = "steady"

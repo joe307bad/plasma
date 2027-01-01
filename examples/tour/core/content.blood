@@ -12,25 +12,40 @@ pub const PLANTS: u64 = 10000
 /// The name of plant `i`, such as "Golden Alpine Fern". No two are the same.
 pub fn plant(i: u64) -> str { "${HUES[i / 500 % 20]} ${HOMES[i / 25 % 20]} ${KINDS[i % 25]}" }
 
+/// All their names in a language, each word looked up once. What comes first in a name is the language's to say.
+fn plants(t: plasma.Language) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(PLANTS)
+    if t.code == "en" { for i in 0..PLANTS { out.push(plant(i)) }; return out }
+    let (hues, homes, kinds) = (names(t, HUES[..]), names(t, HOMES[..]), names(t, KINDS[..]))
+    for hue in hues { for home in homes {
+        let rest = t.said("%1 from %2, %3").replace("%2", home).replace("%3", hue)
+        for kind in kinds { out.push(rest.replace("%1", kind)) }
+    } }
+    out
+}
+
 fn list(m: Model, mut s: plasma.Screen) {
-    s.subtitle = if m.plant == 0 { "Ten thousand plants, and a search" } else { "${plant(m.plant - 1)} is chosen" }
+    let t = m.language.clone()
+    let (all, number) = (plants(t), t.said("No. %1"))
+    s.subtitle = if m.plant == 0 { t.said("Ten thousand plants, and a search") } else { t.with("%1 is chosen", all[m.plant - 1]) }
     let items: Vec<plasma.Item> = Vec.with_capacity(PLANTS)
-    for i in 0..PLANTS { items.push(plasma.Item { title: plant(i), note: "No. ${i + 1}", message: plasma.Msg { kind: PLANT, arg: i } }) }
-    s.body.push(.List { label: "Plants", hint: "Search Plants", items, chosen: if m.plant == 0 { .None } else { .Some(m.plant - 1) } })
+    for i in 0..PLANTS { items.push(plasma.Item { title: all[i].clone(), note: number.replace("%1", "${i + 1}"), message: plasma.Msg { kind: PLANT, arg: i } }) }
+    s.body.push(.List { label: t.said("Plants"), hint: t.said("Search Plants"), items, chosen: if m.plant == 0 { .None } else { .Some(m.plant - 1) } })
 }
 
 /// Where a picture that came with the app is, once the app has said where it keeps them.
 fn file_at(m: Model, name: str) -> str { if m.files == "" { "" } else { "${m.files}/$name" } }
 
 fn pictures(m: Model, mut s: plasma.Screen) {
-    s.subtitle = "From files on this device"
-    s.body.push(.Group { title: "As Big as a Photo", items: [
-        .Picture { file: file_at(m, "lake.jpg"), spoken: .Says { text: "A lake between mountains at sunset" } }
-        plasma.note("A JPEG of 12 megapixels, as a phone takes, scaled to fit.")
+    let t = m.language.clone()
+    s.subtitle = t.said("From files on this device")
+    s.body.push(.Group { title: t.said("As Big as a Photo"), items: [
+        .Picture { file: file_at(m, "lake.jpg"), spoken: .Says { text: t.said("A lake between mountains at sunset") } }
+        plasma.note(t.said("A JPEG of 12 megapixels, as a phone takes, scaled to fit."))
     ] })
-    s.body.push(.Group { title: "A Small Picture", items: [
-        .Picture { file: file_at(m, "icon.png"), spoken: .Says { text: "The tour's icon" } }
-        plasma.note("A PNG, whole and never stretched.")
+    s.body.push(.Group { title: t.said("A Small Picture"), items: [
+        .Picture { file: file_at(m, "icon.png"), spoken: .Says { text: t.said("The tour's icon") } }
+        plasma.note(t.said("A PNG, whole and never stretched."))
     ] })
 }
 
@@ -44,26 +59,26 @@ const TOP: f64 = 0.06
 fn high(n: f64) -> f64 { FLOOR - (FLOOR - TOP) * n / MOST.to_f64() }
 
 /// Kilometres walked each day, as bars with their numbers over them, a line for the average, and the days.
-fn chart() -> plasma.View {
+fn chart(t: plasma.Language) -> plasma.View {
     let shapes: Vec<plasma.Shape> = []
-    let said: str = "Kilometres walked: "
+    let said: str = ""
     let total: u64 = 0
     for i in 0..7 {
         let (n, middle) = (WALKED[i].to_f64(), (i.to_f64() + 0.5) / 7.0)
         shapes.push(.Box { at: plasma.Point { x: middle - 0.045, y: high(n) }, wide: 0.09, high: FLOOR - high(n), color: if WALKED[i] >= 8 { .Good } else { .Accent } })
         shapes.push(.Words { text: "${WALKED[i]}", at: plasma.Point { x: middle, y: high(n) - 0.045 }, color: .Label })
-        shapes.push(.Words { text: DAYS[i].clone(), at: plasma.Point { x: middle, y: 0.95 }, color: .Secondary })
-        said.push("${if i == 0 { "" } else { ", " }}${DAYS[i]} ${WALKED[i]}")
+        shapes.push(.Words { text: t.said(DAYS[i]), at: plasma.Point { x: middle, y: 0.95 }, color: .Secondary })
+        said.push("${if i == 0 { "" } else { ", " }}${t.said(DAYS[i])} ${WALKED[i]}")
         total += WALKED[i]
     }
     shapes.push(.Line { points: [plasma.Point { x: 0.0, y: FLOOR }, plasma.Point { x: 1.0, y: FLOOR }], thick: 1.0, color: .Secondary })
     let average = high(total.to_f64() / 7.0)
     shapes.push(.Line { points: [plasma.Point { x: 0.0, y: average }, plasma.Point { x: 1.0, y: average }], thick: 1.5, color: .Caution })
-    .Drawing { shapes, spoken: .Says { text: said } }
+    .Drawing { shapes, spoken: .Says { text: t.with("Kilometres walked: %1", said) } }
 }
 
 /// How high the walk was, as a line with what is under it filled, and where it was highest.
-fn climb() -> plasma.View {
+fn climb(t: plasma.Language) -> plasma.View {
     let heights: [f64; 9] = [0.2, 0.28, 0.45, 0.4, 0.62, 0.86, 0.7, 0.5, 0.35]
     let line: Vec<plasma.Point> = []
     for i in 0..9 { line.push(plasma.Point { x: i.to_f64() / 8.0, y: 1.0 - heights[i] }) }
@@ -74,14 +89,14 @@ fn climb() -> plasma.View {
         .Area { points: under, color: .Accent }
         .Line { points: line.clone(), thick: 3.0, color: .Accent }
         .Dot { at: line[5], size: 12.0, color: .Caution }
-        .Words { text: "860 m", at: plasma.Point { x: line[5].x, y: line[5].y - 0.08 }, color: .Label }
-    ], spoken: .Says { text: "The climb: from 200 metres up to 860, then down to 350" } }
+        .Words { text: t.said("860 m"), at: plasma.Point { x: line[5].x, y: line[5].y - 0.08 }, color: .Label }
+    ], spoken: .Says { text: t.said("The climb: from 200 metres up to 860, then down to 350") } }
 }
 
-fn drawing(mut s: plasma.Screen) {
-    s.subtitle = "Drawn by the app, in the system's colours"
-    s.body.push(.Group { title: "Kilometres Walked", items: [chart(), plasma.note("The line is the average. Eight or more is green.")] })
-    s.body.push(.Group { title: "The Climb", items: [climb()] })
+fn drawing(t: plasma.Language, mut s: plasma.Screen) {
+    s.subtitle = t.said("Drawn by the app, in the system's colours")
+    s.body.push(.Group { title: t.said("Kilometres Walked"), items: [chart(t), plasma.note(t.said("The line is the average. Eight or more is green."))] })
+    s.body.push(.Group { title: t.said("The Climb"), items: [climb(t)] })
 }
 
 /// Below this the slow work counts the primes, one by one, in a hundred parts.
@@ -114,15 +129,16 @@ pub fn count_primes(wanted: || -> bool, tell: |plasma.Msg| -> ()) {
 }
 
 fn waiting(m: Model, mut s: plasma.Screen) {
-    s.subtitle = "Slow work, on a thread of its own"
-    let reads = if m.working { "${m.parts}%, ${m.primes} found" } else if m.parts == PARTS { "${m.primes} found" } else if m.parts > 0 { "Stopped at ${m.parts}%" } else { "Not started" }
-    s.body.push(.Group { title: "Primes Below 30 Million", items: [
-        .Progress { label: if m.working { "Counting" } else if m.parts == PARTS { "Counted" } else { "Count" }, part: if m.working && m.parts == 0 { .None } else { .Some(m.parts.to_f64() / PARTS.to_f64()) }, reads }
-        .Row { space: .Regular, items: [.Press { button: if m.working { plasma.Button.new("Stop", plasma.Msg { kind: STOP }) } else { plasma.Button.new("Count Primes", plasma.Msg { kind: START }) } }] }
+    let t = m.language.clone()
+    s.subtitle = t.said("Slow work, on a thread of its own")
+    let reads = if m.working { t.with("%1%, %2 found", "${m.parts}", "${m.primes}") } else if m.parts == PARTS { t.with("%1 found", "${m.primes}") } else if m.parts > 0 { t.with("Stopped at %1%", "${m.parts}") } else { t.said("Not started") }
+    s.body.push(.Group { title: t.said("Primes Below 30 Million"), items: [
+        .Progress { label: if m.working { t.said("Counting") } else if m.parts == PARTS { t.said("Counted") } else { t.said("Count") }, part: if m.working && m.parts == 0 { .None } else { .Some(m.parts.to_f64() / PARTS.to_f64()) }, reads }
+        .Row { space: .Regular, items: [.Press { button: if m.working { plasma.Button.new(t.said("Stop"), plasma.Msg { kind: STOP }) } else { plasma.Button.new(t.said("Count Primes"), plasma.Msg { kind: START }) } }] }
     ] })
-    s.body.push(.Group { title: "Meanwhile", items: [
-        .Stepper { label: "Count", value: m.count, least: 0, most: m.goal, reads: "${m.count} of ${m.goal}", message: plasma.Msg { kind: COUNT } }
-        plasma.note("The screen answers while the primes are counted. Go to another place, and it goes on.")
+    s.body.push(.Group { title: t.said("Meanwhile"), items: [
+        .Stepper { label: t.said("Count"), value: m.count, least: 0, most: m.goal, reads: t.with("%1 of %2", "${m.count}", "${m.goal}"), message: plasma.Msg { kind: COUNT } }
+        plasma.note(t.said("The screen answers while the primes are counted. Go to another place, and it goes on."))
     ] })
 }
 
@@ -142,8 +158,8 @@ test "the list has ten thousand plants, all different, and one can be chosen" {
 }
 
 test "the chart says what it shows" {
-    assert chart() is .Drawing { .. }
-    if chart() is .Drawing { spoken, .. } { assert spoken == .Says { text: "Kilometres walked: Mon 4, Tue 7, Wed 3, Thu 8, Fri 5, Sat 11, Sun 9" } }
+    assert chart(plasma.Language.english()) is .Drawing { .. }
+    if chart(plasma.Language.english()) is .Drawing { spoken, .. } { assert spoken == .Says { text: "Kilometres walked: Mon 4, Tue 7, Wed 3, Thu 8, Fri 5, Sat 11, Sun 9" } }
 }
 
 test "slow work says how far it is, can be stopped, and starts afresh" {
@@ -197,42 +213,45 @@ pub fn take(mut m: Model, files: Vec<str>) -> str {
     }
     if not.is_empty() { return "" }
     let all: str = ""
+    let t = m.language.clone()
     for i in 0..not.len() { all.push("${if i == 0 { "" } else { ", " }}${not[i]}") }
-    if not.len() == 1 { "$all isn't a picture or a video." } else { "These aren't pictures or videos: $all." }
+    if not.len() == 1 { t.with("%1 isn't a picture or a video.", all) } else { t.with("These aren't pictures or videos: %1.", all) }
 }
 
 /// Files that somebody gives the app, and what each shows.
 fn files(m: Model, mut s: plasma.Screen) {
-    s.subtitle = if m.given.is_empty() { "Yours to give" } else { "${m.given.len()} given" }
-    s.body.push(.Group { title: "Give It Files", items: [
-        plasma.text("Pictures and videos, from wherever they are.", .Body)
-        .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Add Files", plasma.Msg { kind: CHOOSE }) }] }
-        plasma.note("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it.")
+    let t = m.language.clone()
+    s.subtitle = if m.given.is_empty() { t.said("Yours to give") } else { t.with("%1 given", "${m.given.len()}") }
+    s.body.push(.Group { title: t.said("Give It Files"), items: [
+        plasma.text(t.said("Pictures and videos, from wherever they are."), .Body)
+        .Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Add Files"), plasma.Msg { kind: CHOOSE }) }] }
+        plasma.note(t.said("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it."))
     ] })
     if m.films { s.body.push(filming(m)) }
     for f in m.given {
         let what = plasma.Spoken.Says { text: called(f) }
         s.body.push(.Group { title: called(f), items: [if is_video(f) { plasma.View.Video { file: f.clone(), spoken: what } } else { plasma.View.Picture { file: f.clone(), spoken: what } }] })
     }
-    if m.refused != "" { s.alert = .Some(plasma.Alert.tells("Some files can't be shown", m.refused, plasma.Msg { kind: READ })) }
+    if m.refused != "" { s.alert = .Some(plasma.Alert.tells(t.said("Some files can't be shown"), m.refused, plasma.Msg { kind: READ })) }
 }
 
 /// Recording part of the screen, which the app does where it is drawn.
 fn filming(m: Model) -> plasma.View {
+    let t = m.language.clone()
     let items: Vec<plasma.View> = []
     if m.filming is .Some(n) {
-        items.push(.Progress { label: "Recording part of the screen", part: .None, reads: "$n s" })
-        items.push(.Press { button: plasma.Button.new("Stop", plasma.Msg { kind: END }) })
+        items.push(.Progress { label: t.said("Recording part of the screen"), part: .None, reads: t.with("%1 s", "$n") })
+        items.push(.Press { button: plasma.Button.new(t.said("Stop"), plasma.Msg { kind: END }) })
     } else {
-        items.push(plasma.text("Drag over any part of the screen to make a video of it.", .Body))
-        items.push(.Press { button: plasma.Button.new("Record Part of Screen", plasma.Msg { kind: RECORD }) })
+        items.push(plasma.text(t.said("Drag over any part of the screen to make a video of it."), .Body))
+        items.push(.Press { button: plasma.Button.new(t.said("Record Part of Screen"), plasma.Msg { kind: RECORD }) })
     }
     if m.shut {
-        items.push(plasma.note("macOS has to allow this app to record the screen first."))
-        items.push(.Press { button: plasma.Button.new("Open System Settings", plasma.Msg { kind: ALLOW }) })
+        items.push(plasma.note(t.said("macOS has to allow this app to record the screen first.")))
+        items.push(.Press { button: plasma.Button.new(t.said("Open System Settings"), plasma.Msg { kind: ALLOW }) })
     }
     if m.film != "" { items.push(plasma.note(m.film)) }
-    .Group { title: "Record the Screen", items }
+    .Group { title: t.said("Record the Screen"), items }
 }
 
 test "a recording of the screen says how long it is, and can be stopped" {
@@ -244,6 +263,11 @@ test "a recording of the screen says how long it is, and can be stopped" {
     m.filming = .None
     m.shut = true
     assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Open System Settings")
+    // All of it is in Arabic too.
+    let said = ["Record the Screen", "Recording part of the screen", "%1 s", "Stop", "Drag over any part of the screen to make a video of it.", "Record Part of Screen", "macOS has to allow this app to record the screen first.", "Open System Settings", "It was stopped near its greatest size.", "It ended early: %1", "It is below.", "Nothing was recorded: %1"]
+    let words: Vec<str> = []
+    for w in said { words.push(w.clone()) }
+    assert language("ar").missing(words).is_empty()
 }
 
 test "files are taken once, and what can't be shown is said" {

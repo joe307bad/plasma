@@ -20,7 +20,7 @@ fn styled(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -
         let how = make(c"NSMutableDictionary")
         let plain = !w.bold && !w.italic && !w.code && !heavy
         Kit.put(how, if plain { base } else { face(points, if w.bold { BOLD } else if heavy { SEMIBOLD } else { 0.0 }, w.italic, w.code) }, str_of("NSFont"))
-        Kit.put(how, color(tone), str_of("NSColor"))
+        Kit.put(how, ink(tone), str_of("NSColor"))
         if w.strike { Kit.put(how, Kit.decimal(class(c"NSNumber"), 1.0), str_of("NSStrikethrough")) }
         if w.code { Kit.put(how, Kit.color_fill(class(c"NSColor")), str_of("NSBackgroundColor")) }
         if w.link != "" { if Kit.url_of(class(c"NSURL"), str_of(w.link)) is .Some(u) { Kit.put(how, u, str_of("NSLink")) } }
@@ -43,7 +43,7 @@ fn rich(all: Vec<plasma.Words>, style: plasma.TextStyle, tone: plasma.Color) -> 
     // does both, but doesn't know how high it has to be: so the label, unseen, holds the place of one.
     Kit.set_alpha(l, 0.0)
     Kit.set_selectable(l, false)
-    Kit.set_is_spoken(l, false)
+    hush(l)
     let all_of_it = make(c"NSView")
     hold(all_of_it, l, 0.0)
     let t = make(c"NSTextView")
@@ -88,10 +88,10 @@ fn item(level: u64, mark: plasma.Sign, all: Vec<plasma.Words>) -> Obj needs { Ki
     for w in all { if w.link != "" { leads = true } }
     Kit.set_alignment(row, if leads { 3 } else { FIRST_LINE })
     Kit.set_spacing(row, 6.0)
-    Kit.set_insets(row, Insets { top: 0.0, left: 4.0 + 20.0 * level.to_f64(), bottom: 0.0, right: 0.0 })
+    Kit.set_insets(row, sides(0.0, 4.0 + 20.0 * level.to_f64(), 0.0, 0.0))
     let sign = match mark {
         .Box { done } => {
-            let i = Kit.image_view(class(c"NSImageView"), Kit.symbol(class(c"NSImage"), str_of(if done { "checkmark.square.fill" } else { "square" }), .Some(str_of(if done { "Done" } else { "To do" }))) ?? make(c"NSImage"))
+            let i = Kit.image_view(class(c"NSImageView"), Kit.symbol(class(c"NSImage"), str_of(if done { "checkmark.square.fill" } else { "square" }), .Some(str_of(own(if done { "Done" } else { "To do" })))) ?? make(c"NSImage"))
             Kit.set_tint(i, color(if done { .Accent } else { .Secondary }))
             i
         }

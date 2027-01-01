@@ -110,13 +110,23 @@ class Phone(App):
 class Mac(App):
     wide = 700
 
-    def __init__(self, program, *options, **env):
+    def __init__(self, program, *options, takes=False, **env):
+        """With `takes`, it is told what to do on its standard input."""
         os.makedirs(SHOTS, exist_ok=True)
-        self.log = os.path.join(TARGET, 'mac-said.log')
-        self.p = subprocess.Popen([program, *options], stderr=open(self.log, 'w'), stdout=subprocess.DEVNULL, env={**os.environ, 'PLASMA_BEHIND': '1', **env})
+        self.log = os.path.join(TARGET, 'mac-said-%d.log' % os.getpid() if takes else 'mac-said.log')
+        self.p = subprocess.Popen([program, *options], stdin=subprocess.PIPE if takes else None, stderr=open(self.log, 'w'), stdout=subprocess.DEVNULL, env={**os.environ, 'PLASMA_BEHIND': '1', **env})
 
     def picture(self, path):
-        until('a window', lambda: subprocess.run([sys.executable, os.path.join(HERE, 'photograph.py'), str(self.p.pid), path], capture_output=True).returncode == 0, 30)
+        said = []
+
+        def taken():
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'photograph.py'), str(self.p.pid), path], capture_output=True, text=True)
+            said.append(r.stderr.strip()[-300:] or 'the app ended' if self.p.poll() is not None else r.stderr.strip()[-300:])
+            return r.returncode == 0
+        try:
+            until('a window', taken, 30)
+        except AssertionError as e:
+            raise AssertionError('%s: %s' % (e, said[-1]))
 
     def tell(self):
         self.p.send_signal(signal.SIGUSR1)

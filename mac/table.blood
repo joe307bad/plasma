@@ -17,10 +17,13 @@ const CELL_GAP: f64 = 4.0
 /// What stays when the table gets wider: a view's right edge (it grows), or its distance from it.
 const GROWS: u64 = 2
 const AT_END: u64 = 1
+const AT_START: u64 = 4
 
+/// Puts `v` in `parent` at a frame from where a line starts: in an app from right to left that is the right.
 fn put(parent: Obj, v: Obj, at: Rect, how: u64) needs { Kit } {
-    Kit.set_frame(v, at)
-    Kit.set_resizing(v, how)
+    let turned = is_mirrored()
+    Kit.set_frame(v, if turned { Rect { x: Kit.bounds(parent).width - at.x - at.width, y: at.y, width: at.width, height: at.height } } else { at })
+    Kit.set_resizing(v, if turned && how == AT_END { AT_START } else { how })
     Kit.add_view(parent, v)
 }
 
@@ -68,13 +71,13 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pr
     let n = l.cells.len()
     let room = column_at(0, n, width) - 2.0 * CELL_GAP
     put(row, draw(.Divider, mut p), Rect { x: 0.0, y: 0.0, width, height: 1.0 }, GROWS)
-    let b = plasma.Button.new(if l.title == "" { "More" } else { l.title }, l.message)
+    let b = plasma.Button.new(if l.title == "" { own_name("More") } else { l.title }, l.message)
     let name = borderless(c"PlasmaLink", "")
     Kit.set_title(name, str_of(b.title()))
     Kit.set_tint(name, color(.Label))
     Kit.set_font(name, font(.Headline))
     Kit.set_break(name, 4)
-    Kit.set_text_alignment(name, 0)
+    Kit.set_text_alignment(name, 4)
     wire(name, b, mut p)
     let menu = offer(l.acts, name, mut p)
     if menu is .Some(m) { Kit.set_context(row, m) }
