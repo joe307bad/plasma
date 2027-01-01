@@ -1,6 +1,7 @@
 #!/bin/sh
 # Wraps a Mac program in a sandboxed app bundle. Run on a Mac with Xcode 26.
 # usage: bundle.sh PROGRAM NAME IDENTIFIER VERSION BUILD FOLDER OUT_DIR ICON.png [FILE...]
+# PLASMA_LANGUAGES in the environment is every language the app has beside English, such as "ar de".
 # FOLDER is the one folder in the person's home that the app may use, such as .myapp.
 set -eu
 program=$1 name=$2 id=$3 version=$4 build=$5 folder=$6 out=$7 icon=$8; shift 8
@@ -19,11 +20,12 @@ xcrun actool "$work/Assets.xcassets" --compile "$app/Contents/Resources" --platf
   --app-icon AppIcon --output-partial-info-plist "$work/icon.plist" >/dev/null
 sdk=$(xcrun --sdk macosx --show-sdk-version); sdk_build=$(xcrun --sdk macosx --show-sdk-build-version)
 xcode=$(xcodebuild -version | awk '/^Xcode/{split($2,v,"."); printf "%02d%d%d", v[1], v[2], v[3]}'); xcode_build=$(xcodebuild -version | awk '/Build version/{print $3}')
+languages="<string>en</string>"; for l in ${PLASMA_LANGUAGES:-}; do languages="$languages<string>$l</string>"; done
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array>$languages</array><key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundleName</key><string>$name</string><key>CFBundleDisplayName</key><string>$name</string><key>CFBundleExecutable</key><string>$name</string>
 <key>CFBundleIdentifier</key><string>$id</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$build</string>

@@ -7,6 +7,7 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
+            "_Block_copy", "defaultCenter", "addObserver:selector:name:object:", "CFRunLoopGetMain", "CFRunLoopObserverCreate", "CFRunLoopAddObserver", "accessibilityDisplayShouldIncreaseContrast", "dataWithBytes:length:", "bytes", "colorWithName:dynamicProvider:", "setPlaceholderAttributedString:", "name", "colorUsingColorSpace:", "sRGBColorSpace", "redComponent", "greenComponent", "blueComponent", "colorWithSRGBRed:green:blue:alpha:", "userInterfaceLayoutDirection", "preferredLocalizations", "firstObject",
             "registerForDraggedTypes:", "path", "imageRepWithData:", "representationUsingType:properties:", "writeToFile:atomically:", "openPanel", "setAllowsMultipleSelection:", "typeWithIdentifier:", "setAllowedContentTypes:", "runModal", "URLs", "draggingPasteboard", "arrayWithObject:", "readObjectsForClasses:options:", "isFileURL", "dataForType:",
             "CGPathCreateWithEllipseInRect", "CGPathRelease", "setPath:", "setLineWidth:", "setStrokeColor:", "setStrokeEnd:", "setLineCap:", "setBeginTime:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:",
             "objc_*", "class_addMethod", "sel_registerName", "plasma_*", "NS*", "@indirect",

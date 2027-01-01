@@ -1,0 +1,47 @@
+/// Colours that text can be read in. Apple's own secondary grey is 3.9 to 1 on a light page, and its green 2.2, where its
+/// guidelines ask for 4.5. So text in a colour that means something is that colour made darker, or in Dark Mode lighter,
+/// until it stands out enough from every ground that Plasma puts text on.
+namespace plasma
+
+/// How light a colour is to the eye, from 0 to 1, as WCAG counts it. Each part is from 0 to 1, in sRGB.
+pub fn lightness(r: f64, g: f64, b: f64) -> f64 {
+    let sum: f64 = 0.0
+    let parts: Vec<(f64, f64)> = [(r, 0.2126), (g, 0.7152), (b, 0.0722)]
+    for (v, much) in parts { sum += much * (if v <= 0.04045 { v / 12.92 } else { std.f64.pow((v + 0.055) / 1.055, 2.4) }) }
+    sum
+}
+/// The contrast of two lightnesses: 1 when they are alike, 21 between black and white.
+pub fn contrast(a: f64, b: f64) -> f64 { (std.num.max(a, b) + 0.05) / (std.num.min(a, b) + 0.05) }
+
+/// The least contrast of text, and of text for somebody who asks for more.
+pub const READABLE: f64 = 4.5
+pub const STRONG: f64 = 8.0
+/// The ground text stands out from least: the darkest there is in a light app, and the lightest in a dark one.
+const LIGHT_GROUND: f64 = 0.925
+const DARK_GROUND: f64 = 0.21
+
+/// `r`, `g` and `b` for text. `strong` is for somebody who increased the contrast.
+pub fn ink(r: f64, g: f64, b: f64, dark: bool, strong: bool) -> (f64, f64, f64) {
+    let side = if dark { DARK_GROUND } else { LIGHT_GROUND }
+    let ground = lightness(side, side, side)
+    let to: f64 = if dark { 1.0 } else { 0.0 }
+    // A little over, for what rounding to 255 steps takes away.
+    let wanted = (if strong { STRONG } else { READABLE }) + 0.1
+    for i in 0..50 {
+        let part = i.to_f64() / 50.0
+        let out = (r + (to - r) * part, g + (to - g) * part, b + (to - b) * part)
+        if contrast(lightness(out.0, out.1, out.2), ground) >= wanted { return out }
+    }
+    (to, to, to)
+}
+
+test "text in any colour stands out from every ground" {
+    let colors: Vec<(f64, f64, f64)> = [(0.5, 0.5, 0.5), (0.2, 0.78, 0.35), (1.0, 0.8, 0.0), (0.0, 0.48, 1.0), (0.6, 0.24, 0.6), (1.0, 1.0, 1.0), (0.0, 0.0, 0.0)]
+    let (darks, lights): (Vec<f64>, Vec<f64>) = ([0.0, 0.12, 0.21], [1.0, 0.97, 0.925])
+    for dark in [false, true] { for strong in [false, true] { for c in colors {
+        let (r, g, b) = ink(c.0, c.1, c.2, dark, strong)
+        for side in (if dark { darks.clone() } else { lights.clone() }) { assert contrast(lightness(r, g, b), lightness(side, side, side)) >= (if strong { STRONG } else { READABLE }) }
+    } } }
+    // One that stands out already stays as it is.
+    assert ink(0.0, 0.0, 0.4, false, false) == (0.0, 0.0, 0.4) && contrast(1.0, 0.0) > 20.9
+}

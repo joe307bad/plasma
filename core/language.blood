@@ -1,0 +1,67 @@
+/// What language a screen is in, and the words Plasma itself puts on it.
+namespace plasma
+
+/// A language and its words: a table with a line for each, `English = translation`, as an app keeps in a file of
+/// its own. An app looks its own words up in it with `said`, and gives it to each screen, so that Plasma says its own
+/// words, such as Back and Cancel, in the same language. What isn't in the table stays as it is.
+/// Which way a screen runs is the system's to decide, from the languages the app's bundle says it has.
+@derive(Eq, Show)
+pub struct Language { pub code: str, priv table: str }
+
+/// `table`'s lines without an ` = ` say nothing, such as headings. `\n` in one is a new line.
+pub fn Language.new(code: str, table: str) -> Language { Language { code: code.clone(), table: "\n$table\n" } }
+/// Its table, and a language from one: how a renderer keeps it.
+pub fn Language.table(l: Language) -> str { l.table.clone() }
+pub fn Language.english() -> Language { Language { code: "en", table: "" } }
+
+/// `text` in this language.
+pub fn Language.said(l: Language, text: str) -> str {
+    if l.table == "" || text == "" { return text.clone() }
+    let key = "\n${text.replace("\n", "\\n")} = "
+    let at = (l.table.find(key) ?? return text.clone()) + key.len()
+    let rest = l.table[at..]
+    rest[..(rest.find("\n") ?? rest.len())].trim().replace("\\n", "\n")
+}
+
+/// The same for a sentence with words of its own in it: `%1` and `%2` are where they go, which another language may
+/// have elsewhere.
+pub fn Language.with(l: Language, text: str, first: str, second: str = "") -> str {
+    // Apart first, so a `%2` in what goes in for `%1` stays what it is.
+    let out: str = ""
+    let parts = l.said(text).split("%1")
+    for i in 0..parts.len() { if i > 0 { out.push(first) }; out.push(parts[i].replace("%2", second)) }
+    out
+}
+
+/// Every word of Plasma's own, for an app that translates them: the audit asks for each that is missing.
+pub fn own_words() -> Vec<str> {
+    let out: Vec<str> = []
+    for t in [
+        "Back", "Forward", "View", "Places", "Go", "Actions", "Sections", "Edit", "Window", "About %1", "Hide %1", "Quit %1", "Show %1"
+        "Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Close", "Minimize", "Cancel", "Dismiss", "Dismiss Message"
+        "Edit %1", "Change %1", "Go to %1", "Open %1", "Show This %1", "Showing this %1", "Increase", "Decrease", "Reverse Order"
+        "%1, open", "%1, closed", "%1, on", "%1: %2, on", "%1: %2, off", "%1: %2, ascending", "%1: %2, descending", "oldest first", "newest first"
+        "%1 of %2", "%1, which isn't here yet", "A picture that isn't here yet", "A video that isn't here yet", "A video", "Play %1", "%1, to watch on a Mac"
+        "Done", "Failed", "To do", "Open", "Parts", "More", "Nothing to show", "Autosaved: %1", "lines: %1", "words: %1"
+    ] { out.push(t.clone()) }
+    for g in toolbar() { for t in g { if !out.contains(t.name) { out.push(t.name.clone()) } } }
+    for t in more_tools() { if !out.contains(t.name) { out.push(t.name.clone()) } }
+    out
+}
+
+/// What of `words` this language has no line for.
+pub fn Language.missing(l: Language, words: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    if l.code == "en" { return out }
+    for w in words { if !l.table.contains("\n${w.replace("\n", "\\n")} = ") && !out.contains(w) { out.push(w.clone()) } }
+    out
+}
+
+test "a language says what is in its table, and puts words where it has them" {
+    let l = Language.new("de", "Words\nBack = Zurück\n%1 of %2 = von %2 sind es %1\nTwo\\nlines = Zwei\\nZeilen\nEdit %1 = %1 bearbeiten")
+    assert l.said("Back") == "Zurück" && l.said("Forward") == "Forward" && l.said("Words") == "Words"
+    assert l.said("Two\nlines") == "Zwei\nZeilen"
+    assert l.with("%1 of %2", "3", "10") == "von 10 sind es 3" && l.with("Edit %1", "%2 Notes") == "%2 Notes bearbeiten"
+    assert Language.english().with("%1 of %2", "3", "10") == "3 of 10" && Language.english().missing(own_words()).is_empty()
+    assert l.missing(["Back", "Forward", "Forward"]) == ["Forward"]
+}

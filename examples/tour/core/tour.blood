@@ -60,7 +60,15 @@ pub struct Model {
     /// The files that somebody gave, by path, and what is said of those it can't show; empty is nothing.
     pub given: Vec<str> = []
     pub refused: str = ""
+    /// What everything it shows is in.
+    pub language: plasma.Language = plasma.Language.english()
 }
+
+/// The tour's words in the language somebody wants: Arabic, or else English.
+pub fn language(code: str) -> plasma.Language { if code == "ar" || code.starts_with("ar-") { plasma.Language.new("ar", ARABIC) } else { plasma.Language.english() } }
+
+/// What the editor begins with, in that language.
+pub fn sample(t: plasma.Language) -> str { t.said(WRITING) }
 
 /// What the form is about.
 @derive(Eq, Show)
@@ -276,7 +284,7 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         INVITE => { m.inviting = true; m.role = 0; m.guest = "" }
         ROLE => if msg.arg < ROLES.len() { m.role = msg.arg }
         INVITED => if m.guest == "" { m.alert = 3 } else {
-            m.guests.push("${m.guest}, ${ROLES[m.role].lower()}")
+            m.guests.push("${m.guest}, ${m.language.said(ROLES[m.role]).lower()}")
             m.inviting = false
         }
         NOT_NOW => m.inviting = false
@@ -290,7 +298,7 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
 pub fn greet(mut m: Model, typed: str) { m.name = typed.trim().clone() }
 
 /// The fields to read when `msg` arrives, by name. Reading them is the work of where the app is
-/// drawn, which hands each to `give`.
+/// drawn, which hands each to `give`. The field on the screen has this name in the model's language.
 pub fn reads(msg: plasma.Msg) -> Vec<str> { match msg.kind { SAVE => ["Title", "Place", "Notes"], INVITED => ["Name"], _ => [] } }
 pub fn give(mut m: Model, field: str, typed: str) {
     match field {
@@ -303,13 +311,15 @@ pub fn give(mut m: Model, field: str, typed: str) {
 }
 
 /// The app's two main views: a tab bar on an iPhone, a switch in the toolbar on a Mac.
-fn tabs(mut s: plasma.Screen, tab: u64) {
+fn tabs(t: plasma.Language, mut s: plasma.Screen, tab: u64) {
+    s.language = t.clone()
     // Settings is only its gear in a Mac's switch.
-    s.tabs = [plasma.Tab { title: "Tour", symbol: .Leaf, message: plasma.Msg { kind: TAB, arg: 0 } }, plasma.Tab { title: "Settings", symbol: .Gear, message: plasma.Msg { kind: TAB, arg: 1 }, compact: true }]
+    s.tabs = [plasma.Tab { title: t.said("Tour"), symbol: .Leaf, message: plasma.Msg { kind: TAB, arg: 0 } }, plasma.Tab { title: t.said("Settings"), symbol: .Gear, message: plasma.Msg { kind: TAB, arg: 1 }, compact: true }]
     s.tab = tab
 }
 
 pub fn draw(m: Model) -> plasma.Screen {
+    let t = m.language.clone()
     let s = screen(m)
     s.toast = toast(m)
     // A count that has begun and isn't done goes on wherever the person is.
@@ -317,80 +327,84 @@ pub fn draw(m: Model) -> plasma.Screen {
     // The same on every screen, or going somewhere else would stop it.
     if m.working {
         s.work = .Some(plasma.Msg { kind: WORK, arg: m.runs })
-        s.live = .Some(plasma.Live { title: "Counting Primes", message: if s.title == "Waiting" { .None } else { .Some(plasma.Msg { kind: GO, arg: 7 }) } })
+        s.live = .Some(plasma.Live { title: t.said("Counting Primes"), message: if m.place == 7 && m.tab == 0 { .None } else { .Some(plasma.Msg { kind: GO, arg: 7 }) } })
         return s
     }
-    s.live = .Some(plasma.Live { title: if counting { "Counting" } else { "Not Counting" }, message: if s.title == "Controls" { .None } else { .Some(plasma.Msg { kind: GO, arg: 1 }) }, on: counting })
+    s.live = .Some(plasma.Live { title: if counting { t.said("Counting") } else { t.said("Not Counting") }, message: if m.place == 1 && m.tab == 0 { .None } else { .Some(plasma.Msg { kind: GO, arg: 1 }) }, on: counting })
     s
 }
 
 /// The pretend sync's toast, which floats over whichever screen shows.
 fn toast(m: Model) -> Option<plasma.Toast> {
+    let t = m.language.clone()
     match m.toast {
-        1 => .Some(.Working { text: "Syncing your tasks", start: plasma.Msg { kind: SYNCED } })
-        2 => .Some(.Done { text: "Synced ${m.done.len()} tasks", hide: plasma.Msg { kind: HIDE } })
-        3 => .Some(.Failed { text: "Couldn't sync: the server didn't answer", dismiss: plasma.Msg { kind: HIDE } })
+        1 => .Some(.Working { text: t.said("Syncing your tasks"), start: plasma.Msg { kind: SYNCED } })
+        2 => .Some(.Done { text: t.with("Synced %1 tasks", "${m.done.len()}"), hide: plasma.Msg { kind: HIDE } })
+        3 => .Some(.Failed { text: t.said("Couldn't sync: the server didn't answer"), dismiss: plasma.Msg { kind: HIDE } })
         _ => .None
     }
 }
 
 fn screen(m: Model) -> plasma.Screen {
+    let t = m.language.clone()
     if m.tab == 1 { return settings(m) }
     // The one primary action belongs to the screen where it matters.
-    let primary = if m.place == FORM { plasma.Primary.action(plasma.Button.icon(.Check, "Save", plasma.Msg { kind: SAVE })) } else if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, "Add One", plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
-    let s = plasma.Screen.new(PLACES[m.place], primary)
-    tabs(mut s, 0)
+    let primary = if m.place == FORM { plasma.Primary.action(plasma.Button.icon(.Check, t.said("Save"), plasma.Msg { kind: SAVE })) } else if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, t.said("Add One"), plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
+    let s = plasma.Screen.new(t.said(PLACES[m.place]), primary)
+    tabs(t, mut s, 0)
     let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket, plasma.Symbol.Document, plasma.Symbol.Photo]
-    for i in 0..PLACES.len() { s.places.push(plasma.Place { title: PLACES[i].clone(), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
+    for i in 0..PLACES.len() { s.places.push(plasma.Place { title: t.said(PLACES[i]), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
     match m.place {
-        0 => welcome(mut s)
+        0 => welcome(t, mut s)
         1 => controls(m, mut s)
         2 => table(m, mut s)
         3 => sections(m, mut s)
         4 => list(m, mut s)
         5 => pictures(m, mut s)
-        6 => drawing(mut s)
+        6 => drawing(t, mut s)
         7 => waiting(m, mut s)
         FORM => form(m, mut s)
         FILES => files(m, mut s)
-        _ => { s.subtitle = "Markdown, as EasyMDE has it"; s.body.push(.Editor { label: "Notes", value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }) }) }
+        _ => { s.subtitle = t.said("Markdown, as EasyMDE has it"); s.body.push(.Editor { label: t.said("Notes"), value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }) }) }
     }
     s
 }
 
-fn welcome(mut s: plasma.Screen) {
-    s.subtitle = "One description, Apple's own controls"
-    s.body.push(plasma.markdown("A Plasma app describes each screen as data. Plasma draws it with AppKit on a Mac and UIKit on an iPhone, so it looks and behaves like the system around it.\n\n## What comes with it\n\n- Liquid Glass, dark mode and Dynamic Type\n- VoiceOver names on everything\n- Rules from Apple's guidelines,\n  checked as it compiles\n\nPick a place in the sidebar to see each part."))
+fn welcome(t: plasma.Language, mut s: plasma.Screen) {
+    s.subtitle = t.said("One description, Apple's own controls")
+    s.body.push(plasma.markdown(t.said("A Plasma app describes each screen as data. Plasma draws it with AppKit on a Mac and UIKit on an iPhone, so it looks and behaves like the system around it.\n\n## What comes with it\n\n- Liquid Glass, dark mode and Dynamic Type\n- VoiceOver names on everything\n- Rules from Apple's guidelines,\n  checked as it compiles\n\nPick a place in the sidebar to see each part.")))
 }
 
 fn controls(m: Model, mut s: plasma.Screen) {
-    s.subtitle = "Buttons, a stepper and a field"
-    s.tools.push(plasma.Button.icon(.Refresh, "Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0))
-    s.body.push(.Group { title: "Counter", items: [
+    let t = m.language.clone()
+    s.subtitle = t.said("Buttons, a stepper and a field")
+    s.tools.push(plasma.Button.icon(.Refresh, t.said("Reset"), plasma.Msg { kind: RESET }).enabled_if(m.count > 0))
+    s.body.push(.Group { title: t.said("Counter"), items: [
         plasma.text("${m.count}", .LargeTitle)
-        .Stepper { label: "Count", value: m.count, least: 0, most: m.goal, reads: "${m.count} of ${m.goal}", message: plasma.Msg { kind: COUNT } }
-        .Meter { label: "Towards ${m.goal}", value: m.count.to_f64(), most: m.goal.to_f64(), reads: "${m.count} of ${m.goal}", color: if m.count == m.goal { .Good } else { .Accent } }
-        .Row { space: .Regular, items: [.Press { button: plasma.Button.new("Reset", plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }] }
+        .Stepper { label: t.said("Count"), value: m.count, least: 0, most: m.goal, reads: t.with("%1 of %2", "${m.count}", "${m.goal}"), message: plasma.Msg { kind: COUNT } }
+        .Meter { label: t.with("Towards %1", "${m.goal}"), value: m.count.to_f64(), most: m.goal.to_f64(), reads: t.with("%1 of %2", "${m.count}", "${m.goal}"), color: if m.count == m.goal { .Good } else { .Accent } }
+        .Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Reset"), plasma.Msg { kind: RESET }).enabled_if(m.count > 0) }] }
     ] })
-    s.body.push(.Group { title: "Greeting", items: [
-        .Field { label: "Your Name", value: m.name.clone(), hint: "Ada" }
-        .Press { button: plasma.Button.new("Greet", plasma.Msg { kind: GREET }) }
-        plasma.note(if m.name == "" { "Nobody greeted yet" } else { "Hello, ${m.name}!" })
+    s.body.push(.Group { title: t.said("Greeting"), items: [
+        .Field { label: t.said("Your Name"), value: m.name.clone(), hint: t.said("Ada") }
+        .Press { button: plasma.Button.new(t.said("Greet"), plasma.Msg { kind: GREET }) }
+        plasma.note(if m.name == "" { t.said("Nobody greeted yet") } else { t.with("Hello, %1!", m.name) })
     ] })
 }
 
 fn table(m: Model, mut s: plasma.Screen) {
+    let t = m.language.clone()
     let left: u64 = 0
     for d in m.done { if !d { left += 1 } }
-    s.subtitle = "$left of ${m.done.len()} left"
-    s.tools.push(plasma.Button.icon(.Check, "Mark All Done", plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0))
-    s.tools.push(plasma.Button.icon(.Cycle, "Sync", plasma.Msg { kind: SYNC }).enabled_if(m.toast != 1))
-    s.body.push(.Segments { label: "Show", options: [FILTERS[0].clone(), FILTERS[1].clone(), FILTERS[2].clone()], chosen: m.filter, message: plasma.Msg { kind: FILTER } })
+    s.subtitle = t.with("%1 of %2 left", "$left", "${m.done.len()}")
+    s.tools.push(plasma.Button.icon(.Check, t.said("Mark All Done"), plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0))
+    s.tools.push(plasma.Button.icon(.Cycle, t.said("Sync"), plasma.Msg { kind: SYNC }).enabled_if(m.toast != 1))
+    s.body.push(.Segments { label: t.said("Show"), options: [t.said(FILTERS[0]), t.said(FILTERS[1]), t.said(FILTERS[2])], chosen: m.filter, message: plasma.Msg { kind: FILTER } })
     // The sort, on one line like links: pressing the one in use turns it round.
-    s.body.push(.Links { label: "Tasks", items: [
-        plasma.Toggle { title: "Number", on: true, caret: .Some(!m.turned), lead: "Sort by", message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
-        plasma.Toggle { title: "Hide Tasks", on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
+    s.body.push(.Links { label: t.said("Tasks"), items: [
+        plasma.Toggle { title: t.said("Number"), on: true, caret: .Some(!m.turned), lead: t.said("Sort by"), message: plasma.Msg { kind: TURN, arg: if m.turned { 0 } else { 1 } } }
+        plasma.Toggle { title: t.said("Hide Tasks"), on: m.folded, apart: true, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } } }
     ] })
     let next = TASKS.len()
     for i in 0..TASKS.len() { if !m.done[i] { next = i; break } }
@@ -403,24 +417,25 @@ fn table(m: Model, mut s: plasma.Screen) {
             let yes = m.done[i] || j == 0
             // The first task that isn't done is being worked on.
             let busy = !yes && next == i
-            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { "done" } else if busy { "not yet, in progress" } else { "not yet" }, busy, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }), own: j == 1 })
+            cells.push(.Dot { color: if yes { .Good } else { .Pending }, spoken: if yes { t.said("done") } else if busy { t.said("not yet, in progress") } else { t.said("not yet") }, busy, message: .Some(plasma.Msg { kind: TOGGLE, arg: i }), own: j == 1 })
         }
-        cells.push(.Words { text: if m.done[i] { "Done" } else { "" } })
-        lines.push(plasma.Line { title: TASKS[i].clone(), note: "Task ${i + 1}", cells, message: plasma.Msg { kind: TOGGLE, arg: i }, acts: [plasma.Act { title: "Done", on: m.done[i], message: plasma.Msg { kind: TOGGLE, arg: i } }] })
+        cells.push(.Words { text: if m.done[i] { t.said("Done") } else { "" } })
+        lines.push(plasma.Line { title: t.said(TASKS[i]), note: t.with("Task %1", "${i + 1}"), cells, message: plasma.Msg { kind: TOGGLE, arg: i }, acts: [plasma.Act { title: t.said("Done"), on: m.done[i], message: plasma.Msg { kind: TOGGLE, arg: i } }] })
     }
-    s.body.push(.Fold { title: "Tasks", note: "$left left", open: !m.folded, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } }, items: [.Table { first: "Task", columns: [plasma.Column { title: "W", about: "Written" }, plasma.Column { title: "C", about: "Checked" }, plasma.Column { title: "State" }], lines }] })
-    s.body.push(plasma.note("Press a task to mark it done, or click it with the right button. On an iPhone, drag it to the left."))
+    s.body.push(.Fold { title: t.said("Tasks"), note: t.with("%1 left", "$left"), open: !m.folded, message: plasma.Msg { kind: FOLD, arg: if m.folded { 0 } else { 1 } }, items: [.Table { first: t.said("Task"), columns: [plasma.Column { title: t.said("W"), about: t.said("Written") }, plasma.Column { title: t.said("C"), about: t.said("Checked") }, plasma.Column { title: t.said("State") }], lines }] })
+    s.body.push(plasma.note(t.said("Press a task to mark it done, or click it with the right button. On an iPhone, drag it to the left.")))
 }
 
 fn sections(m: Model, mut s: plasma.Screen) {
-    s.subtitle = "A page in parts"
-    let names = ["Overview", "Details", "Notes"]
+    let t = m.language.clone()
+    s.subtitle = t.said("A page in parts")
+    let names: Vec<str> = [t.said("Overview"), t.said("Details"), t.said("Notes")]
     let parts: Vec<plasma.Part> = []
     for i in 0..names.len() { parts.push(plasma.Part { title: names[i].clone(), message: plasma.Msg { kind: PART, arg: i } }) }
     let body: Vec<plasma.View> = match m.part {
-        0 => [plasma.text("Sections split a long page into parts. A Mac lists them down the side; an iPhone puts them above, as segments.", .Body)]
-        1 => [.Steps { items: [plasma.Step { title: "Described", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Drawn", symbol: .Check, color: .Good, state: "done" }, plasma.Step { title: "Shipped", symbol: .Circle, color: .Secondary, state: "next" }] }]
-        _ => [plasma.markdown("1. An iPhone puts the parts above\n2. A Mac puts them beside")]
+        0 => [plasma.text(t.said("Sections split a long page into parts. A Mac lists them down the side; an iPhone puts them above, as segments."), .Body)]
+        1 => [.Steps { items: [plasma.Step { title: t.said("Described"), symbol: .Check, color: .Good, state: t.said("done") }, plasma.Step { title: t.said("Drawn"), symbol: .Check, color: .Good, state: t.said("done") }, plasma.Step { title: t.said("Shipped"), symbol: .Circle, color: .Secondary, state: t.said("next") }] }]
+        _ => [plasma.markdown(t.said("1. An iPhone puts the parts above\n2. A Mac puts them beside"))]
     }
     s.body.push(.Sections { items: parts, chosen: m.part, body })
 }
@@ -428,60 +443,62 @@ fn sections(m: Model, mut s: plasma.Screen) {
 /// An event: several fields with room for notes, a switch, days and a menu, a sheet that invites
 /// somebody, and alerts for what is missing.
 fn form(m: Model, mut s: plasma.Screen) {
+    let t = m.language.clone()
     let e = m.event.clone()
-    s.subtitle = if m.saved_event { "Saved" } else { "Not saved yet" }
+    s.subtitle = if m.saved_event { t.said("Saved") } else { t.said("Not saved yet") }
     s.draft = m.draft
-    s.tools.push(plasma.Button.destructive("Clear", plasma.Msg { kind: CLEAR }, plasma.Confirmation.new("Clear the whole form?", "What you typed and chose is lost.", "Clear")))
-    s.body.push(.Group { title: "Event", items: [
-        .Field { label: "Title", value: e.title.clone(), hint: "Launch party", kind: .Words }
-        .Field { label: "Place", value: e.place.clone(), hint: "The roof", kind: .Words }
+    s.tools.push(plasma.Button.destructive(t.said("Clear"), plasma.Msg { kind: CLEAR }, plasma.Confirmation.new(t.said("Clear the whole form?"), t.said("What you typed and chose is lost."), t.said("Clear"))))
+    s.body.push(.Group { title: t.said("Event"), items: [
+        .Field { label: t.said("Title"), value: e.title.clone(), hint: t.said("Launch party"), kind: .Words }
+        .Field { label: t.said("Place"), value: e.place.clone(), hint: t.said("The roof"), kind: .Words }
     ] })
     let starts = plasma.Day.from_number(e.starts)
-    s.body.push(.Group { title: "When", items: [
-        .Switch { label: "All day", on: e.all_day, message: plasma.Msg { kind: ALL_DAY } }
-        .Date { label: "Starts", value: starts, message: plasma.Msg { kind: STARTS } }
-        .Date { label: "Ends", value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
-        .Menu { label: "Repeat", options: names(REPEATS[..]), chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
+    s.body.push(.Group { title: t.said("When"), items: [
+        .Switch { label: t.said("All day"), on: e.all_day, message: plasma.Msg { kind: ALL_DAY } }
+        .Date { label: t.said("Starts"), value: starts, message: plasma.Msg { kind: STARTS } }
+        .Date { label: t.said("Ends"), value: plasma.Day.from_number(e.ends), least: .Some(starts), message: plasma.Msg { kind: ENDS } }
+        .Menu { label: t.said("Repeat"), options: names(t, REPEATS[..]), chosen: e.repeat, message: plasma.Msg { kind: REPEAT } }
     ] })
-    s.body.push(.Group { title: "Details", items: [.Editor { label: "Notes", value: e.notes.clone() }] })
+    s.body.push(.Group { title: t.said("Details"), items: [.Editor { label: t.said("Notes"), value: e.notes.clone() }] })
     let who: Vec<plasma.View> = []
     for g in m.guests { who.push(plasma.text(g, .Body)) }
-    if who.is_empty() { who.push(plasma.note("Nobody invited yet")) }
-    who.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new("Add Guest", plasma.Msg { kind: INVITE }) }] })
-    s.body.push(.Group { title: "Guests", items: who })
+    if who.is_empty() { who.push(plasma.note(t.said("Nobody invited yet"))) }
+    who.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Add Guest"), plasma.Msg { kind: INVITE }) }] })
+    s.body.push(.Group { title: t.said("Guests"), items: who })
     if m.inviting {
-        s.sheet = .Some(plasma.Sheet.new("Add Guest", [
-            plasma.View.Field { label: "Name", value: "", hint: "Ada Lovelace", kind: .Name }
-            plasma.View.Field { label: "Email", value: "", hint: "ada@example.com", kind: .Email }
-            plasma.View.Menu { label: "Comes as", options: names(ROLES[..]), chosen: m.role, message: plasma.Msg { kind: ROLE } }
-        ], plasma.Button.new("Add", plasma.Msg { kind: INVITED }), plasma.Msg { kind: NOT_NOW }))
+        s.sheet = .Some(plasma.Sheet.new(t.said("Add Guest"), [
+            plasma.View.Field { label: t.said("Name"), value: "", hint: t.said("Ada Lovelace"), kind: .Name }
+            plasma.View.Field { label: t.said("Email"), value: "", hint: "ada@example.com", kind: .Email }
+            plasma.View.Menu { label: t.said("Comes as"), options: names(t, ROLES[..]), chosen: m.role, message: plasma.Msg { kind: ROLE } }
+        ], plasma.Button.new(t.said("Add"), plasma.Msg { kind: INVITED }), plasma.Msg { kind: NOT_NOW }))
     }
     let understood = plasma.Msg { kind: UNDERSTOOD }
     s.alert = match m.alert {
-        1 => .Some(plasma.Alert.tells("The event needs a title", "Everyone who is invited sees it.", understood))
-        2 => .Some(plasma.Alert.asks("Save without guests?", "Nobody is invited yet. You can add guests later.", plasma.Button.new("Save", plasma.Msg { kind: SAVE_ANYWAY }), understood))
-        3 => .Some(plasma.Alert.tells("The guest needs a name", "", understood))
+        1 => .Some(plasma.Alert.tells(t.said("The event needs a title"), t.said("Everyone who is invited sees it."), understood))
+        2 => .Some(plasma.Alert.asks(t.said("Save without guests?"), t.said("Nobody is invited yet. You can add guests later."), plasma.Button.new(t.said("Save"), plasma.Msg { kind: SAVE_ANYWAY }), understood))
+        3 => .Some(plasma.Alert.tells(t.said("The guest needs a name"), "", understood))
         _ => .None
     }
 }
-fn names(all: [str]) -> Vec<str> { let out: Vec<str> = []; for n in all { out.push(n.clone()) }; out }
+fn names(t: plasma.Language, all: [str]) -> Vec<str> { let out: Vec<str> = []; for n in all { out.push(t.said(n)) }; out }
 
 fn settings(m: Model) -> plasma.Screen {
-    let s = plasma.Screen.new("Settings", plasma.Primary.none())
-    tabs(mut s, 1)
-    s.body.push(.Group { title: "Reminders", items: [
-        .Switch { label: "Remind me", on: m.remind, message: plasma.Msg { kind: REMIND } }
-        .Stepper { label: "Every", value: m.every, least: 1, most: 12, reads: if m.every == 1 { "hour" } else { "${m.every} hours" }, message: plasma.Msg { kind: EVERY } }
+    let t = m.language.clone()
+    let s = plasma.Screen.new(t.said("Settings"), plasma.Primary.none())
+    tabs(t, mut s, 1)
+    s.body.push(.Group { title: t.said("Reminders"), items: [
+        .Switch { label: t.said("Remind me"), on: m.remind, message: plasma.Msg { kind: REMIND } }
+        .Stepper { label: t.said("Every"), value: m.every, least: 1, most: 12, reads: if m.every == 1 { t.said("hour") } else { t.with("%1 hours", "${m.every}") }, message: plasma.Msg { kind: EVERY } }
         .Divider
-        .Switch { label: "Play a sound", on: m.sound, message: plasma.Msg { kind: SOUND } }
+        .Switch { label: t.said("Play a sound"), on: m.sound, message: plasma.Msg { kind: SOUND } }
     ] })
-    s.body.push(.Group { title: "Counter", items: [
-        .Slider { label: "Goal", value: m.goal, least: 5, most: 20, reads: "${m.goal} presses", message: plasma.Msg { kind: GOAL } }
-        plasma.note("The counter on Controls counts up to this.")
+    s.body.push(.Group { title: t.said("Counter"), items: [
+        .Slider { label: t.said("Goal"), value: m.goal, least: 5, most: 20, reads: t.with("%1 presses", "${m.goal}"), message: plasma.Msg { kind: GOAL } }
+        plasma.note(t.said("The counter on Controls counts up to this."))
     ] })
-    s.body.push(.Group { title: "About", items: [
-        .Row { space: .Regular, items: [.Image { symbol: .Leaf, color: .Accent, spoken: .Decorative }, plasma.text(NAME, .Headline), .Gap, plasma.note("1.0")] }
-        plasma.note("One description of each screen, drawn by AppKit on a Mac and UIKit on an iPhone.")
+    s.body.push(.Group { title: t.said("About"), items: [
+        .Row { space: .Regular, items: [.Image { symbol: .Leaf, color: .Accent, spoken: .Decorative }, plasma.text(t.said(NAME), .Headline), .Gap, plasma.note("1.0")] }
+        plasma.note(t.said("One description of each screen, drawn by AppKit on a Mac and UIKit on an iPhone."))
     ] })
     s
 }

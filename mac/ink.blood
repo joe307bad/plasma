@@ -1,0 +1,56 @@
+/// Text that can be read: see `plasma.ink`. AppKit asks for these colours anew whenever the app turns dark or light, or
+/// somebody asks for more contrast.
+namespace plasma.mac
+
+/// The colour of text. What isn't text, such as a symbol or a bar, has `color`.
+fn ink(c: plasma.Color) -> Obj needs { Kit } {
+    if c == .Label { return color(c) }
+    let app = Kit.app(class(c"NSApplication"))
+    let kept = Kit.attached(app, Kit.sel(c"plasmaInks")) ?? make(c"NSMutableDictionary")
+    Kit.attach(app, Kit.sel(c"plasmaInks"), .Some(kept), 1)
+    let key = str_of("$c")
+    if Kit.get(kept, key) is .Some(i) { return i }
+    // Its shape has to last as long as the block does, and the block keeps what it makes darker or lighter.
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    let b = ours(Kit.block(Block { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.ink_cb(), shape: Kit.bytes(shape) }))
+    Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
+    Kit.attach(b, Kit.sel(c"plasmaTone"), .Some(color(c)), 1)
+    if c == .Secondary { Kit.attach(b, Kit.sel(c"plasmaGrey"), .Some(shape), 0) }
+    let made = Kit.adapting(class(c"NSColor"), .None, b)
+    Kit.put(kept, made, key)
+    made
+}
+
+/// AppKit asks what an ink is where the app looks like `look`.
+@c_fn("plasma_ink") pub fn inked(block: Obj, look: Obj) -> Obj needs { Calls } {
+    let name = (Calls.utf8(Calls.name_of_look(look)).to_str() ?? "").clone()
+    // Its name stays the plain one when more contrast is asked for.
+    let strong = Calls.wants_contrast(Calls.workspace(Calls.class_named(c"NSWorkspace") ?? return block))
+    let dark = name.contains("Dark")
+    let c = Calls.class_named(c"NSColor") ?? return block
+    let (r, g, b) = (0.55f64, 0.55f64, 0.55f64)
+    if Calls.attached(block, Calls.sel(c"plasmaGrey")) is .None {
+        let tone = Calls.attached(block, Calls.sel(c"plasmaTone")) ?? return Calls.color_label(c)
+        let plain = Calls.in_space(tone, Calls.srgb(Calls.class_named(c"NSColorSpace") ?? return tone)) ?? return tone
+        r = Calls.red(plain); g = Calls.green(plain); b = Calls.blue(plain)
+    }
+    let (x, y, z) = plasma.ink(r, g, b, dark, strong)
+    Calls.color(c, x, y, z, 1.0)
+}
+
+/// A field's hint, in a colour that can be read: AppKit's own is too faint.
+fn hint_in(box: Obj, text: str) needs { Kit } {
+    let how = make(c"NSMutableDictionary")
+    Kit.put(how, font(.Body), str_of("NSFont"))
+    Kit.put(how, ink(.Secondary), str_of("NSColor"))
+    Kit.set_styled_hint(box, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(text), how)))
+}
+
+/// Has VoiceOver pass a picture by: its name is beside it, or it only decorates. The view and the cell in it both speak.
+fn hush(view: Obj) needs { Kit } {
+    Kit.set_is_spoken(view, false)
+    if Kit.responds(view, Kit.sel(c"cell")) { Kit.set_is_spoken(Kit.cell_of(view), false) }
+}
+
+/// Has VoiceOver find these words among the page's headings, which is how people get around a page with it.
+fn heads(l: Obj) needs { Kit } { Kit.set_role(l, str_of("AXHeading")); Kit.set_role(Kit.cell_of(l), str_of("AXHeading")) }

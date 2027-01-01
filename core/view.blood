@@ -175,7 +175,7 @@ pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub 
 @derive(Eq, Show)
 pub struct Act { pub title: str, pub message: Msg, pub on: bool = false }
 /// What VoiceOver says for one.
-pub fn Act.said(a: Act) -> str { if a.on { "${a.title}, on" } else { a.title.clone() } }
+pub fn Act.said(a: Act, l: Language = Language.english()) -> str { if a.on { l.with("%1, on", a.title) } else { a.title.clone() } }
 
 /// One word of `Links`. `on` ones stand out on a tinted pill. `caret` is for the sort in use: `.Some(true)` runs up,
 /// smallest or oldest first, and `.Some(false)` down. `apart` leaves room before it, where another
@@ -183,7 +183,7 @@ pub fn Act.said(a: Act) -> str { if a.on { "${a.title}, on" } else { a.title.clo
 @derive(Eq, Show)
 pub struct Toggle { pub title: str, pub on: bool, pub message: Msg, pub caret: Option<bool> = .None, pub apart: bool = false, pub lead: str = "" }
 /// What VoiceOver says for one: colour and a caret alone would say nothing.
-pub fn Toggle.said(t: Toggle, label: str) -> str { "$label: ${t.title}, ${match t.caret { .Some(up) => if up { "ascending" } else { "descending" }, .None => if t.on { "on" } else { "off" } }}" }
+pub fn Toggle.said(t: Toggle, label: str, l: Language = Language.english()) -> str { l.with(match t.caret { .Some(up) => if up { "%1: %2, ascending" } else { "%1: %2, descending" }, .None => if t.on { "%1: %2, on" } else { "%1: %2, off" } }, label, t.title) }
 
 /// One stage: its name, and its state as a picture that is also said.
 @derive(Eq, Show)
@@ -250,6 +250,8 @@ pub struct Live { pub title: str, pub message: Option<Msg> = .None, pub on: bool
 pub struct Screen {
     pub title: str
     pub subtitle: str = ""
+    /// The language its words are in, for what Plasma says itself: see `Language`.
+    pub language: Language = Language.english()
     /// On an iPhone, a main view's title and subtitle stand in line with the bar's buttons, not on
     /// lines of their own below them. For short ones: there is less room. A Mac always has them so.
     pub title_in_bar: bool = false

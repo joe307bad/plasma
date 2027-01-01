@@ -21,50 +21,50 @@ fn one_of(label: str, options: Vec<str>, chosen: u64, message: Msg) -> Command {
     for i in 0..options.len() { let c = sends(options[i], with(message, i)); c.on = i == chosen; all.push(c) }
     opens(label, all)
 }
-fn up_and_down(label: str, value: u64, least: u64, most: u64, message: Msg) -> Command {
-    let up = sends("Increase", with(message, value + 1))
+fn up_and_down(label: str, value: u64, least: u64, most: u64, message: Msg, lang: Language) -> Command {
+    let up = sends(lang.said("Increase"), with(message, value + 1))
     up.enabled = value < most
-    let down = sends("Decrease", with(message, if value > 0 { value - 1 } else { 0 }))
+    let down = sends(lang.said("Decrease"), with(message, if value > 0 { value - 1 } else { 0 }))
     down.enabled = value > least
     opens(label, [up, down])
 }
-fn choice(c: Choice) -> Command {
+fn choice(c: Choice, lang: Language) -> Command {
     let all: Vec<Command> = []
     for i in 0..c.picks.len() { let k = sends(c.picks[i].title, c.picks[i].message); k.on = i == c.chosen; all.push(k) }
-    if c.open is .Some(m) { all.push(sends("Show This ${c.label}", m)) }
+    if c.open is .Some(m) { all.push(sends(lang.with("Show This %1", c.label), m)) }
     opens(c.label, all)
 }
 
 /// The links in what somebody wrote. One that changes its look halfway is still one link.
-fn addresses(all: Vec<Words>, mut out: Vec<Command>) {
+fn addresses(all: Vec<Words>, lang: Language, mut out: Vec<Command>) {
     let i: u64 = 0
     while i < all.len() {
         let (address, said) = (all[i].link.clone(), "")
         while i < all.len() && all[i].link == address { said.push(all[i].text); i += 1 }
-        if address != "" { out.push(Command { title: "Open $said", act: .Browses { address } }) }
+        if address != "" { out.push(Command { title: lang.with("Open %1", said), act: .Browses { address } }) }
     }
 }
 
 /// Adds an item for each control in `v`. Every case is here by name, so a new view can't be forgotten.
-fn controls(v: View, mut out: Vec<Command>) {
+fn controls(v: View, lang: Language, mut out: Vec<Command>) {
     match v {
         .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Drawing { .. } | .Progress { .. } | .Divider | .Gap | .Code { .. } => {}
-        .Rich { words, .. } => addresses(words, mut out)
-        .Item { words, .. } => addresses(words, mut out)
-        .Quoted { items } => for i in items { controls(i, mut out) }
-        .Grid { head, rows } => { for c in head { addresses(c, mut out) }; for r in rows { for c in r { addresses(c, mut out) } } }
+        .Rich { words, .. } => addresses(words, lang, mut out)
+        .Item { words, .. } => addresses(words, lang, mut out)
+        .Quoted { items } => for i in items { controls(i, lang, mut out) }
+        .Grid { head, rows } => { for c in head { addresses(c, lang, mut out) }; for r in rows { for c in r { addresses(c, lang, mut out) } } }
         // Apple's player has keys of its own.
         .Video { .. } => {}
-        .Row { items, .. } => for i in items { controls(i, mut out) }
-        .Column { items, .. } => for i in items { controls(i, mut out) }
-        .Group { items, .. } => for i in items { controls(i, mut out) }
+        .Row { items, .. } => for i in items { controls(i, lang, mut out) }
+        .Column { items, .. } => for i in items { controls(i, lang, mut out) }
+        .Group { items, .. } => for i in items { controls(i, lang, mut out) }
         .Press { button } => out.push(presses(button))
-        .Field { label, .. } => out.push(Command { title: "Edit $label", act: .Goes { label: label.clone() } })
-        .Editor { label, .. } => out.push(Command { title: "Edit $label", act: .Goes { label: label.clone() } })
-        .Date { label, .. } => out.push(Command { title: "Change $label", act: .Goes { label: label.clone() } })
+        .Field { label, .. } => out.push(Command { title: lang.with("Edit %1", label), act: .Goes { label: label.clone() } })
+        .Editor { label, .. } => out.push(Command { title: lang.with("Edit %1", label), act: .Goes { label: label.clone() } })
+        .Date { label, .. } => out.push(Command { title: lang.with("Change %1", label), act: .Goes { label: label.clone() } })
         .Link { title, message, .. } => out.push(sends(title, message))
         // Not an item for each line: there may be thousands. The keyboard goes to the list, or to what searches it.
-        .List { label, hint, .. } => out.push(if hint == "" { Command { title: "Go to $label", act: .Goes { label: label.clone() } } } else { Command { title: hint.clone(), act: .Goes { label: label.clone() }, key: "f" } })
+        .List { label, hint, .. } => out.push(if hint == "" { Command { title: lang.with("Go to %1", label), act: .Goes { label: label.clone() } } } else { Command { title: hint.clone(), act: .Goes { label: label.clone() }, key: "f" } })
         .Table { first, columns, lines } => {
             let all: Vec<Command> = []
             for l in lines {
@@ -79,22 +79,22 @@ fn controls(v: View, mut out: Vec<Command>) {
         .Sections { items, chosen, body } => {
             let all: Vec<Command> = []
             for i in 0..items.len() { let c = sends(items[i].title, items[i].message); c.on = i == chosen; all.push(c) }
-            out.push(opens("Sections", all))
-            for i in body { controls(i, mut out) }
+            out.push(opens(lang.said("Sections"), all))
+            for i in body { controls(i, lang, mut out) }
         }
         .Switch { label, on, message } => { let c = sends(label, with(message, if on { 0 } else { 1 })); c.on = on; out.push(c) }
         .Segments { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
         .Menu { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
-        .Slider { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message))
-        .Stepper { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message))
+        .Slider { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
+        .Stepper { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
         .Links { label, items } => {
             let all: Vec<Command> = []
             for t in items { let c = sends(t.title, t.message); c.on = t.on; all.push(c) }
             out.push(opens(label, all))
         }
         .Fold { title, open, message, items, .. } => {
-            out.push(sends("${if open { "Hide" } else { "Show" }} $title", message))
-            if open { for i in items { controls(i, mut out) } }
+            out.push(sends(lang.with(if open { "Hide %1" } else { "Show %1" }, title), message))
+            if open { for i in items { controls(i, lang, mut out) } }
         }
     }
 }
@@ -104,47 +104,48 @@ fn controls(v: View, mut out: Vec<Command>) {
 /// sheet's controls and the others wait; an alert makes all of them wait.
 pub fn commands(s: Screen) -> Vec<Command> {
     let out: Vec<Command> = []
+    let lang = s.language
     let free = s.sheet is .None && s.alert is .None
     if s.tabs.len() > 0 {
         let all: Vec<Command> = []
         for i in 0..s.tabs.len() {
             let c = sends(s.tabs[i].title, s.tabs[i].message)
             // Command-comma opens settings in every Mac app.
-            c.key = if s.tabs[i].title == "Settings" { "," } else { "${i + 1}" }
+            c.key = if s.tabs[i].symbol == .Gear || s.tabs[i].title == "Settings" { "," } else { "${i + 1}" }
             c.on = i == s.tab
             c.enabled = free
             all.push(c)
         }
-        out.push(opens("View", all))
+        out.push(opens(lang.said("View"), all))
     }
     let go: Vec<Command> = []
     for (title, where, key) in [("Back", s.back, "["), ("Forward", s.forward, "]")] {
-        let c = sends(title, where ?? Msg { kind: 0 })
+        let c = sends(lang.said(title), where ?? Msg { kind: 0 })
         c.key = key.clone()
         c.enabled = where is .Some(_)
         go.push(c)
     }
     if s.live is .Some(l) { if l.message is .Some(m) { go.push(sends(l.title, m)) } }
-    for c in s.choices { go.push(choice(c)) }
-    if s.order is .Some(o) { let c = choice(o.by); c.inside.push(sends("Reverse Order", o.flip)); go.push(c) }
+    for c in s.choices { go.push(choice(c, lang)) }
+    if s.order is .Some(o) { let c = choice(o.by, lang); c.inside.push(sends(lang.said("Reverse Order"), o.flip)); go.push(c) }
     for i in 0..s.places.len() { let c = sends(s.places[i].title, s.places[i].message); c.on = i == s.selected; go.push(c) }
     for i in 0..go.len() { if !free { go[i].enabled = false } }
-    out.push(opens("Go", go))
+    out.push(opens(lang.said("Go"), go))
     let act: Vec<Command> = []
     if s.sheet is .Some(sheet) {
         let c = presses(sheet.confirm)
         c.key = "\r"
         act.push(c)
-        act.push(sends("Cancel", sheet.cancel))
-        for v in sheet.body { controls(v, mut act) }
+        act.push(sends(lang.said("Cancel"), sheet.cancel))
+        for v in sheet.body { controls(v, lang, mut act) }
     } else {
         for b in s.primary { let c = presses(b); c.key = "\r"; act.push(c) }
         for b in s.tools { act.push(presses(b)) }
-        for v in s.body { controls(v, mut act) }
-        if s.toast is .Some(.Failed { dismiss, .. }) { act.push(sends("Dismiss Message", dismiss)) }
+        for v in s.body { controls(v, lang, mut act) }
+        if s.toast is .Some(.Failed { dismiss, .. }) { act.push(sends(lang.said("Dismiss Message"), dismiss)) }
     }
     if s.alert is .Some(_) { for i in 0..act.len() { act[i].enabled = false } }
-    out.push(opens("Actions", act))
+    out.push(opens(lang.said("Actions"), act))
     out
 }
 
@@ -199,8 +200,17 @@ test "a sheet's controls take the place of the screen's, and an alert waits for 
 
 test "a link in what somebody wrote has a menu item that opens it" {
     let out: Vec<Command> = []
-    controls(markdown("See [the **whole** guide](https://example.com/a), but not `code`.\n\n- [One](https://example.com/b)\n\n> [Two](https://example.com/c)"), mut out)
+    controls(markdown("See [the **whole** guide](https://example.com/a), but not `code`.\n\n- [One](https://example.com/b)\n\n> [Two](https://example.com/c)"), Language.english(), mut out)
     let said: Vec<str> = []
     for c in out { if c.act is .Browses { address } { said.push("${c.title}: $address") } }
     assert said == ["Open the whole guide: https://example.com/a", "Open One: https://example.com/b", "Open Two: https://example.com/c"]
+}
+
+test "the menus are in the screen's language, and the audit says which of Plasma's words have none" {
+    let s = Screen.new("Formular", Primary.none())
+    s.language = Language.new("de", "Back = Zurück\nGo = Gehe zu\nEdit %1 = %1 bearbeiten")
+    s.body.push(.Field { label: "Name", value: "", hint: "" })
+    assert paths(commands(s), "").contains("Gehe zu/Zurück-") && paths(commands(s), "").contains("Actions/Name bearbeiten")
+    let found = audit(s)
+    assert found.len() == own_words().len() - 3 && found[0].rule == "Plasma's own words are in the screen's language"
 }

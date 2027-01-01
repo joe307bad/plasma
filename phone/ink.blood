@@ -1,0 +1,46 @@
+/// Text that can be read: see `plasma.ink`. UIKit asks for these colours anew whenever the app turns dark or light, or
+/// somebody asks for more contrast.
+namespace plasma.phone
+
+/// The colour of text. What isn't text, such as a symbol or a bar, has `color`.
+fn ink(c: plasma.Color) -> Obj needs { Kit } {
+    if c == .Label { return color(c) }
+    let holder = class(c"PlasmaScene")
+    let kept = Kit.attached(holder, Kit.sel(c"plasmaInks")) ?? make(c"NSMutableDictionary")
+    Kit.attach(holder, Kit.sel(c"plasmaInks"), .Some(kept), 1)
+    let key = str_of("$c")
+    if Kit.get(kept, key) is .Some(i) { return i }
+    // Its shape has to last as long as the block does, and the block keeps what it makes darker or lighter.
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    let b = ours(Kit.ink_block(InkBlock { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.ink_cb(), shape: Kit.bytes(shape) }))
+    Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
+    // Not `tintColor`, which asks the control it colours, whose own tint is this again.
+    Kit.attach(b, Kit.sel(c"plasmaTone"), .Some(if c == .Accent { Kit.color_blue(class(c"UIColor")) } else { color(c) }), 1)
+    if c == .Secondary { Kit.attach(b, Kit.sel(c"plasmaGrey"), .Some(shape), 0) }
+    let made = Kit.adapting(class(c"UIColor"), b)
+    Kit.put(kept, made, key)
+    made
+}
+
+/// UIKit asks what an ink is where the screen has these `traits`.
+@c_fn("plasma_phone_ink") pub fn inked(block: Obj, traits: Obj) -> Obj needs { Calls } {
+    let (dark, strong) = (Calls.darkness(traits) == 2, Calls.strength(traits) == 1)
+    let c = Calls.class_named(c"UIColor") ?? return block
+    let (r, g, b) = (0.55f64, 0.55f64, 0.55f64)
+    if Calls.attached(block, Calls.sel(c"plasmaGrey")) is .None {
+        let tone = Calls.attached(block, Calls.sel(c"plasmaTone")) ?? return block
+        // In the colour space UIKit gives its own colours in, which Core Image reads back as sRGB.
+        let plain = Calls.core_color(Calls.alloc(Calls.class_named(c"CIColor") ?? return tone), Calls.resolved(tone, traits))
+        r = Calls.red(plain); g = Calls.green(plain); b = Calls.blue(plain)
+        Calls.autorelease(plain)
+    }
+    let (x, y, z) = plasma.ink(r, g, b, dark, strong)
+    Calls.color(c, x, y, z, 1.0)
+}
+
+/// A field's hint, in a colour that can be read: UIKit's own is too faint.
+fn hint_in(box: Obj, text: str) needs { Kit } {
+    let how = make(c"NSMutableDictionary")
+    Kit.put(how, ink(.Secondary), str_of("NSColor"))
+    Kit.set_styled_hint(box, ours(Kit.init_styled(Kit.alloc(class(c"NSAttributedString")), str_of(text), how)))
+}

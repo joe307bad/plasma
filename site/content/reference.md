@@ -32,6 +32,7 @@ pub struct Screen {
     pub work: Option<Msg> = .None            // slow work, beside the screen
     pub sheet: Option<Sheet> = .None
     pub alert: Option<Alert> = .None
+    pub language: Language = Language.english()   // see For everyone
     pub live: Option<Live> = .None           // struct Live { title: str, message: Msg, on: bool = true }
 }
 ```

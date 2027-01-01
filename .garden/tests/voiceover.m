@@ -1,0 +1,117 @@
+// What VoiceOver finds in a Mac app, and what it does there: the system's own accessibility tree, read and pressed from inside
+// the app, where no permission is needed and nobody's screen or keyboard is taken. Each line on standard input is one thing
+// to do, and the answer goes to standard error, between `BEGIN` and `END`:
+//   tree                  every element: depth, role, title, description, value, actions, where it is, whether it is enabled, and subrole
+//   press NAME            presses the element with this name, or chooses the row that has it in it
+//   set NAME<tab>VALUE    goes to the field with this name and gives it a value
+//   more NAME, less NAME  turns a slider or a stepper up or down
+//   scroll                the page, a screen down, as VoiceOver does when it goes on
+//   menus                 the menu bar's titles, with their menus' titles
+//   look dark|light       the app only
+// With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
+#import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
+
+extern bool _AXInterfaceGetIncreaseContrastEnabled(void);
+static bool more_contrast(void) { const char *is = getenv("PLASMA_CONTRAST"); return is && !strcmp(is, "more"); }
+__attribute__((used, section("__DATA,__interpose"))) static struct { const void *ours, *theirs; } contrast = { (void *)more_contrast, (void *)_AXInterfaceGetIncreaseContrastEnabled };
+
+static id get(AXUIElementRef e, CFStringRef k) { CFTypeRef v = NULL; AXUIElementCopyAttributeValue(e, k, &v); return CFBridgingRelease(v); }
+static NSString *line(id s) { return s ? [[[s description] stringByReplacingOccurrencesOfString:@"\n" withString:@"|"] stringByReplacingOccurrencesOfString:@"\t" withString:@" "] : @""; }
+static NSArray *actions(AXUIElementRef e) { CFArrayRef a = NULL; AXUIElementCopyActionNames(e, &a); return CFBridgingRelease(a) ?: @[]; }
+static void walk(AXUIElementRef e, int depth, BOOL (^see)(AXUIElementRef, int)) {
+  if (!see(e, depth)) return;
+  // Of a long list only the lines in sight: nobody hears ten thousand.
+  CFIndex lines = 0; AXUIElementGetAttributeValueCount(e, kAXRowsAttribute, &lines);
+  for (id c in (NSArray *)get(e, lines > 100 ? kAXVisibleRowsAttribute : kAXChildrenAttribute)) walk((__bridge AXUIElementRef)c, depth + 1, see);
+}
+static void everywhere(BOOL (^see)(AXUIElementRef, int)) {
+  AXUIElementRef app = AXUIElementCreateApplication(getpid());
+  for (id w in (NSArray *)get(app, kAXWindowsAttribute)) walk((__bridge AXUIElementRef)w, 0, see);
+  CFRelease(app);
+}
+static BOOL is_named(AXUIElementRef e, NSString *name) {
+  for (NSString *k in @[@"AXTitle", @"AXDescription"]) if ([line(get(e, (__bridge CFStringRef)k)) isEqual:name]) return YES;
+  return NO;
+}
+static id find(NSString *name, BOOL (^fits)(AXUIElementRef)) {
+  __block id found = nil;
+  everywhere(^(AXUIElementRef e, int d) { if (!found && is_named(e, name) && fits(e)) found = (__bridge id)e; return (BOOL)!found; });
+  return found;
+}
+static id row_with(NSString *name) {
+  __block id found = nil, row = nil;
+  everywhere(^(AXUIElementRef e, int d) {
+    if ([get(e, kAXRoleAttribute) isEqual:@"AXRow"]) row = (__bridge id)e;
+    if (!found && row && [line(get(e, kAXValueAttribute)) isEqual:name]) found = row;
+    return (BOOL)!found;
+  });
+  return found;
+}
+static void tree(void) {
+  everywhere(^(AXUIElementRef e, int d) {
+    id at = get(e, kAXPositionAttribute), size = get(e, kAXSizeAttribute); CGPoint p = {0}; CGSize z = {0};
+    if (at) AXValueGetValue((__bridge AXValueRef)at, kAXValueCGPointType, &p);
+    if (size) AXValueGetValue((__bridge AXValueRef)size, kAXValueCGSizeType, &z);
+    NSMutableArray *can = [NSMutableArray array]; for (NSString *a in actions(e)) [can addObject:line(a)];
+    fprintf(stderr, "AX\t%d\t%s\t%s\t%s\t%s\t%s\t%.0f %.0f %.0f %.0f\t%d\t%s\n", d, line(get(e, kAXRoleAttribute)).UTF8String, line(get(e, kAXTitleAttribute)).UTF8String, line(get(e, kAXDescriptionAttribute)).UTF8String,
+            line(get(e, kAXValueAttribute)).UTF8String, [can componentsJoinedByString:@","].UTF8String, p.x, p.y, z.width, z.height, [get(e, kAXEnabledAttribute) ?: @YES intValue], line(get(e, kAXSubroleAttribute)).UTF8String);
+    return YES;
+  });
+}
+static void titles(NSMenu *m, int depth) {
+  for (NSMenuItem *i in m.itemArray) if (!i.isSeparatorItem && !i.hidden) { fprintf(stderr, "MENU\t%d\t%s\n", depth, line(i.submenu && !depth ? i.submenu.title : i.title).UTF8String); if (i.submenu) titles(i.submenu, depth + 1); }
+}
+static BOOL act(NSString *name, NSString *action) {
+  id e = find(name, ^BOOL(AXUIElementRef x) { return [actions(x) containsObject:action]; });
+  return e && AXUIElementPerformAction((__bridge AXUIElementRef)e, (__bridge CFStringRef)action) == kAXErrorSuccess;
+}
+static BOOL obey(NSString *what, NSString *name, NSString *value) {
+  if ([what isEqual:@"tree"]) { tree(); return YES; }
+  if ([what isEqual:@"scroll"]) {
+    __block id page = nil; __block double size = 0;
+    everywhere(^(AXUIElementRef e, int d) {
+      if (d > 2) return NO;
+      id z = get(e, kAXSizeAttribute); CGSize s = {0}; if (z) AXValueGetValue((__bridge AXValueRef)z, kAXValueCGSizeType, &s);
+      if ([get(e, kAXRoleAttribute) isEqual:@"AXScrollArea"] && s.width > size) { page = (__bridge id)e; size = s.width; }
+      return YES;
+    });
+// Its bar, which is what VoiceOver moves.
+    id bar = page ? get((__bridge AXUIElementRef)page, kAXVerticalScrollBarAttribute) : nil;
+    double at = [get((__bridge AXUIElementRef)bar, kAXValueAttribute) doubleValue];
+    AXError went = bar ? AXUIElementSetAttributeValue((__bridge AXUIElementRef)bar, kAXValueAttribute, (__bridge CFNumberRef)@(MIN(1, at + 0.5))) : kAXErrorNoValue;
+    return went == kAXErrorSuccess;
+  }
+  if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
+  if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
+  if ([what isEqual:@"more"]) return act(name, @"AXIncrement");
+  if ([what isEqual:@"less"]) return act(name, @"AXDecrement");
+  if ([what isEqual:@"press"]) {
+    if (act(name, @"AXPress")) return YES;
+    id row = row_with(name);
+    return row && AXUIElementSetAttributeValue((__bridge AXUIElementRef)row, kAXSelectedAttribute, kCFBooleanTrue) == kAXErrorSuccess;
+  }
+  if ([what isEqual:@"set"]) {
+    id e = find(name, ^BOOL(AXUIElementRef x) { Boolean can = NO; AXUIElementIsAttributeSettable(x, kAXValueAttribute, &can); return (BOOL)can; });
+    if (!e) return NO;
+    AXUIElementSetAttributeValue((__bridge AXUIElementRef)e, kAXFocusedAttribute, kCFBooleanTrue);
+    return AXUIElementSetAttributeValue((__bridge AXUIElementRef)e, kAXValueAttribute, (__bridge CFStringRef)value) == kAXErrorSuccess;
+  }
+  return NO;
+}
+__attribute__((constructor)) static void begin(void) {
+  dispatch_async(dispatch_get_global_queue(0, 0), ^{
+    char *typed = NULL; size_t room = 0; ssize_t n;
+    while ((n = getline(&typed, &room, stdin)) > 0) {
+      NSString *all = [[[NSString alloc] initWithBytes:typed length:n encoding:NSUTF8StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
+      NSRange space = [all rangeOfString:@" "];
+      NSString *what = space.length ? [all substringToIndex:space.location] : all, *rest = space.length ? [all substringFromIndex:space.location + 1] : @"";
+      NSArray *parts = [rest componentsSeparatedByString:@"\t"];
+      dispatch_sync(dispatch_get_main_queue(), ^{
+        fprintf(stderr, "BEGIN %s\n", all.UTF8String);
+        BOOL yes = obey(what, parts[0], parts.count > 1 ? parts[1] : @"");
+        fprintf(stderr, "END %s\n", yes ? "yes" : "no");
+      });
+    }
+  });
+}

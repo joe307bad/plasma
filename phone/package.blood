@@ -7,6 +7,7 @@ Package {
     caps: []
     ffi: Ffi {
         symbols: [
+            "userInterfaceStyle", "systemBlueColor", "setAccessibilityElementsHidden:", "accessibilityContrast", "resolvedColorWithTraitCollection:", "initWithColor:", "red", "green", "blue", "colorWithRed:green:blue:alpha:", "colorWithDynamicProvider:", "setAttributedPlaceholder:", "preferredLocalizations", "userInterfaceLayoutDirection", "setTransform:", "setSemanticContentAttribute:", "firstObject",
             "fileURLWithPath:", "playerWithURL:", "setPlayer:", "play", "path", "itemProvider", "hasItemConformingToTypeIdentifier:", "loadFileRepresentationForTypeIdentifier:completionHandler:", "defaultManager", "UUID", "UUIDString", "lastPathComponent", "createDirectoryAtPath:withIntermediateDirectories:attributes:error:", "copyItemAtPath:toPath:error:", "componentsJoinedByString:", "setSelectionLimit:", "setPreferredAssetRepresentationMode:", "initWithConfiguration:", "initForOpeningContentTypes:asCopy:", "setAllowsMultipleSelection:", "typeWithIdentifier:", "NSTemporaryDirectory",
             "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "setMinimumPrimaryColumnWidth:", "setMaximumPrimaryColumnWidth:", "setPreferredPrimaryColumnWidth:", "displayMode", "isCollapsed", "showColumn:",
             "sidebarCellConfiguration", "listSidebarCellConfiguration", "setBackgroundConfiguration:", "setSeparatorStyle:", "clearColor", "readableContentGuide",

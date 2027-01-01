@@ -17,34 +17,34 @@ const ORDER_BY: i64 = 3000000
 /// The tag of the dot beside choice `i` is `DOT + i`.
 const DOT: i64 = 4000000
 
-fn command(menu: Obj, title: std.ffi.CStr, action: std.ffi.CStr, key: std.ffi.CStr) needs { Kit } {
+fn command(menu: Obj, title: str, action: std.ffi.CStr, key: std.ffi.CStr) needs { Kit } {
     let text = class(c"NSString")
-    let _ = Kit.add_command(menu, Kit.string(text, title), .Some(Kit.sel(action)), Kit.string(text, key))
+    let _ = Kit.add_command(menu, str_of(own(title)), .Some(Kit.sel(action)), Kit.string(text, key))
 }
 
 /// The menus every Mac app has: about, hide and quit; the ones for text, without which their keys
 /// do nothing; close and minimize.
 fn menus(app: Obj, name: str) -> Obj needs { Kit } {
     let bar = make(c"NSMenu")
-    let (first, own) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(name))))
-    let _ = Kit.add_command(own, str_of("About $name"), .Some(Kit.sel(c"orderFrontStandardAboutPanel:")), str_of(""))
-    Kit.add_item_to(own, Kit.separator(class(c"NSMenuItem")))
-    let _ = Kit.add_command(own, str_of("Hide $name"), .Some(Kit.sel(c"hide:")), str_of("h"))
-    let _ = Kit.add_command(own, str_of("Quit $name"), .Some(Kit.sel(c"terminate:")), str_of("q"))
-    Kit.set_submenu(first, own)
+    let (first, about) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(name))))
+    let _ = Kit.add_command(about, str_of(own_with("About %1", name)), .Some(Kit.sel(c"orderFrontStandardAboutPanel:")), str_of(""))
+    Kit.add_item_to(about, Kit.separator(class(c"NSMenuItem")))
+    let _ = Kit.add_command(about, str_of(own_with("Hide %1", name)), .Some(Kit.sel(c"hide:")), str_of("h"))
+    let _ = Kit.add_command(about, str_of(own_with("Quit %1", name)), .Some(Kit.sel(c"terminate:")), str_of("q"))
+    Kit.set_submenu(first, about)
     Kit.add_item_to(bar, first)
-    let (edit, text) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Edit"))))
-    command(text, c"Undo", c"undo:", c"z")
-    command(text, c"Redo", c"redo:", c"Z")
-    command(text, c"Cut", c"cut:", c"x")
-    command(text, c"Copy", c"copy:", c"c")
-    command(text, c"Paste", c"paste:", c"v")
-    command(text, c"Select All", c"selectAll:", c"a")
+    let (edit, text) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(own("Edit")))))
+    command(text, "Undo", c"undo:", c"z")
+    command(text, "Redo", c"redo:", c"Z")
+    command(text, "Cut", c"cut:", c"x")
+    command(text, "Copy", c"copy:", c"c")
+    command(text, "Paste", c"paste:", c"v")
+    command(text, "Select All", c"selectAll:", c"a")
     Kit.set_submenu(edit, text)
     Kit.add_item_to(bar, edit)
-    let (second, window) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of("Window"))))
-    command(window, c"Close", c"performClose:", c"w")
-    command(window, c"Minimize", c"performMiniaturize:", c"m")
+    let (second, window) = (make(c"NSMenuItem"), ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(own("Window")))))
+    command(window, "Close", c"performClose:", c"w")
+    command(window, "Minimize", c"performMiniaturize:", c"m")
     Kit.set_submenu(second, window)
     Kit.add_item_to(bar, second)
     Kit.set_menu(app, bar)
@@ -73,7 +73,7 @@ fn fill_sidebar(delegate: Obj, s: plasma.Screen) needs { Kit } {
             let v = Kit.image_view(class(c"NSImageView"), i)
             Kit.set_tint(v, color(place.color))
             Kit.set_hug(v, 750.0, 0)
-            if said == "" { Kit.set_is_spoken(v, false) }
+            if said == "" { hush(v) }
             Kit.add_arranged(line, v)
         }
         let name = words(place.title, .Body, .Label, false)
@@ -107,6 +107,7 @@ fn open_window(p: Pressables, bar: Obj) -> Window needs { Kit } {
     // A source list outside AppKit's sidebar paints itself grey; the pane shows through instead.
     Kit.set_background(table, Kit.color_clear(class(c"NSColor")))
     Kit.set_header(table, .None)
+    Kit.set_spoken(table, .Some(str_of(own("Places"))))
     Kit.set_row_size(table, 2)
     Kit.add_column(table, ours(Kit.init_named(Kit.alloc(class(c"NSTableColumn")), str_of("place"))))
     Kit.set_delegate(table, delegate)
@@ -176,7 +177,10 @@ fn open_window(p: Pressables, bar: Obj) -> Window needs { Kit } {
 }
 
 /// Everything that decides what the toolbar holds on every page.
-fn tools_of(s: plasma.Screen) -> str { "${s.tabs} ${s.live}" }
+fn tools_of(s: plasma.Screen) -> str { "${s.language.code} ${s.tabs} ${s.live}" }
+
+/// A name can't be empty, whatever a table says.
+fn own_name(name: str) -> str needs { Kit } { let n = own(name); if n == "" { name.clone() } else { n } }
 
 /// And what comes and goes with the page: whether there is a way back, and the tools at the end.
 fn ends_of(s: plasma.Screen) -> str {
@@ -240,7 +244,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let c = s.choices[i]
             let menu = pull_down(c, CHOICE + i.to_i64(), if i == 0 { plasma.TextStyle.Headline } else { plasma.TextStyle.Body }, w.queue)
             // A small dot before the menu, which opens the chosen pick's own screen; filled while it shows.
-            let said = if c.opened { "Showing this ${c.label.lower()}" } else { "Show this ${c.label.lower()}" }
+            let said = if c.opened { own_with("Showing this %1", c.label.lower()) } else { own_with("Show This %1", c.label) }
             let dot = borderless(if c.open is .Some(_) { c"PlasmaLink" } else { c"NSButton" }, "")
             Kit.set_target(dot, .Some(w.queue))
             Kit.set_action(dot, Kit.sel(c"addObject:"))
@@ -265,9 +269,9 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let by = pull_down(o.by, ORDER_BY, .Footnote, w.queue)
             Kit.set_control_size(by, 1)
             Kit.set_arrow(Kit.cell_of(by), 0)
-            let which = if o.rising { "oldest first" } else { "newest first" }
+            let which = if o.rising { own("oldest first") } else { own("newest first") }
             Kit.set_image(Kit.item_at(by, 0), symbol(if o.rising { plasma.Symbol.Up } else { plasma.Symbol.Down }, which))
-            Kit.set_image_position(by, 3)
+            Kit.set_image_position(by, 8)
             Kit.set_tip(by, str_of("${o.by.label} ${o.by.picks[o.by.chosen].title.lower()}, $which"))
             Kit.add_arranged(w.picks, by)
         }
@@ -295,7 +299,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         // One bar across the window, the same on every screen: Back and Forward by the window's
         // buttons, then the views, then the tools at the end. The sidebar comes and goes under it.
         for (where, pic, name) in [(s.back, plasma.Symbol.Back, "Back"), (s.forward, plasma.Symbol.Forward, "Forward")] {
-            let b = plasma.Button.icon(pic, name, where ?? plasma.Msg { kind: 0 }).enabled_if(where is .Some(_))
+            let b = plasma.Button.icon(pic, own_name(name), where ?? plasma.Msg { kind: 0 }).enabled_if(where is .Some(_))
             let i = tool(b, false, names, items, mut p)
             Kit.set_navigational(i, true)
             Kit.set_autovalidates(i, false)
@@ -309,7 +313,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
             let name = str_of("tabs")
             // One is always chosen.
             let g = Kit.tab_group(class(c"NSToolbarItemGroup"), name, titles, 0, titles, .Some(p.queue), Kit.sel(c"addObject:"))
-            Kit.set_label(g, str_of("View"))
+            Kit.set_label(g, str_of(own("View")))
             // A compact tab is its symbol alone; its title is still its tooltip and what VoiceOver says.
             let each = Kit.subitems(g)
             for i in 0..std.num.min(s.tabs.len(), Kit.count(each)) {
@@ -671,8 +675,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let app = Kit.app(class(c"NSApplication"))
     let behind = told("PLASMA_BEHIND") is .Some(_)
     let _ = Kit.set_policy(app, if behind { 1 } else { 0 })
-    let bar = menus(app, name)
     let s = draw(state)
+    speak(s.language)
+    let bar = menus(app, name)
     let queue = make(c"NSMutableArray")
     let p = pressables(queue, 0)
     // A sheet's controls, apart from the page's: either is drawn again without the other.
@@ -703,6 +708,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let pace = asked_pace()
     let play = asked_play()
     let scene_ends = false
+    let picks = heed(app, w.queue, Kit.clip_of(w.page))
     begin_work(w.delegate, .None, s.work, work is .Some(_))
     let working = s.work
     let steps = asked_steps()
@@ -788,6 +794,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         for m in tend_all(mut w, mut p, mut q) { on(mut state, m) }
         if link is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaLink")) is .Some(_) { on(mut state, m); changed = true } }
         if files is .Some(m) { if Kit.attached(app, Kit.sel(c"plasmaGiven")) is .Some(_) { on(mut state, m); changed = true } }
+        Kit.attach(app, Kit.sel(c"plasmaWoken"), .None, 0)
+        Kit.clear(picks)
         let row = Kit.selected_row(w.table)
         if row >= 0 && row.to_u64() != at && row.to_u64() < s.places.len() {
             at = row.to_u64()
@@ -855,6 +863,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         if changed {
             dated = .None
             let next = draw(state)
+            if next.language != s.language { speak(next.language) }
             let toast_changed = next.toast != s.toast
             let sheet = s.sheet.clone()
             // Not without a reason: a toast, a sheet or an alert alone leaves the page as it is.
@@ -910,4 +919,18 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     }
     // The window is closed: work that is still going on is told to stop.
     begin_work(w.delegate, working, .None, false)
+}
+
+/// Has the event loop woken by what comes without an event, as VoiceOver's presses and choices do: see `idle`. Answers what
+/// fills when a row is chosen or the page moves, for the loop to empty: further down there may be more of the page to build.
+fn heed(app: Obj, queue: Obj, page: Obj) -> Obj needs { Kit } {
+    let picks = make(c"NSMutableArray")
+    Kit.attach(app, Kit.sel(c"plasmaQueue"), .Some(queue), 1)
+    Kit.attach(app, Kit.sel(c"plasmaPicks"), .Some(picks), 1)
+    let notices = Kit.notices(class(c"NSNotificationCenter"))
+    Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSTableViewSelectionDidChangeNotification"), .None)
+    Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSViewBoundsDidChangeNotification"), .Some(page))
+    // Before it waits, and only where the loop itself does: not while a menu is open.
+    Kit.observe_loop(Kit.main_loop(), Kit.loop_observer(0, 32, true, 0, Kit.idle_cb(), 0), str_of("kCFRunLoopDefaultMode"))
+    picks
 }

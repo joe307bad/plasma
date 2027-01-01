@@ -13,7 +13,7 @@ pub fn ask_which(this: Obj, question: str, ways: Vec<(str, plasma.Msg)>) needs {
         Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
         Kit.add_answer(a, b)
     }
-    let no = Kit.answer(class(c"UIAlertAction"), str_of("Cancel"), 1, on_answer())
+    let no = Kit.answer(class(c"UIAlertAction"), str_of(own("Cancel")), 1, on_answer())
     Kit.attach(no, Kit.sel(c"plasmaScene"), .Some(this), 0)
     Kit.attach(no, Kit.sel(c"plasmaAnswers"), .Some(no), 0)
     Kit.add_answer(a, no)

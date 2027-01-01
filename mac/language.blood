@@ -1,0 +1,27 @@
+/// Which language the app is in.
+namespace plasma.mac
+
+/// The language of the screen that shows, for what Plasma says itself. AppKit's callbacks and what is drawn later ask for it
+/// too, so the app holds it.
+fn speak(l: plasma.Language) needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    Kit.attach(app, Kit.sel(c"plasmaLanguage"), if l.code == "en" { .None } else { .Some(str_of(l.table())) }, 1)
+    Kit.attach(app, Kit.sel(c"plasmaCode"), .Some(str_of(l.code)), 1)
+}
+fn language() -> plasma.Language needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let t = Kit.attached(app, Kit.sel(c"plasmaLanguage")) ?? return plasma.Language.english()
+    plasma.Language.new((Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaCode")) ?? t).to_str() ?? "").clone(), (Kit.utf8(t).to_str() ?? "").clone())
+}
+/// One of Plasma's own words in that language, and one with an app's word in it.
+fn own(text: str) -> str needs { Kit } { language().said(text) }
+fn own_with(text: str, first: str, second: str = "") -> str needs { Kit } { language().with(text, first, second) }
+
+/// The language this person wants, among those the app's bundle says it has: such as `ar`, or `pt-BR`. An app chooses its
+/// words by it. The system runs the whole app from right to left where that language does.
+pub fn wanted_language() -> str needs { Kit } { (Kit.utf8(Kit.first(Kit.localizations(Kit.bundle(class(c"NSBundle")))) ?? return "en").to_str() ?? "en").clone() }
+
+/// Whether the app runs from right to left.
+fn is_mirrored() -> bool needs { Kit } { Kit.direction(Kit.app(class(c"NSApplication"))) == 1 }
+/// Room at the sides, for what starts and ends where the language does: AppKit's own are left and right.
+fn sides(top: f64, start: f64, bottom: f64, end: f64) -> Insets needs { Kit } { if is_mirrored() { Insets { top, left: end, bottom, right: start } } else { Insets { top, left: start, bottom, right: end } } }

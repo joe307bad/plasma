@@ -77,7 +77,8 @@ fn words(text: str, style: plasma.TextStyle, tone: plasma.Color, wraps: bool) ->
     let l = if wraps { Kit.wrapping(class(c"NSTextField"), str_of(text)) } else { Kit.label(class(c"NSTextField"), str_of(text)) }
     Kit.set_selectable(l, false)
     Kit.set_font(l, font(style))
-    Kit.set_text_color(l, color(tone))
+    Kit.set_text_color(l, ink(tone))
+    if style == .Title || style == .Title2 || style == .Title3 { heads(l) }
     l
 }
 
@@ -227,7 +228,7 @@ fn add_cover(k: Cover, mut p: Pressables) needs { Kit } {
     let c = borderless(c"PlasmaLink", "")
     if k.frame is .Some(at) {
         if tip != "" { Kit.set_tip(c, str_of(tip)) }
-        if k.spoken == "" { Kit.set_unseen(c, true); Kit.set_skipped(c, true); Kit.set_is_spoken(c, false) } else { Kit.set_spoken(c, .Some(str_of(k.spoken))) }
+        if k.spoken == "" { Kit.set_unseen(c, true); Kit.set_skipped(c, true); hush(c) } else { Kit.set_spoken(c, .Some(str_of(k.spoken))) }
         wire(c, k.button, mut p)
         if k.spoken == "" { p.named.truncate(p.named.len() - 1) }
         put(row, c, at, k.how)
@@ -241,7 +242,7 @@ fn add_cover(k: Cover, mut p: Pressables) needs { Kit } {
     Kit.set_resist(c, 1.0, 0)
     Kit.set_resist(c, 1.0, 1)
     Kit.set_skipped(c, true)
-    Kit.set_is_spoken(c, false)
+    hush(c)
     if tip != "" { Kit.set_tip(c, str_of(tip)) }
     wire(c, k.button, mut p)
     // The keyboard goes to the title.
@@ -267,7 +268,7 @@ fn offer(acts: Vec<plasma.Act>, name: Obj, mut p: Pressables) -> Option<Obj> nee
         let unseen = borderless(c"NSButton", a.title)
         wire(unseen, b, mut p)
         Kit.push(held, unseen)
-        Kit.push(spoken, ours(Kit.init_action(Kit.alloc(class(c"NSAccessibilityCustomAction")), str_of(a.said()), unseen, Kit.sel(c"accessibilityPerformPress"))))
+        Kit.push(spoken, ours(Kit.init_action(Kit.alloc(class(c"NSAccessibilityCustomAction")), str_of(a.said(language())), unseen, Kit.sel(c"accessibilityPerformPress"))))
     }
     Kit.attach(name, Kit.sel(c"plasmaActs"), .Some(held), 1)
     Kit.set_spoken_actions(name, spoken)
@@ -324,7 +325,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let i = symbol(s, said) ?? return make(c"NSView")
             let view = Kit.image_view(class(c"NSImageView"), i)
             Kit.set_tint(view, color(tone))
-            if said == "" { Kit.set_is_spoken(view, false) }
+            if said == "" { hush(view) }
             Kit.set_hug(view, 750.0, 0)
             view
         }
@@ -375,7 +376,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.add_arranged(all, words(label, .Callout, .Secondary, true))
             let box = make(if kind == .Secret { c"NSSecureTextField" } else { c"NSTextField" })
             Kit.set_font(box, font(.Body))
-            Kit.set_hint(box, str_of(hint))
+            hint_in(box, hint)
             // What the system offers to fill in, by the names NSTextContentType has.
             let offers = match kind { .Name => "name", .Email => "email", .Secret => "password", .Words | .Web => "" }
             if offers != "" { Kit.set_offers(box, str_of(offers)) }
@@ -388,14 +389,14 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             // The list down the side: plain buttons, the open one in the accent colour.
             let side = make(c"NSStackView")
             Kit.set_way(side, 1)
-            Kit.set_alignment(side, 1)
+            Kit.set_alignment(side, 5)
             Kit.set_spacing(side, 2.0)
             for i in 0..items.len() {
                 let t = items[i]
                 let b = borderless(c"PlasmaLink", t.title)
                 Kit.set_font(b, font(if i == chosen { .Headline } else { .Body }))
-                Kit.set_tint(b, color(if i == chosen { .Accent } else { .Secondary }))
-                if i == chosen { Kit.set_spoken(b, .Some(str_of("${t.title}, open"))) }
+                Kit.set_tint(b, ink(if i == chosen { .Accent } else { .Secondary }))
+                if i == chosen { Kit.set_spoken(b, .Some(str_of(own_with("%1, open", t.title)))) }
                 wire(b, plasma.Button.new(t.title, t.message), mut p)
                 Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
                 Kit.add_arranged(side, b)
@@ -488,7 +489,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
         .Picture { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
             let image: Option<Obj> = if file == "" { .None } else { kept(Kit.init_file(Kit.alloc(class(c"NSImage")), str_of(file))) }
-            let i = image ?? return words(if said == "" { "A picture that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary, true)
+            let i = image ?? return words(if said == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", said) }, .Callout, .Secondary, true)
             let view = Kit.image_view(class(c"NSImageView"), i)
             // Smaller to fit, never bigger, and never wider than the column.
             Kit.set_scaling(view, 0)
@@ -500,7 +501,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
         }
         .Video { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "" }
-            if file == "" { return words(if said == "" { "A video that isn't here yet" } else { "$said, which isn't here yet" }, .Callout, .Secondary, true) }
+            if file == "" { return words(if said == "" { own("A video that isn't here yet") } else { own_with("%1, which isn't here yet", said) }, .Callout, .Secondary, true) }
             let view = make(c"AVPlayerView")
             Kit.set_player(view, Kit.player(class(c"AVPlayer"), Kit.file_url(class(c"NSURL"), str_of(file))))
             Kit.set_spoken(view, .Some(str_of(said)))
@@ -557,8 +558,8 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 if t.lead != "" { Kit.add_arranged(row, words(t.lead, .Callout, .Secondary, false)) }
                 let b = borderless(c"PlasmaLink", t.title)
                 Kit.set_font(b, font(.Callout))
-                Kit.set_tint(b, color(if t.on { .Label } else { .Secondary }))
-                if t.caret is .Some(up) { Kit.set_image(b, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down }, "")); Kit.set_image_position(b, 3) }
+                Kit.set_tint(b, ink(if t.on { .Label } else { .Secondary }))
+                if t.caret is .Some(up) { Kit.set_image(b, symbol(if up { plasma.Symbol.Up } else { plasma.Symbol.Down }, "")); Kit.set_image_position(b, 8) }
                 Kit.set_image_near(b, true)
                 Kit.set_resist(b, 250.0, 0)
                 Kit.set_break(b, 4)
@@ -572,8 +573,8 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                     Kit.set_fill_color(Kit.layer(b), Kit.cg_color(Kit.faint(color(.Accent), 0.45)))
                 }
                 wire(b, plasma.Button.new(if t.title == "" { "More" } else { t.title }, t.message), mut p)
-                Kit.set_spoken(b, .Some(str_of(t.said(label))))
-                Kit.set_tip(b, str_of(t.said(label)))
+                Kit.set_spoken(b, .Some(str_of(t.said(label, language()))))
+                Kit.set_tip(b, str_of(t.said(label, language())))
                 Kit.add_arranged(row, b)
             }
             let gap = make(c"NSView")
@@ -593,11 +594,11 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_font(b, font(.Title3))
             Kit.set_tint(b, color(.Label))
             Kit.set_image(b, symbol(if open { plasma.Symbol.Down } else { plasma.Symbol.Forward }, ""))
-            Kit.set_image_position(b, 2)
+            Kit.set_image_position(b, 7)
             Kit.set_break(b, 4)
             Kit.set_resist(b, 400.0, 0)
             wire(b, plasma.Button.new(if title == "" { "More" } else { title }, message), mut p)
-            Kit.set_spoken(b, .Some(str_of("$title, ${if open { "open" } else { "closed" }}")))
+            Kit.set_spoken(b, .Some(str_of(own_with(if open { "%1, open" } else { "%1, closed" }, title))))
             Kit.add_arranged(head, b)
             if note != "" { Kit.add_arranged(head, words(note, .Callout, .Secondary, false)) }
             let gap = make(c"NSView")

@@ -37,7 +37,7 @@ Not yet. Blood is pre-alpha and Plasma changes with what its apps need. Pin a co
 
 ## What is planned?
 
-The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap. Not yet built: contrast checks, among others.
+The scenarios and use cases in [`.garden/garden.toml`](https://github.com/joe307bad/plasma/blob/main/.garden/garden.toml) are the roadmap.
 
 ## Why "Plasma"?
 
