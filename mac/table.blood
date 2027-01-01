@@ -11,11 +11,20 @@ const ROWS: u64 = 5
 /// How high the line of names is, and each line under it with its divider: nothing in them wraps.
 const HEAD_HEIGHT: f64 = 55.0
 const LINE_HEIGHT: f64 = 50.0
-/// How much the columns after the first take at the most, if there are words in them that need it. In the smallest window, and
-/// in a sheet, that leaves the first almost half. Beside a list of sections there is no room for more.
-const CELLS: f64 = 240.0
 /// The space between columns, and beside the first and the last.
 const CELL_GAP: f64 = 4.0
+
+/// How much `n` columns after the first get besides `CELL_WIDTH` each, if their words need it. In the smallest window, and in a
+/// sheet, one or two take 240 points then, and the first keeps almost half; three take 280, and it keeps a third. For more
+/// columns there is no room, nor beside a list of sections, where a table is `tight`.
+fn spare(n: u64, tight: bool) -> f64 {
+    if tight || n > 3 { 0.0 } else { std.num.max(40.0, 240.0 - n.to_f64() * (CELL_WIDTH + CELL_GAP)) }
+}
+
+test "the first column keeps its room, however many there are" {
+    assert spare(1, false) == 164.0 && spare(2, false) == 88.0 && spare(3, false) == 40.0
+    assert spare(4, false) == 0.0 && spare(2, true) == 0.0
+}
 
 /// What stays when the table gets wider: a view's right edge (it grows), or its distance from it.
 const GROWS: u64 = 2
@@ -92,14 +101,13 @@ fn widest(lines: Vec<plasma.Line>, i: u64) -> Vec<str> {
 /// of lines, and is drawn again whenever something on its page changes, so not all of its words are measured.
 fn widths_of(columns: Vec<plasma.Column>, lines: Vec<plasma.Line>, tight: bool) -> Vec<f64> needs { Kit } {
     let (name, cell) = (measure(.Caption), measure(.Footnote))
-    let spare = if tight { 0.0 } else { CELLS - columns.len().to_f64() * (CELL_WIDTH + CELL_GAP) }
     let needs: Vec<f64> = []
     for i in 0..columns.len() {
         let most = std.num.max(CELL_WIDTH, room_of(columns[i].title, name))
         for text in widest(lines, i) { most = std.num.max(most, room_of(text, cell)) }
         needs.push(most)
     }
-    shared(needs, spare)
+    shared(needs, spare(columns.len(), tight))
 }
 
 test "the widest words of a column are found among many" {
