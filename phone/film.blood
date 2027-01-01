@@ -1,0 +1,21 @@
+/// Videos on a page: a button for each, and the system's own player, over the whole screen, for the one that is pressed.
+namespace plasma.phone
+
+/// Remembers a video of the screen `c`, and gives its number there.
+fn note_film(c: Obj, file: str) -> u64 needs { Kit } {
+    let all = Kit.attached(c, Kit.sel(c"plasmaFilms")) ?? { let new = make(c"NSMutableArray"); Kit.attach(c, Kit.sel(c"plasmaFilms"), .Some(new), 1); new }
+    Kit.push(all, str_of(file))
+    Kit.count(all) - 1
+}
+
+/// Plays one of the videos of the screen that shows.
+fn play_film(this: Obj, i: u64) needs { Kit } {
+    let c = Kit.top_controller(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return)
+    let all = Kit.attached(c, Kit.sel(c"plasmaFilms")) ?? return
+    if i >= Kit.count(all) { return }
+    let screen = ours(Kit.init(Kit.alloc(class(c"AVPlayerViewController"))))
+    let player = Kit.player(class(c"AVPlayer"), Kit.file_url(class(c"NSURL"), Kit.at(all, i)))
+    Kit.set_player(screen, player)
+    Kit.present(under(this) ?? return, screen, true, .None)
+    Kit.play(player)
+}

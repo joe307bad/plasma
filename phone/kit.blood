@@ -27,6 +27,22 @@ pub extern service Calls {
     @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
     // A list's lines.
     @objc("section") fn part_of(path: Obj) -> i64
+    // Files that somebody chose.
+    @objc("path") fn path_in(url: Obj) -> Option<Obj>
+    @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: Obj, animated: bool, then: Option<Obj>)
+    @objc("itemProvider") fn provider(found: Obj) -> Obj
+    @objc("hasItemConformingToTypeIdentifier:") fn has_kind(p: Obj, kind: Obj) -> bool
+    @objc("loadFileRepresentationForTypeIdentifier:completionHandler:") fn file_of(p: Obj, kind: Obj, then: Obj) -> Obj
+    @objc("stringWithUTF8String:") fn string(c: Obj, text: std.ffi.CStr) -> Obj
+    @objc("defaultManager") fn files(c: Obj) -> Obj
+    @objc("UUID") fn uuid(c: Obj) -> Obj
+    @objc("UUIDString") fn new_name(u: Obj) -> Obj
+    @objc("lastPathComponent") fn last_part(path: Obj) -> Obj
+    @objc("createDirectoryAtPath:withIntermediateDirectories:attributes:error:") fn make_folder(f: Obj, path: Obj, all: bool, how: Option<Obj>, why: Option<Obj>) -> bool
+    @objc("copyItemAtPath:toPath:error:") fn copy_file(f: Obj, from: Obj, to: Obj, why: Option<Obj>) -> bool
+    @objc("componentsJoinedByString:") fn joined(a: Obj, by: Obj) -> Obj
+    @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
+    fn temporary() -> Obj = "NSTemporaryDirectory"
     @objc("addObject:") fn push(a: Obj, o: Obj)
     @objc("numberWithUnsignedLongLong:") fn number(c: Obj, n: u64) -> Obj
     @objc("unsignedLongLongValue") fn value(n: Obj) -> u64
@@ -174,7 +190,9 @@ pub extern service Kit {
     @objc("setEnabled:") fn set_enabled(o: Obj, yes: bool)
 
     @objc("view") fn view(c: Obj) -> Obj
+    @objc("setView:") fn set_view(c: Obj, v: Obj)
     @objc("addSubview:") fn add_view(v: Obj, child: Obj)
+    @objc("insertSubview:atIndex:") fn put_view(v: Obj, child: Obj, at: i64)
     @objc("removeFromSuperview") fn remove_view(v: Obj)
     @objc("setBackgroundColor:") fn set_background(v: Obj, c: Obj)
     @objc("setTranslatesAutoresizingMaskIntoConstraints:") fn set_auto(v: Obj, yes: bool)
@@ -477,6 +495,11 @@ pub extern service Kit {
     @objc("performWithSender:target:") fn choose(i: Obj, sender: Option<Obj>, target: Option<Obj>)
     @objc("addAction:") fn add_answer(a: Obj, answer: Obj)
     @objc("setPreferredAction:") fn set_main_answer(a: Obj, answer: Obj)
+    // Videos.
+    @objc("fileURLWithPath:") fn file_url(c: Obj, path: Obj) -> Obj
+    @objc("playerWithURL:") fn player(c: Obj, url: Obj) -> Obj
+    @objc("setPlayer:") fn set_player(c: Obj, p: Obj)
+    @objc("play") fn play(p: Obj)
     @objc("presentViewController:animated:completion:") fn present(over: Obj, c: Obj, animated: bool, then: Option<Obj>)
     @objc("dismissViewControllerAnimated:completion:") fn dismiss(c: Obj, animated: bool, then: Option<Obj>)
     @objc("setModalInPresentation:") fn set_stays(c: Obj, yes: bool)
@@ -485,12 +508,25 @@ pub extern service Kit {
     @objc("dataWithBytes:length:") fn data(c: Obj, bytes: Shape, length: u64) -> Obj
     @objc("bytes") fn bytes(d: Obj) -> u64
     fn block(b: Block) -> Obj = "_Block_copy"
+    fn copy_block(b: CopyBlock) -> Obj = "_Block_copy"
+    @c_symbol("plasma_phone_copied") fn copied_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
+    @c_symbol("plasma_phone_documents") fn documents_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_phone_photos") fn photos_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_phone_picked") fn picked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @objc("setSelectionLimit:") fn set_limit(c: Obj, most: i64)
+    @objc("setPreferredAssetRepresentationMode:") fn set_as_is(c: Obj, mode: i64)
+    @objc("initWithConfiguration:") fn init_photos(p: Obj, how: Obj) -> Obj
+    @objc("initForOpeningContentTypes:asCopy:") fn init_documents(p: Obj, kinds: Obj, copies: bool) -> Obj
+    @objc("setAllowsMultipleSelection:") fn set_many(p: Obj, yes: bool)
+    @objc("typeWithIdentifier:") fn type_named(c: Obj, name: Obj) -> Option<Obj>
     @c_symbol("plasma_phone_answer") fn answer_cb() -> std.ffi.CFn<fn(Obj, Obj)>
 }
 
 /// A C block, which UIKit's menus and alerts call when something is chosen. It captures nothing: what
 /// was chosen carries what it means. `_Block_copy` makes one that lasts from this, whose size `Shape` says.
 @derive(Copy) @repr(C) pub struct Block { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Obj)>, shape: u64 }
+/// The same, for one that is given a file and what went wrong.
+@derive(Copy) @repr(C) pub struct CopyBlock { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
 @derive(Copy) @repr(C) pub struct Shape { reserved: u64, size: u64 }
 
 /// Every class named here ships with iOS 26.

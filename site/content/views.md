@@ -204,7 +204,7 @@ Stages something goes through, side by side where there is room. Each has a name
 .Video { file: "/path/to/run.mp4", spoken: .Says { text: "A test run" } }
 ```
 
-A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed. Without the file yet, the view says so in words.
+A picture or video from a file on the device, scaled to fit. A video plays with the system's own controls when pressed: in the page on a Mac, over the whole screen on an iPhone, where it is a button. An iPhone can't play WebM, and says to watch it on a Mac. Without the file yet, the view says so in words.
 
 A Mac program that isn't bundled has no resources folder; the tour's pictures are then beside it, in `records`.
 

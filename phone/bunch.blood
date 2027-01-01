@@ -40,8 +40,22 @@ fn is_out(b: Obj) -> bool needs { Kit } { Kit.attached(b, Kit.sel(c"plasmaHigh")
 /// be, as that depends on the keyboard, so it is taken to be as high as the screen.
 fn window_on(c: Obj, scroll: Obj) -> Rect needs { Kit } {
     let r = Kit.bounds(scroll)
-    r.height = Kit.bounds(Kit.view(c)).height
+    r.height = Kit.bounds(view_of(c)).height
     r
+}
+
+/// How far a page must be scrolled, in screens, before its lines are looked after again. Lines are put back and
+/// added from further away than that.
+const MOVED: f64 = 0.25
+
+/// Whether the page of the screen `c` was scrolled far enough since its lines were looked after. UIKit moves a page by a
+/// bar's height as it comes and as it leaves, several times: laying it out each time made the next one late.
+fn has_moved(c: Obj, scroll: Obj) -> bool needs { Kit } {
+    let (at, last) = (Kit.scrolled(scroll).height, Kit.attached(scroll, Kit.sel(c"plasmaTidied")))
+    let was = if last is .Some(n) { Kit.value(n).to_f64() - 100000.0 } else { 0.0 }
+    if std.num.max(at - was, was - at) < MOVED * window_on(c, scroll).height { return false }
+    Kit.attach(scroll, Kit.sel(c"plasmaTidied"), .Some(Kit.number(class(c"NSNumber"), (at + 100000.0).to_u64())), 1)
+    true
 }
 
 /// Takes out the bunches of the screen `c` that are far from what shows, and puts back those that are near.

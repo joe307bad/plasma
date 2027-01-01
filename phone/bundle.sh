@@ -12,7 +12,7 @@ app="$out/$name.app"; work="$out/$name-$kind-work"
 rm -rf "$app" "$work"; mkdir -p "$app" "$work/Assets.xcassets/AppIcon.appiconset"
 blood build "$package" --target "$target" --emit staticlib -o "$work/app.a"
 xcrun --sdk "$sdk" clang -target "$triple" "$work/app.a" -Wl,-e,"_$entry" -Wl,-dead_strip \
-  -framework UIKit -framework Foundation -framework CoreGraphics -framework Security -framework SystemConfiguration -o "$app/$name"
+  -framework UIKit -framework AVKit -framework AVFoundation -framework PhotosUI -framework UniformTypeIdentifiers -framework Foundation -framework CoreGraphics -framework Security -framework SystemConfiguration -o "$app/$name"
 # An app icon may not have an alpha channel, even an opaque one; JPEG has none.
 sips -s format jpeg -s formatOptions 100 "$icon" --out "$work/icon.jpg" >/dev/null
 sips -s format png "$work/icon.jpg" --out "$work/Assets.xcassets/AppIcon.appiconset/icon.png" >/dev/null

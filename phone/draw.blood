@@ -593,11 +593,12 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.set_active(Kit.exactly(Kit.height(view), 280.0), true)
             view
         }
-        // UIKit plays a video only in a player of its own, on a screen of its own; until Plasma
-        // presents one, a phone says where it can be watched.
+        // It plays on a screen of its own. A player made for each video would make a page of them slow to open.
         .Video { file, spoken } => {
             let said: str = match spoken { .Says { text } => text.clone(), .Decorative => "A video" }
-            words(if file == "" { "$said, which isn't here yet" } else { "$said, to watch on a Mac" }, .Callout, .Secondary)
+            if file == "" { return words("$said, which isn't here yet", .Callout, .Secondary) }
+            if file.ends_with(".webm") { return words("$said, to watch on a Mac", .Callout, .Secondary) }
+            press(plasma.Button.new("Play $said", plasma.Msg { kind: PLAY, arg: note_film(p.screen, file) }), p)
         }
         .Switch { label, on, message } => {
             let s = make(c"UISwitch")

@@ -1,0 +1,56 @@
+/// A first page that leads to long ones, for long.robot: one to read, and one with a field at its top and another at
+/// its end. It uses only what Plasma 0.0.16 has too, as the test builds it with both.
+namespace long.phone
+
+@target(os: "macos")
+priv extern service Hooks {
+    @c_symbol("long_opened") fn opened_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("long_linked") fn linked_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("long_pressed") fn pressed_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj)>
+    @c_symbol("long_chosen") fn chosen_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+}
+
+const READ: u32 = 1
+const TYPE: u32 = 2
+
+fn lines(name: str) -> plasma.View {
+    let all: Vec<plasma.Line> = []
+    for i in 0..60 { all.push(plasma.Line { title: "$name $i", note: "A line", cells: [.Words { text: "$i" }], message: plasma.Msg { kind: READ, arg: i } }) }
+    .Table { first: "Line", columns: [plasma.Column { title: "N", about: "Number" }], lines: all }
+}
+
+fn first() -> plasma.Screen {
+    let s = plasma.Screen.new("First", plasma.Primary.none())
+    s.body.push(lines("Page"))
+    s
+}
+
+fn page(m: plasma.Msg) -> plasma.Screen {
+    let s = plasma.Screen.new(if m.kind == TYPE { "To Type In" } else { "To Read" }, plasma.Primary.none())
+    if m.kind == TYPE { s.body.push(.Field { label: "Top", value: "", hint: "The first" }) }
+    for i in 0..12 { s.body.push(.Group { title: "Part $i", items: [plasma.text("Some words to read in part $i, enough of them for a second line.", .Body), plasma.note("And a note")] }) }
+    s.body.push(lines("Line"))
+    if m.kind == TYPE { s.body.push(.Field { label: "End", value: "", hint: "The last" }) }
+    s
+}
+
+@c_fn("long_opened") pub fn opened(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, scene: plasma.phone.Obj, _session: plasma.phone.Obj, _options: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        plasma.phone.open(this, scene, "Long", [first()])
+        plasma.phone.act_as_asked(this)
+    }
+}
+@c_fn("long_pressed") pub fn pressed(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, control: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        let m = plasma.phone.message_of(this, control) ?? return
+        plasma.phone.enter(this, m, page(m), true)
+    }
+}
+@c_fn("long_chosen") pub fn chosen(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _table: plasma.phone.Obj, _path: plasma.phone.Obj) {}
+@c_fn("long_linked") pub fn linked(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _scene: plasma.phone.Obj, _contexts: plasma.phone.Obj) {}
+
+@export("long_main") pub fn begin(_count: i32, _words: u64) -> i32 {
+    provide { plasma.phone.Kit, Hooks } {
+        plasma.phone.start(plasma.phone.Callbacks { opened: Hooks.opened_cb(), linked: Hooks.linked_cb(), pressed: Hooks.pressed_cb(), chosen: Hooks.chosen_cb(), work: .None })
+    }
+}

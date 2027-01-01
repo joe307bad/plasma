@@ -6,7 +6,7 @@ description: Running an app with plasma.mac.run, reading fields, menus, links in
 ## run
 
 ```blood
-pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None, news: Option<plasma.Msg> = .None)
+pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, move plasma.Msg| -> (), link: Option<plasma.Msg> = .None, work: Option<plasma.mac.Work> = .None, news: Option<plasma.Msg> = .None, files: Option<plasma.Msg> = .None)
 ```
 
 | Argument | What it is |
@@ -18,6 +18,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
 | `link` | What `on` hears when a link to the app is opened |
 | `work` | Does the slow work a screen asks for: see [below](#slow-work) |
 | `news` | What `on` hears after another thread called `plasma.mac.wake()`: see [below](#news-from-another-thread) |
+| `files` | What `on` hears when somebody drops files on the window or pastes them: see [below](#files-people-give) |
 
 `run` needs the `plasma.mac.Kit` service and returns when the window is closed:
 
@@ -102,7 +103,23 @@ fn ask(found: std.sync.Channel<str>) needs { std.tasks.Tasks, plasma.mac.Waker }
 if msg.kind == NEWS { loop { m.lines.push(found.try_recv() catch { _ => break }) } }
 ```
 
-`wake` carries nothing, so what was found waits in a channel. Several calls may arrive as one message: take everything that is there. It needs only the `plasma.mac.Waker` service, provided in `main` beside `plasma.mac.Kit`, which other threads can't use. The message is `run`'s last argument, after `link` and `work`: `.None, .None, .Some(plasma.Msg { kind: NEWS })` for an app with neither.
+`wake` carries nothing, so what was found waits in a channel. Several calls may arrive as one message: take everything that is there. It needs only the `plasma.mac.Waker` service, provided in `main` beside `plasma.mac.Kit`, which other threads can't use. The message is `run`'s argument after `link` and `work`: `.None, .None, .Some(plasma.Msg { kind: NEWS })` for an app with neither.
+
+## Files people give
+
+`plasma.mac.choose_files(kinds)` asks for files in the system's panel, waits for the answer, and returns their paths, or none. `kinds` are the system's names of what may be chosen, such as `public.image` and `public.movie`.
+
+With a `files` message, people can also drop files on the window and paste them, whichever page shows. `plasma.mac.given_files()` then returns their paths, once. A picture that was copied and is no file yet, such as part of the screen, is one called `Pasted.png`, which the next one replaces. While a text has the keyboard, Paste is for the text.
+
+```blood
+// in on:
+if msg.kind == CHOOSE { m.take(plasma.mac.choose_files(["public.image"])) }
+if msg.kind == GIVEN { m.take(plasma.mac.given_files()) }
+```
+
+Anything can be dropped, so the app checks what it was given and says what it can't use. A bundled app can read these files and no others outside its own folder, and only until it quits: copy what has to stay.
+
+For tests, `PLASMA_FILES` has the paths that `choose_files` returns, a line each, and no panel opens. `PLASMA_CLIPBOARD` is the name of a clipboard to paste from instead of everybody's.
 
 ## Other helpers
 

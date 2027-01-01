@@ -13,6 +13,9 @@ const DRAG: u32 = 0xfffffffa
 /// And typing the words of -PlasmaType in the page's field. Written as `type`.
 const TYPE: u32 = 0xfffffffb
 
+/// Neither is this a message of the app: the video with number `arg` of the page is to play. Written as `play`.
+const PLAY: u32 = 0xfffffff9
+
 /// `-PlasmaClicks "MS KIND ARG, MS KIND ARG"` when launching: so many milliseconds after the screen before it
 /// showed, what a button with that message would do; KIND 0 goes back, and
 /// `scroll` scrolls to ARG points from the top, once every line is made; `drag` goes there without that. How long each took goes to standard
@@ -27,7 +30,7 @@ fn asked_click(i: u64) -> Option<(u64, plasma.Msg)> needs { Kit } {
     if i >= each.len() { return .None }
     let parts = each[i].trim().split(" ")
     if parts.len() != 3 { return .None }
-    .Some((std.num.parse_u64(parts[0]) ?? return .None, plasma.Msg { kind: if parts[1] == "scroll" { SCROLL } else if parts[1] == "drag" { DRAG } else if parts[1] == "type" { TYPE } else { std.num.parse_u32(parts[1]) ?? return .None }, arg: std.num.parse_u64(parts[2]) ?? return .None }))
+    .Some((std.num.parse_u64(parts[0]) ?? return .None, plasma.Msg { kind: if parts[1] == "scroll" { SCROLL } else if parts[1] == "drag" { DRAG } else if parts[1] == "type" { TYPE } else if parts[1] == "play" { PLAY } else { std.num.parse_u32(parts[1]) ?? return .None }, arg: std.num.parse_u64(parts[2]) ?? return .None }))
 }
 
 fn click_soon(this: Obj, i: u64) needs { Kit } {
@@ -52,10 +55,12 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
         if press.kind == SCROLL { scroll_now(this, press.arg.to_f64()); return .None }
         if press.kind == DRAG { if body_now(this) is .Some(b) { if Kit.is_kind(b, class(c"UIScrollView")) { Kit.lay_out(b); Kit.scroll_to(b, Size { width: 0.0, height: reach(b, press.arg.to_f64()) - Kit.room(b).top }) } }; return .None }
         if press.kind == TYPE { fill_field(this); return .None }
+        if press.kind == PLAY { play_film(this, press.arg); return .None }
         if press.kind != BACK { return .Some(press) }
         let _ = Kit.go_back(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None, true)
         return .None
     }
+    if m.kind == PLAY { play_film(this, m.arg); return .None }
     if m.kind != CLICKED { return .Some(m) }
     let (_, press) = asked_click(m.arg) ?? return .None
     if Kit.attached(this, Kit.sel(c"plasmaWindow")) is .Some(w) { Kit.lay_out(w) }

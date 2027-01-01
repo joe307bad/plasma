@@ -28,7 +28,7 @@ The tour fills an iPad, with its places in a sidebar
     Remove Directory    ${SHOTS}    recursive=yes
     ${r}=    Run Process    sh    phone/photograph.sh    ${APP}    ${ID}    ${SHOTS}
     ...    tour-ipad-welcome\=    tour-ipad-controls\=controls    tour-ipad-table\=table    tour-ipad-sections\=sections    tour-ipad-settings\=settings    tour-ipad-toast\=sync-failed
-    ...    tour-ipad-list\=list    tour-ipad-search\=list?silver alpine    tour-ipad-pictures\=pictures    tour-ipad-drawing\=drawing    tour-ipad-waiting\=working
+    ...    tour-ipad-list\=list    tour-ipad-search\=list?silver alpine    tour-ipad-pictures\=pictures    tour-ipad-drawing\=drawing    tour-ipad-waiting\=working    tour-ipad-files\=files
     ...    cwd=${ROOT}    env:DEVICE=ipad    stderr=STDOUT    timeout=900s
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0    the iPad layout breaks a guideline: ${r.stdout}[-1500:]    values=False
@@ -37,9 +37,9 @@ The tour fills an iPad, with its places in a sidebar
     ${width}    ${height}=    Evaluate    $size.stdout.split()
     FOR    ${text}    IN    extra-small    large    accessibility-extra-extra-extra-large
         Should Match Regexp    ${r.stdout}    (?m)^${text}: the window is ${width} by ${height} points, its sidebar [1-9][0-9]+$
-        Should Contain    ${r.stdout}    ${text}: finished, 13 screens, 0 problems
+        Should Contain    ${r.stdout}    ${text}: finished, 14 screens, 0 problems
     END
-    FOR    ${name}    IN    welcome    controls    table    sections    settings    toast    list    search    pictures    drawing    waiting
+    FOR    ${name}    IN    welcome    controls    table    sections    settings    toast    list    search    pictures    drawing    waiting    files
         File Should Exist    ${SHOTS}/tour-ipad-${name}.png
         Log    <img src="${SHOTS}/tour-ipad-${name}.png" width="500">    html=yes
     END

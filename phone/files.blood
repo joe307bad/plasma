@@ -1,0 +1,140 @@
+/// Files that somebody gives the app, from Photos or from Files. The system's own pickers show them, in a process of
+/// their own: the app is given what was chosen, and needs no leave to see the rest.
+namespace plasma.phone
+
+/// Asks which of several ways to go, each with its message, or none of them.
+pub fn ask_which(this: Obj, question: str, ways: Vec<(str, plasma.Msg)>) needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(_) { return }
+    let a = Kit.alert(class(c"UIAlertController"), str_of(question), str_of(""), 1)
+    let all = ways.clone()
+    for (title, m) in all {
+        let b = Kit.answer(class(c"UIAlertAction"), str_of(title), 0, on_answer())
+        means(b, m, this)
+        Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
+        Kit.add_answer(a, b)
+    }
+    let no = Kit.answer(class(c"UIAlertAction"), str_of("Cancel"), 1, on_answer())
+    Kit.attach(no, Kit.sel(c"plasmaScene"), .Some(this), 0)
+    Kit.attach(no, Kit.sel(c"plasmaAnswers"), .Some(no), 0)
+    Kit.add_answer(a, no)
+    Kit.attach(this, Kit.sel(c"plasmaAsking"), .Some(a), 1)
+    Kit.present(under(this) ?? return, a, true, .None)
+}
+
+/// Says something that has to be read, such as why a file can't be taken, until the person has.
+pub fn say(this: Obj, title: str, words: str) needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaAsking")) is .Some(_) { return }
+    let a = Kit.alert(class(c"UIAlertController"), str_of(title), str_of(words), 1)
+    let b = Kit.answer(class(c"UIAlertAction"), str_of("OK"), 0, on_answer())
+    Kit.attach(b, Kit.sel(c"plasmaScene"), .Some(this), 0)
+    Kit.attach(b, Kit.sel(c"plasmaAnswers"), .Some(b), 0)
+    Kit.add_answer(a, b)
+    Kit.attach(this, Kit.sel(c"plasmaAsking"), .Some(a), 1)
+    Kit.present(under(this) ?? return, a, true, .None)
+}
+
+/// Lets the person choose pictures and recordings, from Photos or else from Files. Then the app is told `m`, and
+/// `words_with` gives the paths of copies that are the app's own, a line each; nothing is told if they thought better of
+/// it. `kinds` are what Files offers, such as `public.image`. A test names the files with `-PlasmaFiles`, as no one is
+/// there to choose.
+pub fn choose_files(this: Obj, m: plasma.Msg, from_photos: bool, kinds: Vec<str>) needs { Kit } {
+    if Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaFiles")) is .Some(all) { answer(this, m, told(.Some(all))); return }
+    Kit.attach(this, Kit.sel(c"plasmaWants"), .Some(packed(m)), 1)
+    let picker = if from_photos {
+        let how = ours(Kit.init(Kit.alloc(class(c"PHPickerConfiguration"))))
+        Kit.set_limit(how, 0)
+        // As they were taken: asked for otherwise, a recording is made anew first, which takes as long as it plays.
+        Kit.set_as_is(how, 1)
+        let p = ours(Kit.init_photos(Kit.alloc(class(c"PHPickerViewController")), how))
+        Kit.set_delegate(p, this)
+        p
+    } else {
+        let all = make(c"NSMutableArray")
+        for k in kinds { if Kit.type_named(class(c"UTType"), str_of(k)) is .Some(t) { Kit.push(all, t) } }
+        let p = ours(Kit.init_documents(Kit.alloc(class(c"UIDocumentPickerViewController")), all, true))
+        Kit.set_many(p, true)
+        Kit.set_delegate(p, this)
+        p
+    }
+    Kit.present(under(this) ?? return, picker, true, .None)
+}
+
+/// Files gave these, already copied for the app.
+@c_fn("plasma_phone_documents") pub fn documents(this: Obj, _cmd: Sel, _picker: Obj, urls: Obj) needs { Calls } {
+    let paths = Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return))
+    let _ = Calls.autorelease(paths)
+    for i in 0..Calls.count(urls) { if Calls.path_in(Calls.at(urls, i)) is .Some(p) { Calls.push(paths, p) } }
+    tell_paths(this, paths)
+}
+
+/// Photos gave these, which have yet to be copied out of it: from iCloud that can take a while.
+@c_fn("plasma_phone_photos") pub fn photos(this: Obj, _cmd: Sel, picker: Obj, found: Obj) needs { Calls } {
+    Calls.dismiss(picker, true, .None)
+    let count = Calls.count(found)
+    if count == 0 { return }
+    let numbers = Calls.class_named(c"NSNumber") ?? return
+    let paths = Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return))
+    let _ = Calls.autorelease(paths)
+    Calls.attach(this, Calls.sel(c"plasmaPaths"), .Some(paths), 1)
+    Calls.attach(this, Calls.sel(c"plasmaAwaits"), .Some(Calls.number(numbers, count)), 1)
+    let holder = Calls.class_named(c"PlasmaScene") ?? return
+    Calls.attach(holder, Calls.sel(c"plasmaThis"), .Some(this), 0)
+    let then = Calls.attached(holder, Calls.sel(c"plasmaCopies")) ?? return
+    let text = Calls.class_named(c"NSString") ?? return
+    for i in 0..count {
+        let p = Calls.provider(Calls.at(found, i))
+        // A live photo is a picture too, so recordings are asked for only where there is no picture.
+        let kind = if Calls.has_kind(p, Calls.string(text, c"public.image")) { c"public.image" } else { c"public.movie" }
+        let _ = Calls.file_of(p, Calls.string(text, kind), then)
+    }
+}
+
+/// One of them is there until this returns, on a thread of the system's: it is copied to a folder of its own, as two may have the same name.
+@c_fn("plasma_phone_copied") pub fn copied(_block: Obj, url: Option<Obj>, _why: Option<Obj>) needs { Calls } {
+    let this = Calls.attached(Calls.class_named(c"PlasmaScene") ?? return, Calls.sel(c"plasmaThis")) ?? return
+    let text = Calls.class_named(c"NSString") ?? return
+    let path = Calls.string(text, c"")
+    if url is .Some(u) {
+        let files = Calls.files(Calls.class_named(c"NSFileManager") ?? return)
+        let folder = Calls.and_text(Calls.temporary(), Calls.new_name(Calls.uuid(Calls.class_named(c"NSUUID") ?? return)))
+        let _ = Calls.make_folder(files, folder, true, .None, .None)
+        let from = Calls.path_in(u) ?? return
+        let to = Calls.and_text(Calls.and_text(folder, Calls.string(text, c"/")), Calls.last_part(from))
+        if Calls.copy_file(files, from, to, .None) { path = to }
+    }
+    Calls.on_main(this, Calls.sel(c"plasmaPicked:"), path, false)
+}
+
+/// Back on the app's own thread. The last one tells the app.
+@c_fn("plasma_phone_picked") pub fn picked(this: Obj, _cmd: Sel, path: Obj) needs { Calls } {
+    let paths = Calls.attached(this, Calls.sel(c"plasmaPaths")) ?? return
+    if Calls.length(path) > 0 { Calls.push(paths, path) }
+    let left = Calls.value(Calls.attached(this, Calls.sel(c"plasmaAwaits")) ?? return)
+    if left > 1 { Calls.attach(this, Calls.sel(c"plasmaAwaits"), .Some(Calls.number(Calls.class_named(c"NSNumber") ?? return, left - 1)), 1); return }
+    Calls.attach(this, Calls.sel(c"plasmaAwaits"), .None, 1)
+    tell_paths(this, paths)
+}
+
+/// As `answer` does: the message, and with it the paths.
+fn tell_paths(this: Obj, paths: Obj) needs { Calls } {
+    let m = Calls.attached(this, Calls.sel(c"plasmaWants")) ?? return
+    let all = Calls.init(Calls.alloc(Calls.class_named(c"NSMutableArray") ?? return))
+    let _ = Calls.autorelease(all)
+    Calls.push(all, m)
+    Calls.push(all, Calls.joined(paths, Calls.string(Calls.class_named(c"NSString") ?? return, c"\n")))
+    Calls.later(this, Calls.sel(c"plasmaPress:"), all, 0.0)
+}
+
+/// What the pickers call, on the scene's class before it is registered.
+fn define_files(s: Obj) needs { Kit } {
+    let _ = Kit.add_choose(s, Kit.sel(c"documentPicker:didPickDocumentsAtURLs:"), Kit.documents_cb(), c"v@:@@")
+    let _ = Kit.add_choose(s, Kit.sel(c"picker:didFinishPicking:"), Kit.photos_cb(), c"v@:@@")
+    let _ = Kit.add_press(s, Kit.sel(c"plasmaPicked:"), Kit.picked_cb(), c"v@:@")
+}
+/// The block that calls `copied`, made once as `on_answer`'s is.
+fn hold_copies() needs { Kit } {
+    let holder = class(c"PlasmaScene")
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    Kit.attach(holder, Kit.sel(c"plasmaCopyShape"), .Some(shape), 1)
+    Kit.attach(holder, Kit.sel(c"plasmaCopies"), .Some(Kit.copy_block(CopyBlock { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.copied_cb(), shape: Kit.bytes(shape) })), 1)
+}

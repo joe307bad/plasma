@@ -114,7 +114,9 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_press(s, Kit.sel(c"plasmaClose:"), Kit.close_cb(), c"v@:@")
         let _ = Kit.add_tab(s, Kit.sel(c"tabBarController:didSelectViewController:"), Kit.tab_cb(), c"v@:@@")
         if Kit.protocol_named(c"UIWindowSceneDelegate") is .Some(p) { let _ = Kit.conform(s, p) }
+        define_files(s)
         Kit.register(s)
+        hold_copies()
     }
     define_list()
     if Kit.new_class(class(c"UIView"), c"PlasmaDrawing", 0) is .Some(v) {
@@ -183,7 +185,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
-        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
@@ -217,6 +219,9 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     .Some(m)
 }
 
+/// The view of a screen, also while it is made and the screen hasn't got it yet: see `enter`.
+fn view_of(c: Obj) -> Obj needs { Kit } { Kit.attached(c, Kit.sel(c"plasmaPage")) ?? Kit.view(c) }
+
 /// Fills a view controller with a screen's body, title and buttons.
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     // Nothing is kept between calls but what is attached: here, the screen as text but for how far its
@@ -233,6 +238,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaLater"), .Some(later), 1)
     Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
+    Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
@@ -272,7 +278,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.push(buttons, ours(Kit.init_bar_view(Kit.alloc(class(c"UIBarButtonItem")), b)))
     }
     Kit.set_buttons(item, buttons)
-    let page = Kit.view(c)
+    let page = view_of(c)
     if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); end_editors(c); return }
     // Drawn again, it stays where the reader had scrolled to.
     let at: Option<Spot> = .None
@@ -287,9 +293,10 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.add_view(page, scroll)
     // It ends where the keyboard begins, and pulling it down puts the keyboard away.
     Kit.set_keyboard_away(scroll, 2)
-    let edge = Kit.keyboard_edge(page)
-    Kit.set_edge_safe(edge, false)
-    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), Kit.top(edge)), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    // Only with something to type in: following the keyboard is much of what a page costs to show.
+    let end = Kit.bottom(page)
+    if s.typed_names().len() > 0 { let edge = Kit.keyboard_edge(page); Kit.set_edge_safe(edge, false); end = Kit.top(edge) }
+    for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), end), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
     let body = line(true, 28.0)
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
@@ -574,7 +581,17 @@ pub fn enter(this: Obj, m: plasma.Msg, s: plasma.Screen, animated: bool) needs {
     let c = make(c"UIViewController")
     Kit.set_title_mode(Kit.item(c), 2)
     remember(c, m)
+    // Laid out in the window, behind all that shows: a page that comes into it later is laid out once more. The
+    // screen gets it only then, as UIKit takes a screen whose view comes into the window to appear, twice in all.
+    let w = Kit.attached(this, Kit.sel(c"plasmaWindow"))
+    if w is .Some(window) {
+        let page = make(c"UIView")
+        Kit.set_layer_frame(page, Kit.bounds(window))
+        Kit.put_view(window, page, 0)
+        Kit.attach(c, Kit.sel(c"plasmaPage"), .Some(page), 1)
+    }
     fill(this, c, s)
+    if w is .Some(_) { Kit.set_view(c, view_of(c)); Kit.attach(c, Kit.sel(c"plasmaPage"), .None, 1) }
     Kit.go(nav, c, animated)
     show_toast(this, s.toast)
     begin_work(this, s.work)
