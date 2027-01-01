@@ -23,9 +23,11 @@ fn draw(m: Model) -> plasma.Screen {
     for i in 0..60 { lines.push(plasma.Line { title: "$name $i", note: "A line", cells: [.Words { text: "$i" }], message: plasma.Msg { kind: DO, arg: i }, acts: [plasma.Act { title: "Do $name", message: plasma.Msg { kind: DO, arg: i } }] }) }
     let columns: Vec<plasma.Column> = [plasma.Column { title: "N", about: "Number" }]
     if m.at == 2 {
+        columns = []
         columns.push(plasma.Column { title: "Comes Around" })
         columns.push(plasma.Column { title: "Where" })
         for i in 0..lines.len() {
+            lines[i].cells = []
             lines[i].cells.push(.Words { text: if i % 2 == 0 { "tomorrow" } else { "in 11 months" } })
             lines[i].cells.push(.Words { text: if i == 1 { "on the shelf over the door to the cellar" } else { "behind the stairs" } })
         }

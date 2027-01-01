@@ -5,8 +5,8 @@ namespace plasma.mac
 /// can be typed in by its name, and `old` what was there before the page was drawn again. `named` is
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
-/// `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj }
+/// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -25,7 +25,7 @@ fn move_progress(s: plasma.Screen, p: Pressables) needs { Kit } {
 }
 
 /// What is left to put at the end of a long stack: see `extend`.
-struct Items { stack: Obj, left: Vec<plasma.View>, inset: f64 }
+struct Items { stack: Obj, left: Vec<plasma.View>, inset: f64, tight: bool }
 /// How many items a stack begins with, and gets at a time.
 const FEW: u64 = 9
 /// A button that nobody sees, over (or `behind`) what is in `row`, with `menu` for the right button. At `frame`, as in a table, or as big as `over`.
@@ -339,7 +339,7 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     if vertical {
         let n = if items.len() > FEW + 2 { FEW } else { items.len() }
         add_parts(s, items.slice(0, n), inset, mut p)
-        if n < items.len() { p.more.push(Items { stack: s, left: items.slice(n, items.len()), inset }) }
+        if n < items.len() { p.more.push(Items { stack: s, left: items.slice(n, items.len()), inset, tight: p.tight }) }
     } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
     s
 }
@@ -446,7 +446,10 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_way(main, 1)
             Kit.set_alignment(main, 5)
             Kit.set_spacing(main, 16.0)
+            let was = p.tight
+            p.tight = true
             add_parts(main, body, 0.0, mut p)
+            p.tight = was
             let all = make(c"NSStackView")
             Kit.set_way(all, 0)
             Kit.set_alignment(all, 3)
@@ -514,7 +517,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             row
         }
         .Table { first, columns, lines } => {
-            let widths = widths_of(columns, lines)
+            let widths = widths_of(columns, lines, p.tight)
             let all = table(first, columns, widths, lines.len())
             let at: u64 = 0
             while at < lines.len() {

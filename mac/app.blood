@@ -460,8 +460,11 @@ fn extend(mut w: Window, s: plasma.Screen, body: Obj, near: f64, mut p: Pressabl
 fn add_items(i: u64, mut p: Pressables) needs { Kit } {
     let m = p.more.remove(i) catch { _ => return }
     let n = std.num.min(FEW, m.left.len())
+    let was = p.tight
+    p.tight = m.tight
     add_parts(m.stack, m.left.slice(0, n), m.inset, mut p)
-    if n < m.left.len() { p.more.push(Items { stack: m.stack, left: m.left.slice(n, m.left.len()), inset: m.inset }) }
+    p.tight = was
+    if n < m.left.len() { p.more.push(Items { stack: m.stack, left: m.left.slice(n, m.left.len()), inset: m.inset, tight: m.tight }) }
 }
 
 /// Builds all that waits for somebody to scroll there.
