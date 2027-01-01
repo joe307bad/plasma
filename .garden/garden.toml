@@ -171,6 +171,13 @@ name = "Everything on a Mac has a menu item or a key"
 about = "The menu bar has an item for every control on the screen, made from the screen itself."
 
 [[scenario.case]]
+id = "filter"
+name = "A small field in a line of links narrows what is below it while somebody types"
+about = "An app finds things in a long page without a page for searching."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["What is below changes with each letter, on a Mac and an iPhone", "The cursor stays in the field while the page is drawn again", "Emptying the field brings everything back"]
+
+[[scenario.case]]
 id = "voiceover"
 name = "A whole app can be used with VoiceOver"
 about = "Everything has a name, and a whole task can be done through what VoiceOver finds and presses."
