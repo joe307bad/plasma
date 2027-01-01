@@ -1,0 +1,95 @@
+/// What a table's dot looks like besides its colour: its `Form` and its `Fill`. Both are drawn from the same outlines
+/// on a Mac and an iPhone, so they look the same there.
+namespace plasma
+
+/// A dot's outline. An app says what each stands for; `Round` is the usual one. `Half` is round on the left and
+/// square on the right, for what is both.
+@derive(Eq, Copy, Show)
+pub enum Form { Round, Square, Half }
+
+/// The inside of a dot: full, with a cross cut out of it, or only its edge.
+@derive(Eq, Copy, Show)
+pub enum Fill { Full, Crossed, Hollow }
+
+/// How much smaller than a round one a square dot is on each side, as it looks larger.
+const SQUARED: f64 = 0.04
+/// How wide the edge of a hollow dot is, of the whole dot.
+const EDGE: f64 = 0.17
+/// The cross in a dot: how long each of its arms is from the middle, and half their width.
+const ARM: f64 = 0.3
+const ARM_WIDE: f64 = 0.075
+
+/// The corners of a dot's outline, in a square one wide, `inset` in from its edge. It is the same upside down.
+pub fn Form.outline(f: Form, inset: f64 = 0.0) -> Vec<Point> {
+    let out: Vec<Point> = []
+    let r = 0.5 - inset
+    let s = r - SQUARED
+    if f == .Square { return [Point { x: 0.5 - s, y: 0.5 - s }, Point { x: 0.5 + s, y: 0.5 - s }, Point { x: 0.5 + s, y: 0.5 + s }, Point { x: 0.5 - s, y: 0.5 + s }] }
+    // A circle in straight lines so short that nobody sees them, or its left half.
+    let (steps, turn): (u64, f64) = if f == .Round { (48, 6.283185307179586) } else { (24, 3.141592653589793) }
+    let around = if f == .Round { r } else { s }
+    for i in 0..(if f == .Round { steps } else { steps + 1 }) {
+        let a = 1.5707963267948966 + turn * i.to_f64() / steps.to_f64()
+        out.push(Point { x: 0.5 + around * std.f64.cos(a), y: 0.5 + around * std.f64.sin(a) })
+    }
+    if f == .Half { out.push(Point { x: 0.5 + s, y: 0.5 - s }); out.push(Point { x: 0.5 + s, y: 0.5 + s }) }
+    out
+}
+
+/// Everything of a dot that is filled, in a square one wide: where two of these overlap, there is a hole.
+pub fn drawn_dot(form: Form, fill: Fill) -> Vec<Vec<Point>> {
+    match fill {
+        .Full => [form.outline()]
+        .Hollow => [form.outline(), form.outline(EDGE)]
+        .Crossed => {
+            let cross: Vec<Point> = []
+            let (a, w) = (ARM, ARM_WIDE)
+            for (x, y) in [(0.0 - w, 0.0 - a), (w, 0.0 - a), (w, 0.0 - w), (a, 0.0 - w), (a, w), (w, w), (w, a), (0.0 - w, a), (0.0 - w, w), (0.0 - a, w), (0.0 - a, 0.0 - w), (0.0 - w, 0.0 - w)] {
+                // Turned by an eighth.
+                let d = 0.7071067811865476
+                cross.push(Point { x: 0.5 + (x - y) * d, y: 0.5 + (x + y) * d })
+            }
+            [form.outline(), cross]
+        }
+    }
+}
+
+/// How long the way around an outline is.
+pub fn way_around(all: Vec<Point>) -> f64 {
+    let out: f64 = 0.0
+    for i in 0..all.len() {
+        let (a, b) = (all[i], all[(i + 1) % all.len()])
+        out += std.f64.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
+    }
+    out
+}
+
+/// How much of the square a shape takes.
+fn area(all: Vec<Point>) -> f64 {
+    let out: f64 = 0.0
+    for i in 0..all.len() { let (a, b) = (all[i], all[(i + 1) % all.len()]); out += a.x * b.y - b.x * a.y }
+    std.f64.abs(out) / 2.0
+}
+
+test "each form of a dot is another, stays in its square, and is as large to the eye" {
+    let (round, square, half) = (Form.Round.outline(), Form.Square.outline(), Form.Half.outline())
+    for f in [round.clone(), square.clone(), half.clone()] { for p in f { assert p.x > -0.001 && p.x < 1.001 && p.y > -0.001 && p.y < 1.001 } }
+    assert area(round) > 0.77 && area(round) < 0.79 && area(square) > 0.84 && area(square) < 0.85
+    // The left half is round and the right one square: the top left corner is missing, and the right one is there.
+    let (left, right) = (false, false)
+    for p in half { if p.x < 0.15 && p.y < 0.15 { left = true }; if p.x > 0.9 && p.y < 0.1 { right = true } }
+    assert !left && right
+    assert way_around(square) > 3.67 && way_around(square) < 3.69 && way_around(round) > 3.13 && way_around(round) < 3.15
+}
+
+test "a full, a crossed and a hollow dot differ by far more than a line" {
+    for f in [Form.Round, Form.Square, Form.Half] {
+        let full = drawn_dot(f, .Full)
+        let (crossed, hollow) = (drawn_dot(f, .Crossed), drawn_dot(f, .Hollow))
+        assert full.len() == 1 && crossed.len() == 2 && hollow.len() == 2
+        let whole = area(full[0])
+        // The cross takes a good part out, and stays inside.
+        assert area(crossed[1]) > 0.15 * whole && area(hollow[1]) > 0.35 * whole
+        for p in crossed[1] { assert p.x > 0.15 && p.x < 0.85 && p.y > 0.15 && p.y < 0.85 }
+    }
+}
