@@ -71,10 +71,11 @@ pub enum View {
     Video { file: str, spoken: Spoken }
     /// Lines with columns, such as items and how each stands at each step. `first` names the first
     /// column, which holds each line's title and note; `columns` name the rest, one cell each. An
-    /// iPhone has no room for columns: it shows each line as a link with its dots under it.
+    /// iPhone has no room for columns: it shows each line as a link, with its title over two lines at
+    /// most and its note and dots below.
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     /// A page in parts: a list of them down the side, one chosen, and what that one shows beside
-    /// it. An iPhone puts the list above.
+    /// it. An iPhone puts them above: as segments up to four, and more as one line that slides sideways.
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     /// A markdown editor under its name, like EasyMDE: a toolbar, text that looks like what it says
     /// while its signs stay visible, a preview, and a line below that counts. Like a field, what it holds

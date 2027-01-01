@@ -48,8 +48,7 @@ const AS_USUAL: f64 = -3.4028234663852886e38
 
 /// Makes the sidebar as wide as the size of text needs, which the person can change while the app runs.
 fn widen(split: Obj) needs { Kit } {
-    let large = told(.Some(Kit.text_size(Kit.running(class(c"UIApplication"))))).contains("Accessibility")
-    let wide = if large { WIDE_SIDEBAR } else { AS_USUAL }
+    let wide = if is_large() { WIDE_SIDEBAR } else { AS_USUAL }
     // Without a least width UIKit makes it narrower again on a small iPad.
     Kit.set_narrowest(split, wide)
     Kit.set_widest(split, wide)
