@@ -223,8 +223,16 @@ fn card(space: f64, edge: f64) -> Obj needs { Kit } {
     c
 }
 
-/// A setting's line: its name at the start, its control at the end.
-fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
+/// A setting's line: its name at the start, its control at the end. A `long` one, which has words of its own, stands
+/// under its name when text is very large: beside it, it would leave the name no room.
+fn setting(label: str, control: Obj, also: Option<Obj>, long: bool = false) -> Obj needs { Kit } {
+    if long && is_large() {
+        let all = line(true, 4.0)
+        Kit.set_alignment(all, 1)
+        Kit.add_arranged(all, words(label, .Body, .Label))
+        Kit.add_arranged(all, control)
+        return all
+    }
     let row = line(false, 12.0)
     Kit.add_arranged(row, words(label, .Body, .Label))
     let slack = make(c"UIView")
@@ -903,7 +911,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.put(p.asks, items, str_of(label))
             Kit.set_spoken(v, .Some(str_of("$label: $now")))
             Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-            setting(label, v, .None)
+            setting(label, v, .None, true)
         }
         .Date { label, value, message, least, most } => {
             let d = make(c"UIDatePicker")
