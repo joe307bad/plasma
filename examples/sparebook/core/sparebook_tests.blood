@@ -1,0 +1,124 @@
+namespace sparebook
+
+fn full() -> Model { let today = plasma.Day.new(2027, 1, 1).number(); Model { today, book: sample(today), folder: "/photos" } }
+fn shown(m: Model) -> str { "${draw(m).body}" }
+
+test "every screen keeps Plasma's rules, with a full book and an empty one" {
+    for path in everywhere(full().book) {
+        let (m, none) = (full(), Model { today: full().today })
+        m.go(path)
+        none.go(path)
+        assert plasma.audit(draw(m)) == []
+        assert plasma.audit(draw(none)) == []
+    }
+    // Long words, and a book that is late in everything.
+    let m = full()
+    for i in 0..m.book.things.len() { m.book.things[i].room = "A room with a very long name number $i"; m.book.things[i].changes = [1]; m.book.things[i].photo = "$i.jpg" }
+    for path in everywhere(m.book) { let n = m.clone(); n.go(path); assert plasma.audit(draw(n)) == [] }
+}
+
+test "what is due comes first, and says how late it is" {
+    let m = full()
+    let s = draw(m)
+    assert s.title == "Things" && s.subtitle == "1 due now, 2 soon"
+    let body = shown(m)
+    assert body.contains("days late") && (body.find("Furnace Filter") ?? 9999) < (body.find("Fridge Water Filter") ?? 0)
+    assert (body.find("Vacuum Bags") ?? 9999) < (body.find("Model 440") ?? 0)
+}
+
+test "changed today is due again later, and off the shopping list" {
+    let m = full()
+    assert m.book.shopping(m.today) == [0, 2, 1, 4]
+    on(mut m, msg(CHANGED, 1))
+    assert draw(m).subtitle == "2 due soon" && m.book.shopping(m.today) == [2, 1, 4] && draw(m).toast is .Some(.Done { .. })
+    m.go("1")
+    // It can't be changed twice on one day, but a slip can be taken back.
+    assert !draw(m).primary()[0].is_enabled() && shown(m).contains("Apr 1, 2027, in 3 months")
+    on(mut m, msg(UNDO, 1))
+    assert draw(m).primary()[0].is_enabled() && shown(m).contains("late")
+}
+
+test "a thing is added from an idea, and needs a name" {
+    let m = Model { today: full().today }
+    on(mut m, msg(IDEA, 0))
+    assert (draw(m).sheet ?? return assert false).title() == "Add Thing" && m.at.draft.every == 3
+    give(mut m, "Name", "  ")
+    on(mut m, msg(SAVE))
+    assert draw(m).alert is .Some(_) && m.book.things.is_empty() && plasma.audit(draw(m)) == []
+    on(mut m, msg(UNDERSTOOD))
+    give(mut m, "Name", " Furnace Filter ")
+    give(mut m, "Takes", "16 × 20")
+    on(mut m, msg(LAST_IS, m.today - 100))
+    on(mut m, msg(SAVE))
+    assert draw(m).sheet is .None && m.book.things.len() == 1 && m.book.things[0].name == "Furnace Filter" && draw(m).subtitle == "1 due now"
+    on(mut m, msg(EDIT, 1))
+    give(mut m, "Name", "Air Filter")
+    on(mut m, msg(EVERY_IS, 5))
+    on(mut m, msg(SAVE))
+    assert m.book.things[0].every == 6 && m.book.things[0].takes == "16 × 20" && m.book.things[0].name == "Air Filter"
+    // A day that is still to come can't have been.
+    on(mut m, msg(EARLIER, 1))
+    on(mut m, msg(LAST_IS, m.today + 9))
+    on(mut m, msg(EARLIER_SAVE))
+    assert m.book.things[0].changes == [m.today - 100, m.today]
+}
+
+test "the shopping list takes what is wanted, ticks what is bought, and can be copied" {
+    let m = full()
+    on(mut m, msg(WANT, 6))
+    m.go("shopping")
+    assert draw(m).subtitle == "5 to buy" && shown(m).contains("For Furnace Filter, at Hardware Store")
+    on(mut m, msg(BOUGHT, 1))
+    assert draw(m).subtitle == "4 to buy" && !(copies(m, msg(COPY_LIST)) ?? "").contains("16 × 25")
+    assert (copies(m, msg(COPY_LIST)) ?? "").contains("- Cartridge F-204 (Fridge Water Filter), Appliance Store") && copies(m, msg(GO, 1)) is .None
+}
+
+test "a room narrows the things, and goes when its last thing does" {
+    let m = full()
+    on(mut m, msg(ROOM, 1))
+    assert m.at.room == "Closet" && shown(m).contains("Vacuum Bags") && !shown(m).contains("Oven Bulb")
+    m.go("4")
+    on(mut m, msg(DELETE, 4))
+    assert m.at.room == "" && m.at.open == 0 && draw(m).title == "Things" && shown(m).contains("Oven Bulb")
+}
+
+test "a photo's file goes with its thing, and a new photo has a new name" {
+    let m = full()
+    assert photo_name(m, 1, "/tmp/IMG.1.HEIC") == "1-1.heic"
+    set_photo(mut m, 1, "1-1.heic")
+    assert photo_name(m, 1, "x.heic") == "1-2.heic"
+    let before = m.book.clone()
+    set_photo(mut m, 1, "1-2.heic")
+    assert gone(before, m.book) == ["1-1.heic"] && gone(before, before).is_empty()
+    on(mut m, msg(ERASE))
+    assert m.book.things.is_empty() && m.book.next_id == 9 && gone(before, m.book) == ["1-1.heic"]
+}
+
+test "where the person is stays the same after it is kept and read" {
+    let m = full()
+    m.go("edit")
+    assert std.json.decode<Place>(std.json.encode<Place>(m.at))? == m.at
+    assert std.json.decode<Place>("{}")? == Place {}
+}
+
+test "the book is kept and read, and one that can't be read is set aside whole" {
+    provide { std.sys.MemFs } {
+        let none = load("/home")
+        assert none.0 == Book {} && none.1 == ""
+        let m = full()
+        assert keep("/home", Book {}, m.book) == ""
+        assert load("/home").0 == m.book
+        std.sys.write_text("/new.JPG", "a photo")?
+        take_photo(mut m, "/home", 1, "/new.JPG")
+        assert m.book.things[0].photo == "1-1.jpg" && std.sys.Fs.read_text("/home/photos/1-1.jpg")? == "a photo"
+        take_photo(mut m, "/home", 1, "/nowhere.jpg")
+        assert draw(m).alert is .Some(_) && m.book.things[0].photo == "1-1.jpg"
+        let before = m.book.clone()
+        on(mut m, msg(NO_PHOTO, 1))
+        assert keep("/home", before, m.book) == "" && !std.sys.Fs.exists("/home/photos/1-1.jpg")?
+        std.sys.write_text("/home/book.json", "{\"things\":[")?
+        let broken = load("/home")
+        assert broken.0 == Book {} && broken.1.contains("unreadable-1.json")
+        assert std.sys.Fs.read_text("/home/unreadable-1.json")? == "{\"things\":["
+    }
+}

@@ -1,0 +1,235 @@
+/// Sparebook keeps what the things at home take: the size of the filter, the kind of bulb, when it was last changed
+/// and when it is due again. This file is the book itself, without any screen.
+namespace sparebook
+
+/// Something at home that is changed now and then.
+@derive(Eq, Show, std.Json)
+pub struct Thing {
+    pub id: u64
+    pub name: str = ""
+    pub room: str = ""
+    /// What it takes, such as "16 × 25 × 1".
+    pub takes: str = ""
+    pub shop: str = ""
+    pub notes: str = ""
+    /// Months between changes; 0 is whenever it needs it.
+    pub every: u64 = 0
+    /// The days it was changed, by number, the earliest first.
+    pub changes: Vec<u64> = []
+    /// The name of its photo's file, in the app's own folder.
+    pub photo: str = ""
+    /// Put on the shopping list by hand, and bought already.
+    pub want: bool = false
+    pub bought: bool = false
+}
+
+/// Everything that is kept. Blood's JSON leaves out what it doesn't know and fills in what is missing, so a book from an
+/// older Sparebook stays readable.
+@derive(Eq, Show, std.Json)
+pub struct Book {
+    pub things: Vec<Thing> = []
+    pub next_id: u64 = 1
+    /// How many weeks ahead something due is put on the shopping list.
+    pub weeks: u64 = 2
+}
+
+/// How a thing stands today.
+@derive(Copy, Eq, Show)
+pub enum State { Late, Soon, Later, Whenever }
+
+/// The day `months` after `day`. The 31st becomes the last day of a shorter month.
+pub fn months_after(day: u64, months: u64) -> u64 {
+    let (y, m, d) = plasma.Day.from_number(day).parts()
+    let n = y * 12 + (m - 1) + months
+    let (year, month) = (std.num.min(n / 12, 9999), n % 12 + 1)
+    plasma.Day.new(year, month, std.num.min(d, plasma.days_in(year, month))).number()
+}
+
+pub fn Thing.last(t: Thing) -> Option<u64> { if t.changes.is_empty() { .None } else { .Some(t.changes[t.changes.len() - 1]) } }
+/// The day it is due, if it is changed regularly and was changed before.
+pub fn Thing.due(t: Thing) -> Option<u64> { if t.every == 0 { return .None }; .Some(months_after(t.last() ?? return .None, t.every)) }
+pub fn Thing.state(t: Thing, today: u64, weeks: u64) -> State {
+    let due = t.due() ?? return .Whenever
+    if due <= today { .Late } else if due <= today + weeks * 7 { .Soon } else { .Later }
+}
+/// Changed on that day. What was bought for it is used.
+pub fn Thing.changed(mut t: Thing, day: u64) {
+    if t.changes.contains(day) { return }
+    t.changes.push(day)
+    t.changes.sort()
+    if t.last() == .Some(day) { t.want = false; t.bought = false }
+}
+/// How many days it usually lasts, once it was changed twice.
+pub fn Thing.lasts(t: Thing) -> Option<u64> {
+    let n = t.changes.len()
+    if n < 2 { return .None }
+    .Some((t.changes[n - 1] - t.changes[0] + (n - 1) / 2) / (n - 1))
+}
+
+pub fn Book.at(b: Book, id: u64) -> Option<u64> { for i in 0..b.things.len() { if b.things[i].id == id { return .Some(i) } }; .None }
+/// The rooms there are, by name, each once.
+pub fn Book.rooms(b: Book) -> Vec<str> {
+    let out: Vec<str> = []
+    for t in b.things { if t.room != "" && !out.contains(t.room) { out.push(t.room.clone()) } }
+    out.sort()
+    out
+}
+/// Which things to buy for: those that are due soon or late, and those put on the list by hand. What is bought comes last.
+pub fn Book.shopping(b: Book, today: u64) -> Vec<u64> {
+    let (left, got): (Vec<u64>, Vec<u64>) = ([], [])
+    for i in b.by_due(today) {
+        let s = b.things[i].state(today, b.weeks)
+        if b.things[i].want || s == .Late || s == .Soon { if b.things[i].bought { got.push(i) } else { left.push(i) } }
+    }
+    for i in got { left.push(i) }
+    left
+}
+/// Where each thing is, what is due first coming first, then those without a day by name.
+pub fn Book.by_due(b: Book, _today: u64) -> Vec<u64> {
+    let keys: Vec<(u64, str, u64)> = []
+    for i in 0..b.things.len() { keys.push((b.things[i].due() ?? std.u64.MAX, b.things[i].name.lower(), i)) }
+    keys.sort()
+    let out: Vec<u64> = []
+    for (_, _, i) in keys { out.push(i) }
+    out
+}
+
+const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+/// A day as people write it, such as "Mar 3, 2027".
+pub fn written(day: u64) -> str { let (y, m, d) = plasma.Day.from_number(day).parts(); "${MONTHS[m - 1]} $d, $y" }
+
+fn many(n: u64, one: str, more: str) -> str { if n == 1 { "1 $one" } else { "$n $more" } }
+
+/// How far off a day is: "today", "tomorrow", "in 12 days", "in 3 months", "2 days late".
+pub fn away(day: u64, today: u64) -> str {
+    if day < today { return "${many(today - day, "day", "days")} late" }
+    match day - today {
+        0 => "today"
+        1 => "tomorrow"
+        n => if n < 60 { "in $n days" } else if n < 730 { "in ${(n + 15) / 30} months" } else { "in ${(n + 182) / 365} years" }
+    }
+}
+
+/// The shopping list as words, a line each, to paste in a message or a note.
+pub fn Book.list_text(b: Book, today: u64) -> str {
+    let out: str = ""
+    for i in b.shopping(today) {
+        let t = b.things[i].clone()
+        if t.bought { continue }
+        out.push("${if out == "" { "" } else { "\n" }}- ${t.buys()}${if t.takes == "" { "" } else { " (${t.name})" }}${if t.shop == "" { "" } else { ", ${t.shop}" }}")
+    }
+    out
+}
+/// What to ask for in the shop.
+pub fn Thing.buys(t: Thing) -> str { if t.takes == "" { t.name.clone() } else { t.takes.clone() } }
+
+/// The whole book as words, to keep somewhere else or to read without the app.
+pub fn Book.text(b: Book, today: u64) -> str {
+    let out: str = "Sparebook, ${written(today)}"
+    for i in b.by_due(today) {
+        let t = b.things[i].clone()
+        out.push("\n\n${t.name}")
+        if t.room != "" { out.push("\nWhere: ${t.room}") }
+        if t.takes != "" { out.push("\nTakes: ${t.takes}") }
+        if t.shop != "" { out.push("\nBuy at: ${t.shop}") }
+        out.push("\nChange: ${every_text(t.every)}")
+        if t.due() is .Some(d) { out.push("\nDue: ${written(d)}") }
+        if t.changes.len() > 0 {
+            out.push("\nChanged: ")
+            for k in 0..t.changes.len() { out.push("${if k == 0 { "" } else { "; " }}${written(t.changes[k])}") }
+        }
+        if t.notes != "" { out.push("\nNotes: ${t.notes}") }
+    }
+    out
+}
+
+/// The choices of how often, in months, and how each is said.
+pub const EVERY: [u64; 11] = [0, 1, 2, 3, 4, 6, 12, 24, 36, 60, 120]
+pub fn every_text(months: u64) -> str {
+    match months { 0 => "When it needs it", 1 => "Every month", 12 => "Every year", n => if n % 12 == 0 { "Every ${n / 12} years" } else { "Every $n months" } }
+}
+/// Which choice that is. A number of months that isn't one of them gets the next one up.
+pub fn every_at(months: u64) -> u64 { for i in 0..EVERY.len() { if EVERY[i] >= months { return i } }; EVERY.len() - 1 }
+
+/// What many homes have, to begin with: a name, how often in months, and an example of what it takes.
+pub struct Idea { pub name: str, pub every: u64, pub takes: str }
+pub const IDEAS: u64 = 16
+pub fn idea(i: u64) -> Idea {
+    let (name, every, takes): (str, u64, str) = match i {
+        0 => ("Furnace Filter", 3, "16 × 25 × 1, MERV 11")
+        1 => ("Water Filter", 6, "The cartridge's number")
+        2 => ("Smoke Alarm Battery", 12, "9 V")
+        3 => ("Smoke Alarm", 120, "The model on its back")
+        4 => ("Range Hood Filter", 6, "27 × 50 cm")
+        5 => ("Vacuum Bags", 2, "Type G")
+        6 => ("Toothbrush Heads", 3, "The fitting")
+        7 => ("Fridge Water Filter", 6, "The cartridge's number")
+        8 => ("Humidifier Wick", 4, "The model")
+        9 => ("Ceiling Bulb", 0, "E27, 2700 K, 8 W")
+        10 => ("Oven Bulb", 0, "E14, 25 W, 300 °C")
+        11 => ("Door Lock Batteries", 12, "4 × AA")
+        12 => ("Key Battery", 24, "CR2032")
+        13 => ("Printer Ink", 0, "The cartridge's number")
+        14 => ("Wiper Blades", 12, "60 and 45 cm")
+        _ => ("Razor Blades", 1, "The fitting")
+    }
+    Idea { name: name.clone(), every, takes: takes.clone() }
+}
+
+fn day(y: u64, m: u64, d: u64) -> u64 { plasma.Day.number(plasma.Day.from_iso("$y-${if m < 10 { "0" } else { "" }}$m-${if d < 10 { "0" } else { "" }}$d") ?? return 0) }
+test "a month on is the same day, or the last one of a shorter month" {
+    assert months_after(day(2027, 1, 15), 3) == day(2027, 4, 15)
+    assert months_after(day(2027, 1, 31), 1) == day(2027, 2, 28)
+    assert months_after(day(2027, 8, 31), 6) == day(2028, 2, 29)
+    assert months_after(day(2027, 12, 1), 1) == day(2028, 1, 1)
+    assert months_after(day(2027, 1, 1), 120) == day(2037, 1, 1)
+    assert months_after(day(9999, 12, 31), 1) == day(9999, 1, 31)
+}
+
+test "a thing is late on the day it is due, and soon a while before" {
+    let today = plasma.Day.new(2027, 1, 1).number()
+    let t = Thing { id: 1, every: 3, changes: [plasma.Day.new(2026, 10, 1).number()] }
+    assert t.due() == .Some(today) && t.state(today, 2) == .Late && t.state(today - 1, 2) == .Soon
+    assert t.state(today - 14, 2) == .Soon && t.state(today - 15, 2) == .Later
+    assert away(today, today) == "today" && away(today + 1, today) == "tomorrow" && away(today - 1, today) == "1 day late" && away(today - 9, today) == "9 days late"
+    assert away(today + 59, today) == "in 59 days" && away(today + 90, today) == "in 3 months" && away(today + 3650, today) == "in 10 years"
+    // Without a rhythm, or never changed, there is no day to wait for.
+    t.every = 0
+    assert t.state(today, 2) == .Whenever
+    assert (Thing { id: 2, every: 3 }).state(today, 2) == .Whenever
+}
+
+test "a change counts from its day, an earlier one only adds to what was" {
+    let t = Thing { id: 1, every: 1, want: true, bought: true, changes: [1000000] }
+    t.changed(999940)
+    assert t.changes == [999940, 1000000] && t.bought && t.lasts() == .Some(60)
+    t.changed(1000031)
+    t.changed(1000031)
+    assert t.changes.len() == 3 && !t.want && !t.bought && t.last() == .Some(1000031)
+}
+
+test "what is due soon, or wanted, is on the shopping list, and what is bought leaves its words" {
+    let today = plasma.Day.new(2027, 1, 1).number()
+    let b = Book { things: [
+        Thing { id: 1, name: "Bulb", takes: "E27", want: true }
+        Thing { id: 2, name: "Filter", takes: "16 × 25", shop: "Hardware Store", every: 3, changes: [today - 89] }
+        Thing { id: 3, name: "Alarm", every: 120, changes: [today] }
+        Thing { id: 4, name: "Wick", every: 1, changes: [today - 40], bought: true }
+    ] }
+    assert b.shopping(today) == [1, 0, 3]
+    assert b.list_text(today) == "- 16 × 25 (Filter), Hardware Store\n- E27 (Bulb)"
+    assert b.text(today).contains("Alarm\nChange: Every 10 years\nDue: Jan 1, 2037\nChanged: Jan 1, 2027")
+}
+
+test "a book is the same after it is kept and read, and an older or newer one can be read" {
+    let b = Book { things: [Thing { id: 7, name: "Ofen \"groß\"\n", takes: "60 × 45 😀", changes: [1, 2], photo: "7-1.jpg" }], next_id: 8 }
+    assert std.json.decode<Book>(std.json.encode<Book>(b))? == b
+    let old = std.json.decode<Book>("{\"things\":[{\"id\":4,\"name\":\"Bulb\",\"colour\":\"warm\"}],\"extra\":{}}")?
+    assert old.things[0].name == "Bulb" && old.weeks == 2
+}
+
+test "every choice of how often has words, and is found again" {
+    for i in 0..EVERY.len() { assert every_at(EVERY[i]) == i && every_text(EVERY[i]) != "" }
+    assert every_at(5) == 5 && every_at(500) == 10 && every_text(6) == "Every 6 months" && every_text(24) == "Every 2 years"
+    for i in 0..IDEAS { assert EVERY[every_at(idea(i).every)] == idea(i).every && idea(i).name != "" }
+}

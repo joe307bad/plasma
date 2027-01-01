@@ -19,7 +19,7 @@ Package {
             "initWithTarget:action:", "setCancelsTouchesInView:", "addGestureRecognizer:", "initWithName:target:selector:", "setAccessibilityCustomActions:", "filledButtonConfiguration",
             "allKeys", "performWithSender:target:", "isFirstResponder", "becomeFirstResponder", "setSecureTextEntry:", "setTextContentType:", "setKeyboardDismissMode:",
             "keyboardLayoutGuide", "setUsesBottomSafeArea:", "setObject:forKey:", "setDatePickerMode:", "setPreferredDatePickerStyle:",
-            "timeZoneForSecondsFromGMT:", "setTimeZone:", "calendarWithIdentifier:", "setCalendar:", "dateWithTimeIntervalSince1970:",
+            "timeZoneForSecondsFromGMT:", "localTimeZone", "secondsFromGMT", "setTimeZone:", "calendarWithIdentifier:", "setCalendar:", "dateWithTimeIntervalSince1970:",
             "timeIntervalSince1970", "setDate:", "date", "setMinimumDate:", "setMaximumDate:",
             "setMenu:", "setShowsMenuAsPrimaryAction:", "menuWithTitle:children:", "actionWithTitle:image:identifier:handler:", "setState:",
             "alertControllerWithTitle:message:preferredStyle:", "actionWithTitle:style:handler:", "addAction:", "setPreferredAction:", "presentViewController:animated:completion:",

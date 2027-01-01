@@ -1,0 +1,8 @@
+/// `sparebook`: a notebook of what the things at home take, such as a filter's size, and when each was last
+/// changed. All it knows and shows is plain data, so its tests run anywhere.
+Package {
+    name: "sparebook"
+    src: "."
+    caps: [.Fs]
+    deps: [Dep { name: "plasma" }]
+}
