@@ -270,6 +270,14 @@ pub extern service Kit {
     @objc("setFont:") fn set_font(o: Obj, f: Obj)
     @objc("setAdjustsFontForContentSizeCategory:") fn set_scales(o: Obj, yes: bool)
     @objc("setNumberOfLines:") fn set_lines(o: Obj, n: i64)
+    @objc("set") fn set_fill(c: Obj)
+    @objc("colorWithAlphaComponent:") fn fainter(c: Obj, a: f64) -> Obj
+    @objc("bezierPathWithRoundedRect:cornerRadius:") fn box_path(c: Obj, move r: Rect, points: f64) -> Obj
+    @objc("fill") fn paint_path(p: Obj)
+    @objc("imageByApplyingSymbolConfiguration:") fn at_size(i: Obj, c: Obj) -> Obj
+    @objc("setLineBreakMode:") fn set_break(o: Obj, how: i64)
+    @objc("buttonWithType:") fn bare_button(c: Obj, kind: i64) -> Obj
+    @objc("setBackgroundImage:forState:") fn set_back_picture(b: Obj, i: Obj, state: u64)
     @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
     @objc("setTintColor:") fn set_tint(o: Obj, c: Obj)
     @objc("preferredFontForTextStyle:") fn font(c: Obj, style: Obj) -> Obj

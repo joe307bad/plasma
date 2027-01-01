@@ -240,6 +240,8 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
+    let aside = slid(c)
+    Kit.attach(c, Kit.sel(c"plasmaSlides"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
@@ -341,6 +343,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         put_back(scroll, was)
         tidy_bunches(c)
     }
+    if Kit.attached(c, Kit.sel(c"plasmaSlides")) is .Some(_) { Kit.lay_out(page); slide_back(c, aside) }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
         if !Kit.has_focus(box) {
