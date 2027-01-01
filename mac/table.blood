@@ -11,8 +11,9 @@ const ROWS: u64 = 5
 /// How high the line of names is, and each line under it with its divider: nothing in them wraps.
 const HEAD_HEIGHT: f64 = 55.0
 const LINE_HEIGHT: f64 = 50.0
-/// How much more than `CELL_WIDTH` each the columns after the first may take, all together.
-const CELLS_MORE: f64 = 240.0
+/// How much the columns after the first take at the most, if there are words in them that need it. In the smallest window, and
+/// in a sheet, that leaves the first a third.
+const CELLS: f64 = 280.0
 /// The space between columns, and beside the first and the last.
 const CELL_GAP: f64 = 4.0
 
@@ -39,41 +40,70 @@ fn column_at(i: u64, n: u64, widths: Vec<f64>, width: f64) -> f64 {
     at
 }
 
-/// How much room words in the middle of a column take: whole points, as a frame between two pixels cuts.
-fn room_of(text: str, style: plasma.TextStyle) -> f64 needs { Kit } {
-    let v = words(text, style, .Secondary, false)
-    middle(v)
-    Kit.fitting(v).width.ceil() + 1.0
+fn middle(v: Obj) needs { Kit } { Kit.set_text_alignment(v, 1) }
+
+/// How much room words in a column take, in whole points, as a frame between two pixels cuts. `label` is asked, with these
+/// words in it: one for all of them, as making one takes longer.
+fn room_of(text: str, label: Obj) -> f64 needs { Kit } {
+    Kit.set_typed(label, str_of(text))
+    Kit.fitting(label).width.ceil()
 }
 
-/// How wide each column after the first has to be for its name and its words to be read whole. All of
-/// them together take only so much from the first. Words that are far shorter than a column's longest
-/// aren't measured: a table may have hundreds of lines.
+/// A label to measure words with.
+fn measure(s: plasma.TextStyle) -> Obj needs { Kit } {
+    let l = words("", s, .Secondary, false)
+    middle(l)
+    l
+}
+
+/// How wide each column after the first has to be for its name and its words to be read whole.
 fn widths_of(columns: Vec<plasma.Column>, lines: Vec<plasma.Line>) -> Vec<f64> needs { Kit } {
-    let out: Vec<f64> = []
+    let (name, cell) = (measure(.Caption), measure(.Footnote))
+    let needs: Vec<f64> = []
     for i in 0..columns.len() {
-        let most = CELL_WIDTH + CELLS_MORE / columns.len().to_f64()
-        let needs = std.num.max(CELL_WIDTH, room_of(columns[i].title, .Caption))
-        let longest: u64 = 0
-        for l in lines { if i < l.cells.len() && l.cells[i] is .Words { text } { longest = std.num.max(longest, text.len()) } }
-        let seen: Set<str> = Set.new()
-        for l in lines { if i < l.cells.len() && l.cells[i] is .Words { text } {
-            if text.len() * 3 < longest * 2 || seen.contains(text) { continue }
-            seen.insert(text.clone())
-            needs = std.num.max(needs, room_of(text, .Footnote))
-        } }
-        out.push(std.num.min(needs, most))
+        let most = std.num.max(CELL_WIDTH, room_of(columns[i].title, name))
+        for l in lines {
+            if most >= CELLS { break }
+            if i < l.cells.len() && l.cells[i] is .Words { text } { most = std.num.max(most, room_of(text, cell)) }
+        }
+        needs.push(most)
+    }
+    shared(needs, CELLS - needs.len().to_f64() * (CELL_WIDTH + CELL_GAP))
+}
+
+/// What each column gets: `CELL_WIDTH`, and of the `spare` points what it needs besides. If that isn't
+/// enough for all, those that need least get it all, and the others the same.
+fn shared(needs: Vec<f64>, spare: f64) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for _ in needs { out.push(CELL_WIDTH) }
+    let left = std.num.max(spare, 0.0)
+    let short: u64 = 0
+    for n in needs { if n > CELL_WIDTH { short += 1 } }
+    while short > 0 {
+        // The one that needs least of those that have nothing yet.
+        let next: Option<u64> = .None
+        for i in 0..needs.len() { if needs[i] > CELL_WIDTH && out[i] == CELL_WIDTH { if next is .Some(n) { if needs[i] < needs[n] { next = .Some(i) } } else { next = .Some(i) } } }
+        let i = next ?? break
+        let more = std.num.min(needs[i] - CELL_WIDTH, (left / short.to_f64()).floor())
+        if more <= 0.0 { break }
+        out[i] = CELL_WIDTH + more
+        left -= more
+        short -= 1
     }
     out
 }
 
-/// Words in a column: in its middle, and with a tip if they are too long even for the widest column.
-fn in_column(v: Obj, text: str, width: f64) needs { Kit } {
-    middle(v)
-    if Kit.fitting(v).width > width { Kit.set_break(v, 4); Kit.set_tip(v, str_of(text)) }
+test "columns share the room by what they need" {
+    assert shared([72.0, 72.0], 100.0) == [72.0, 72.0]
+    assert shared([72.0, 100.0, 90.0], 52.0) == [72.0, 100.0, 90.0]
+    // Dots leave theirs to the words.
+    assert shared([72.0, 72.0, 140.0], 52.0) == [72.0, 72.0, 124.0]
+    // The one that needs little gets it, and the other the rest.
+    assert shared([300.0, 80.0], 60.0) == [124.0, 80.0]
+    assert shared([300.0, 200.0], 60.0) == [102.0, 102.0]
+    // Many columns stay as they are.
+    assert shared([300.0, 72.0, 72.0, 72.0], -24.0) == [72.0, 72.0, 72.0, 72.0]
 }
-
-fn middle(v: Obj) needs { Kit } { Kit.set_text_alignment(v, 1) }
 
 /// A table's names, and the room for its lines.
 fn table(first: str, columns: Vec<plasma.Column>, widths: Vec<f64>, lines: u64) -> Obj needs { Kit } {
@@ -86,7 +116,8 @@ fn table(first: str, columns: Vec<plasma.Column>, widths: Vec<f64>, lines: u64) 
     for i in 0..n {
         let c = columns[i]
         let name = words(c.title, .Caption, .Secondary, false)
-        in_column(name, c.title, widths[i])
+        middle(name)
+        if Kit.fitting(name).width > widths[i] { Kit.set_break(name, 4); Kit.set_tip(name, str_of(c.title)) }
         if c.about != "" { Kit.set_tip(name, str_of(c.about)); Kit.set_spoken(name, .Some(str_of(c.about))) }
         put(all, name, Rect { x: column_at(i, n, widths, width), y: 23.0, width: widths[i], height: 14.0 }, AT_END)
     }
@@ -130,14 +161,23 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, widths: Vec<f64>, wid
         Kit.set_break(note, 4)
         put(row, note, Rect { x: CELL_GAP - 2.0, y: 28.0, width: room, height: 15.0 }, GROWS)
     }
+    let cells: Vec<Obj> = []
     for i in 0..n { if l.cells[i] is .Words { text } {
         let cell = words(if text == "" { "–" } else { text }, .Footnote, .Secondary, false)
-        in_column(cell, text, wide(widths, i))
+        middle(cell)
         put(row, cell, Rect { x: column_at(i, n, widths, width), y: 18.0, width: wide(widths, i), height: 15.0 }, AT_END)
-    } }
+        cells.push(cell)
+    } else { cells.push(row) } }
     // The whole line leads where its title does. The title is what the keyboard and VoiceOver use.
-    p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: 0.0, y: 1.0, width, height: LINE_HEIGHT - 1.0 }), how: GROWS, button: b, tip: l.title.clone(), menu })
-    // Over that, the dots, which can lead elsewhere.
+    p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: 0.0, y: 1.0, width, height: LINE_HEIGHT - 1.0 }), how: GROWS, button: b.clone(), tip: l.title.clone(), menu })
+    // Over that, a tip for words that don't fit.
+    for i in 0..n { if l.cells[i] is .Words { text } {
+        let w = wide(widths, i)
+        if Kit.fitting(cells[i]).width <= w { continue }
+        Kit.set_break(cells[i], 4)
+        p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: column_at(i, n, widths, width), y: 1.0, width: w, height: LINE_HEIGHT - 1.0 }), how: AT_END, button: b.clone(), tip: text.clone(), menu })
+    } }
+    // And the dots, which can lead elsewhere.
     for i in 0..n { if l.cells[i] is .Dot { color: tone, spoken, message, busy, form, fill, around, .. } {
         let about = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
         let said = "$about: $spoken"

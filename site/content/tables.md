@@ -37,7 +37,7 @@ On an iPhone there is no room for columns: each line becomes a row of a list, wi
 
 ## Columns
 
-A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it.
+A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it. On a Mac a column is as wide as its name and its longest words need, as long as the first keeps its room: longer words end in dots, and a tip shows them whole.
 
 ## Dots
 
