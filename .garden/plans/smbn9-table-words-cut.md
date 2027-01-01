@@ -7,4 +7,6 @@ in dots, and a tip says them whole. A table with four columns or more stays as i
 
 The widths don't follow the window: a page is drawn once, and its lines grow with the window without being drawn again.
 
+A page with 500 lines takes as long as before: only the 20 texts of a column that are likeliest to be its widest are measured.
+
 Proved in `.garden/tests/pages.robot`, which measures every word of a table against the room it has.

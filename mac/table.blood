@@ -56,19 +56,57 @@ fn measure(s: plasma.TextStyle) -> Obj needs { Kit } {
     l
 }
 
-/// How wide each column after the first has to be for its name and its words to be read whole.
+/// How many of a column's texts are measured.
+const MEASURED: u64 = 20
+
+/// About how wide `text` is, in tenths of a letter's height: enough to find the widest of many without asking for each.
+fn about(text: str) -> u64 {
+    let wide: u64 = 0
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        // What isn't English counts by its first byte alone.
+        if b & 0xC0 == 0x80 { continue }
+        wide += if b >= 0x80 { 10 } else if " .,:;'|!()ijltfrI1".contains(text[i..i + 1]) { 3 } else if "mwMW@%".contains(text[i..i + 1]) { 9 } else if b >= 65 && b <= 90 { 7 } else { 6 }
+    }
+    wide
+}
+
+/// The texts of column `i` that may be its widest, each once.
+fn widest(lines: Vec<plasma.Line>, i: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let sizes: Vec<u64> = []
+    for l in lines { if i < l.cells.len() && l.cells[i] is .Words { text } {
+        let size = about(text)
+        if out.contains(text) { continue }
+        if out.len() < MEASURED { out.push(text.clone()); sizes.push(size); continue }
+        // It takes the place of the narrowest so far.
+        let least: u64 = 0
+        for k in 1..MEASURED { if sizes[k] < sizes[least] { least = k } }
+        if size > sizes[least] { out[least] = text.clone(); sizes[least] = size }
+    } }
+    out
+}
+
+/// How wide each column after the first has to be for its name and its words to be read whole. A table may have hundreds
+/// of lines, and is drawn again whenever something on its page changes, so not all of its words are measured.
 fn widths_of(columns: Vec<plasma.Column>, lines: Vec<plasma.Line>) -> Vec<f64> needs { Kit } {
     let (name, cell) = (measure(.Caption), measure(.Footnote))
     let needs: Vec<f64> = []
     for i in 0..columns.len() {
         let most = std.num.max(CELL_WIDTH, room_of(columns[i].title, name))
-        for l in lines {
-            if most >= CELLS { break }
-            if i < l.cells.len() && l.cells[i] is .Words { text } { most = std.num.max(most, room_of(text, cell)) }
-        }
+        for text in widest(lines, i) { most = std.num.max(most, room_of(text, cell)) }
         needs.push(most)
     }
     shared(needs, CELLS - needs.len().to_f64() * (CELL_WIDTH + CELL_GAP))
+}
+
+test "the widest words of a column are found among many" {
+    let lines: Vec<plasma.Line> = []
+    for i in 0..300 { lines.push(plasma.Line { title: "$i", cells: [.Words { text: if i == 170 { "WWW MMM" } else if i == 180 { "пять дней" } else { "ill ${i % 90}" } }], message: plasma.Msg { kind: 1 } }) }
+    let found = widest(lines, 0)
+    assert found.len() == MEASURED && found.contains("пять дней") && found.contains("WWW MMM")
+    for i in 0..found.len() { for j in 0..i { assert found[i] != found[j] } }
+    assert widest(lines, 1).is_empty()
 }
 
 /// What each column gets: `CELL_WIDTH`, and of the `spare` points what it needs besides. If that isn't
