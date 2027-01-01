@@ -180,12 +180,12 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // What was done beside the app: see `answer`.
     if Kit.is_kind(control, class(c"NSArray")) { return .Some(unpacked(Kit.at(control, 0))) }
     // A screen that opened a moment ago, or is scrolled, with lines left to make.
-    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, AT_REST) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
+    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) } else { tidy_bunches(control, AT_REST) }; return .None }
     // An editor's text view, which scrolls too, or a test's next step in one.
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
-        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c, FAR) }
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
@@ -341,7 +341,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.lay_out(page)
         while more && Kit.bounds(body).height < was.y + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
         put_back(scroll, was)
-        tidy_bunches(c)
+        tidy_bunches(c, FAR)
     }
     if Kit.attached(c, Kit.sel(c"plasmaSlides")) is .Some(_) { Kit.lay_out(page); slide_back(c, aside) }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {

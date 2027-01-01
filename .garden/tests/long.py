@@ -88,8 +88,9 @@ class long:
         got = self._clicks(NOW, '1500 %d 1, 1 drag 500, 300 drag 1000, 16 drag 1500, 16 drag 2000, 500 scroll 99999' % TEXT)
         print(got)
         assert [g[4] for g in got] == [0] * len(got), 'empty points in sight: %s' % got
-        assert got[-1][3] > 1700, 'the text is only %d points long' % got[-1][3]
-        self.phone.shows('iphone-long-text-end', 'Criterion 8')
+        self.phone.shows('iphone-long-text-end', 'Step 24', 'Criterion 1', 'Criterion 8')
+        self._clicks(NOW, '1500 %d 1, 500 scroll 1000' % TEXT)
+        self.phone.shows('iphone-long-text-middle', 'Step 11', 'Step 14')
 
     @keyword
     def a_card_above_a_list_is_whole(self):

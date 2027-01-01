@@ -89,7 +89,7 @@ fn scroll_now(this: Obj, y: f64) needs { Kit } {
     if !Kit.is_kind(body, class(c"UIScrollView")) { return }
     Kit.lay_out(body)
     Kit.scroll_to(body, Size { width: 0.0, height: reach(body, y) - Kit.room(body).top })
-    tidy_bunches(Kit.top_controller(nav))
+    tidy_bunches(Kit.top_controller(nav), FAR)
 }
 
 /// `y` points from the top, or as near as the page's length allows.
