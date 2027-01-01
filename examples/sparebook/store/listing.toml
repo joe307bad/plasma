@@ -1,0 +1,46 @@
+# What App Store Connect asks for, ready to paste. store.py checks the lengths that Apple allows.
+name = "Sparebook"
+subtitle = "What the things at home take"
+category = "Utilities"
+second_category = "Lifestyle"
+price = "Free"
+keywords = "filter,bulb,battery,replace,home,maintenance,spare,parts,size,furnace,water,smoke,alarm,list"
+promotional = "Standing in the shop and not sure which size? Write it down once: what each thing takes, when you changed it, and when it is due again."
+description = """
+Which filter does the furnace take? When did you last change the battery in the smoke alarm? Sparebook is a small notebook for what the things at home take.
+
+WRITE IT DOWN ONCE
+• The size, type or number of what each thing takes, where it is, and where you buy it
+• A photo of the label or the old part
+• Ideas to begin with, such as a furnace filter, a fridge water filter or vacuum bags
+
+KNOW WHAT IS DUE
+• What is due now comes first, then what is due soon
+• Press once when you have changed something, and it says when it is due again
+• Every earlier change stays in the book, with how long one usually lasts
+
+BUY THE RIGHT ONE
+• What is due soon is on the shopping list by itself, with its size and its shop
+• Add anything else by hand, tick what you have, or copy the list into a message
+
+YOURS ALONE
+• No account, no ads, no tracking
+• Works without a network, and sends nothing anywhere
+• Copy the whole book as text whenever you like
+
+Sparebook follows your text size and Dark Mode, and can be used with VoiceOver.
+
+It doesn't send reminders, and doesn't keep two devices the same.
+"""
+support_url = "https://plasma.joebad.com/sparebook/"
+privacy_url = "https://plasma.joebad.com/sparebook/#privacy"
+privacy_answer = "Data Not Collected"
+age_rating = "4+: No or None to every question"
+encryption = "None of its own. The apps' Info.plist says so, so nothing is asked"
+review_notes = """
+Sparebook needs no account, no network and no purchase. All of it works right after the first launch.
+
+To see it in use: press the plus, write Furnace Filter as the name and 16 x 25 x 1 as what it takes, set Last Changed to four months ago, and press Save. It is then due now in Things, and on the list in Shopping. Open it and press the check mark to say that it was changed today: it is due again in three months, and leaves the shopping list.
+
+Photos are chosen in the system's picker, so the app asks for no permission.
+"""

@@ -195,9 +195,22 @@ verify = ["After the day the tour has only the views of the page it shows, and h
 [[scenario.case]]
 id = "second-app"
 name = "A second app, not Garden, is built with it"
-about = "The tour in examples/tour uses every part of Plasma, and every screen of it passes the audit."
-setup = ["blood build tour.mac.main -o target/tour-mac"]
-verify = ["blood test examples/tour/core passes", "The tour opens on each place in its sidebar"]
+about = "Sparebook in examples/sparebook keeps what the things at home take, when each is due again and what to buy. It is a finished app for a Mac, an iPhone and an iPad, where the tour only shows what Plasma has."
+setup = ["blood build sparebook.mac.main -o target/sparebook-mac", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["blood test examples/sparebook/core passes", "On a Mac a thing is added, gets a photo, is changed and is on the shopping list, and all of it is there after the app was closed", "The same on an iPhone, where a page that is open under another tab follows", "Every screen keeps the layout's guidelines on an iPhone and an iPad", "Both know what day it is where they are"]
+
+[[scenario.case]]
+id = "day"
+name = "An app runs for a whole day without crashing"
+about = "Sparebook is open for 24 hours by the clock, in its sandbox, and is used now and then. It is begun a day before: python3 .garden/tests/day.py start"
+setup = ["A Mac that stays awake for 24 hours"]
+verify = ["24 hours passed while it ran, and nobody started it again", "There is no crash report", "It is the app at this commit", "It holds at most 10 MB more than at first, and took hardly any processor time"]
+
+[[scenario.case]]
+id = "store-ready"
+name = "What App Store review asks for is there"
+about = "Sparebook's bundles, texts and pictures, before anything is sent. Passing review is a use case of its own."
+verify = ["The Mac app has no exception in its sandbox, and no right to use the network", "The privacy manifest names every kind of function that Apple wants a reason for", "The texts fit, and the pictures have sizes that Apple takes", "The help and privacy page is on the site"]
 
 [[scenario.case]]
 id = "app-store"

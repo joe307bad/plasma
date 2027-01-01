@@ -29,7 +29,7 @@ Only because you say so. Blood refuses a dependency that calls C or Objective-C 
 
 ## Will an app built with it pass App Store review?
 
-Garden, built with Plasma, is on TestFlight. Passing Plasma's checks is not the same as passing review, though: review also judges content, privacy and behaviour, and a Mac app's folder exception in its sandbox may need to become an app group.
+Garden, built with Plasma, is on TestFlight. Passing Plasma's checks is not the same as passing review, though: review also judges content, privacy and behaviour, and a Mac app should keep its files in its own container: see [Shipping an app](/shipping/). No app built with Plasma has been through review yet.
 
 ## How stable is the API?
 

@@ -138,6 +138,7 @@ pub enum Typing { Words, Name, Email, Web, Secret }
 | `Alert.tells(what, detail, done: Msg)` | Something to know, with OK |
 | `Day.new(year, month, day)` | A day from 1600 to 9999. One that doesn't exist is refused |
 | `Day.from_number(n)`, `d.number()` | The day a `Date`'s message says, and back |
+| `Day.of_moment(seconds)` | The day that a moment falls on, in seconds since 1970 |
 | `Day.from_iso(text)`, `d.iso()` | From and to `2027-01-15` |
 | `d.parts()` | `(year, month, day)` |
 
@@ -214,6 +215,7 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 | `choose_files(kinds)`, `given_files()` | [Files people give](/mac/#files-people-give): chosen in the system's panel, or dropped and pasted |
 | `browse(page)` | Opens a web page |
 | `copy(words)` | Puts words on the clipboard |
+| `today() -> plasma.Day` | What day it is where the device is. Also in `plasma.phone` |
 | `app_folder()` | The bundle's resources folder |
 
 ## plasma.phone
@@ -232,6 +234,8 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `layout(this) -> Layout` | How big the window is, and how wide the sidebar beside the page: 0 without one |
 | `choose(this, i) -> bool` | For tests: does what tapping row `i` of the sidebar would |
 | `home(this)` | Goes back to the first screen |
+| `open_in(this, i) -> Option<plasma.Msg>` | What the page on top of main view `i` was opened with, also while another tab shows |
+| `renew_page(this, i, screen)` | Redraws that page, or with `.None` goes back from it |
 | `is_deep(this)` | Whether a screen is pushed, or shows beside a sidebar |
 | `here(this)` | The message the top screen was opened with |
 | `message_of(this, control)` | The message a pressed control carries |
