@@ -34,4 +34,4 @@ Plasma's part of Garden's b9eg7, so every app gets it.
 
 - The tour's Tabs page never came to rest on an iPhone at the largest text: its layout went on without end and took 70 MB more each second. It was the line of two buttons, also with an ordinary editor. Four such lines on pages without an editor do come to rest, but their words break in the middle.
 - So at the accessibility sizes a line with two buttons or more puts them below each other.
-- `phone/photograph.sh` ends an app at 2 GB, and its log names the screen.
+- `phone/photograph.sh` ends an app that is stuck or has 2 GB, and its log names the screen.

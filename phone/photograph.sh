@@ -68,11 +68,14 @@ for size in extra-small large accessibility-extra-extra-extra-large; do
     echo "$size: the audit got stuck after: $(grep '^audit:' "$log" | tail -1)"
     ps -o pid,stat,time,rss -p "$p" || echo 'the app has ended'
     [ $large = 0 ] || echo "the app took more than 2 GB of memory"
-    sample "$p" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -70; stuck=1; break; }
+    sample "$p" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -70
+    # It would go on taking memory.
+    xcrun simctl terminate "$phone" "$id" || true
+    stuck=1; break; }
   grep '^audit:' "$log" | grep -v ': at screen' | sed "s/^audit:/$size:/" | tail -25 || true
   grep -q '^audit: finished, .* 0 problems' "$log" || bad=1
 done
 for f in "$HOME"/Library/Logs/DiagnosticReports/"$name"*; do [ -f "$f" ] && cp "$f" "$out/" && head -c 6000 "$f"; done
-xcrun simctl spawn "$phone" launchctl list | grep "$id" >/dev/null || { echo "the app isn't running"; exit 1; }
 [ $stuck = 0 ] || { echo "the audit got stuck, so the layout wasn't checked at every size"; exit 1; }
+xcrun simctl spawn "$phone" launchctl list | grep "$id" >/dev/null || { echo "the app isn't running"; exit 1; }
 [ $bad = 0 ] || { echo "the layout breaks a guideline"; exit 1; }
