@@ -170,11 +170,11 @@ class long:
 
     @keyword
     def typing_goes_on_above_a_list(self):
-        self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1, 6000 %d 0' % (ASK, AGAIN), helper=helper('typing.m', True), TYPE_AFTER='4', TYPE_WORDS='fern', TYPE_REPORT='6')
+        self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1, 6000 %d 0' % (ASK, AGAIN), helper=helper('typing.m', True), TYPE_AFTER='4', TYPE_WORDS='fern', TYPE_REPORT='20')
         self.phone.says('cursor')
         said = [l for l in self.phone.said().splitlines() if 'cursor' in l][-1]
         print(said)
-        assert 'another field, hint Something else' in said, 'the page was not drawn again: ' + said
+        assert 'another field, hint Something else' in said, 'the page was not drawn again: ' + self.phone.said()
         assert 'words fern, keyboard yes, cursor 1' in said, 'typing ended when the page was drawn again: ' + said
         self.phone.shows('iphone-long-ask', 'To Ask')
 
