@@ -75,7 +75,7 @@ Text is easy to read on a Mac, light and dark
     [Documentation]    Measured in pictures of the window: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast
     [Template]    Text Stands Out On
-    FOR    ${place}    IN    Controls    Table    Form    List    Settings    Sections    Writing
+    FOR    ${place}    IN    Controls    Table    Form    List    Settings    Sections    Writing    Tabs
         ${place}    light
         ${place}    dark
     END
@@ -95,7 +95,7 @@ The whole tour is in Arabic on a Mac
     [Tags]    case:plasma/production/languages
     Open The Tour    Arabic
     The Menus Are In Arabic
-    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Table
+    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Table    Tabs
     Runs From Right To Left    Table    All    Left    Done
     Runs From Right To Left    Task    Written    Checked    State
     Keep A Picture    arabic-table

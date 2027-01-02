@@ -4,10 +4,11 @@
 //   open ARGUMENT<tab>...   starts the app afresh
 //   tree                    every element: depth, kind, name, value, hint, traits, where it is, and whether it is enabled
 //   press NAME              taps the element with this name
-//   set NAME<tab>VALUE      types in the field with this name
+//   set NAME<tab>VALUE      types in the field with this name, where `\n` is Return
 //   swipe NAME<tab>WAY      swipes over it: left, right or up
 //   drag X Y<tab>X Y        a finger put down at one place, moved to another and lifted, in points
 //   flick X Y<tab>X Y       the same, moved at once and fast
+//   turn WAY                turns the iPhone: `sideways` or `upright`
 //   picture PATH            the whole screen
 //   audit                   Apple's own accessibility audit of this screen: a line for each fault
 import XCTest
@@ -50,7 +51,7 @@ final class Reader: XCTestCase {
         case "set":
             guard let e = named(said[0], fields: true) else { return "no" }
             e.tap()
-            e.typeText(said[1])
+            e.typeText(said[1].replacingOccurrences(of: "\\n", with: "\n"))
             return "yes"
         case "drag", "flick":
             let places = said.map { s -> XCUICoordinate in
@@ -60,6 +61,10 @@ final class Reader: XCTestCase {
             // Held at its end, so that nothing goes on by itself.
             let quick = what == "flick"
             places[0].press(forDuration: quick ? 0 : 0.15, thenDragTo: places[1], withVelocity: quick ? .fast : .slow, thenHoldForDuration: 0.3)
+            return "yes"
+        case "turn":
+            XCUIDevice.shared.orientation = said[0] == "sideways" ? .landscapeLeft : .portrait
+            usleep(1_200_000)
             return "yes"
         case "picture":
             return (try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: said[0]))) == nil ? "no" : "yes"

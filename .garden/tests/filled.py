@@ -1,0 +1,208 @@
+"""An editor that fills its page, in the tour's Tabs, for filled.robot. Where everything is comes from the system's own tree of
+elements, as in everyone.py, which this goes on from. Nothing takes the screen, the pointer or the keyboard."""
+import os, re, time
+
+from robot.api import logger
+from robot.api.deco import keyword, library
+
+from device import run, until
+from everyone import OnMac, everyone, within
+
+LINES = 60
+TOO_MUCH = '\\n'.join('Line %d' % n for n in range(1, LINES + 1))
+BUTTON, LEFT = 'Mark All Done', ' left'
+# What a page has below its last line, and beside it.
+EDGE = 40
+
+
+@library(scope='SUITE')
+class filled(everyone):
+    def _at(self, place, **env):
+        """A Mac app of its own, with the pages and the window the test asks for."""
+        self.close_the_tour()
+        self.app = OnMac('--show', place, '-AppleKeyboardUIMode', '3', **env)
+
+    def _now(self):
+        """Once everything stands still: where the page, the editor, its text and the line below it are."""
+        last = None
+        for _ in range(30):
+            all = self.app.tree()
+            seen = self._parts(all)
+            if seen and seen == last: return seen
+            last = seen
+            time.sleep(0.3)
+        raise AssertionError('it never stands still, or something is missing: %s' % (last or sorted({(e.kind, e.name) for e in all}),))
+
+    def _parts(self, all):
+        on = lambda *kinds, name: [e.box for e in all if e.kind in kinds and (e.name or e.value) == name]
+        button = on('Button', name=BUTTON)
+        words = [e.box for e in all if e.kind == 'StaticText' and re.fullmatch(r'\d+' + LEFT, e.value or e.name or '')]
+        text = [(i, e) for i, e in enumerate(all) if e.kind in ('TextArea', 'TextView') and e.name == 'Notes']
+        if not (button and words and text): return None
+        i, e = text[-1]
+        if self.app.where == 'mac':
+            # A text that is longer than its editor is said as long as it is: what shows of it is what it scrolls in.
+            scrolls = [o for o in all[:i] if o.kind == 'ScrollArea' and o.depth < e.depth]
+            page, editor = max(scrolls, key=lambda o: o.box[2] * o.box[3]).box, scrolls[-1].box
+            window = all[0].box
+            page = (page[0], page[1], page[2], window[1] + window[3] - page[1])
+        else:
+            screen = all[0].box
+            top = max(o.box[1] + o.box[3] for o in all if o.kind == 'NavigationBar')
+            keys = [o.box[1] for o in all if o.kind == 'Keyboard']
+            foot = min(keys + [o.box[1] for o in all if o.kind == 'TabBar'] + [screen[3]])
+            page, editor = (0, top, screen[2], foot - top), e.box
+        return {'page': page, 'editor': editor, 'button': button[-1], 'words': words[-1]}
+
+    def _fills(self, name):
+        """The editor has the page's width and the height that is left, and the line below it is in sight at the page's end."""
+        now = self._now()
+        self._keep('filled-' + name)
+        logger.info('%s: %s' % (name, now))
+        page, editor, button, words = (now[k] for k in ('page', 'editor', 'button', 'words'))
+        for what, at in (('the editor', editor), ('the button', button), ('the words beside it', words)):
+            assert within(at, page), '%s isn\'t in sight: %s, in %s' % (what, at, page)
+        end = lambda b: b[1] + b[3]
+        assert end(page) - end(button) <= EDGE, 'room is left below the button: %s' % now
+        assert 0 <= button[1] - end(editor) <= 60, 'the button isn\'t right below the editor: %s' % now
+        assert page[2] - editor[2] <= 2 * EDGE, 'the editor isn\'t as wide as the page: %s' % now
+        return now
+
+    @keyword
+    def the_editor_follows_the_window(self, *sizes):
+        """The same window, one size after another. What the window gets higher or wider, the editor gets, and nothing else."""
+        self._at('tabs')
+        seen = []
+        for size in sizes:
+            assert self.app.ask('size ' + size).rstrip().endswith('yes')
+            wide, high = (int(n) for n in size.split('x'))
+            until('a window of ' + size, lambda: self.app.tree()[0].box[2:] == (wide, high), 10)
+            seen.append(((wide, high), self._fills(size)['editor']))
+        for (a, before), (b, after) in zip(seen, seen[1:]):
+            for n in (0, 1):
+                got, due = after[2 + n] - before[2 + n], b[n] - a[n]
+                assert abs(got - due) <= 2, 'the window went from %s to %s, and the editor from %s to %s' % (a, b, before, after)
+
+    @keyword
+    def a_long_text_leaves_the_button_in_sight(self):
+        """The editor is as large as with a short text."""
+        if self.phone:
+            self.open_the_tour()
+            self.app.go('Tabs')
+            # Typing brings the keyboard, so the short text is typed too.
+            assert self.app.does('set Notes\tShort')
+            short = self._fills('iphone-short')
+            assert self.app.does('set Notes\t' + TOO_MUCH)
+        else:
+            self._at('tabs')
+            short = self._fills('mac-short')
+            self._at('tabs', PLASMA_DO='type Notes=' + TOO_MUCH)
+        until('the long text', lambda: 'Line %d' % LINES in ''.join(e.value for e in self.app.tree() if e.kind in ('TextArea', 'TextView')), 20)
+        long = self._fills(self.app.where + '-long')
+        assert long == short, 'a long text moves things: %s, %s' % (short, long)
+
+    @keyword
+    def a_low_window_scrolls(self, size):
+        """What doesn't fit is further down, whole, and lies on nothing."""
+        self._at('tabs', PLASMA_DO='size ' + size)
+        wide, high = (int(n) for n in size.split('x'))
+        until('a window of ' + size, lambda: self.app.tree()[0].box[3] == high, 10)
+        now = self._now()
+        self._keep('filled-low')
+        assert now['editor'][3] >= 100, 'the editor is too low to write in: %s' % now
+        self._apart(now)
+        for _ in range(3): self.app.ask('scroll'); time.sleep(0.3)
+        now = self._now()
+        self._keep('filled-low-end')
+        assert within(now['button'], now['page']) and within(now['words'], now['page']), 'scrolling doesn\'t lead to the button: %s' % now
+        self._apart(now)
+
+    def _apart(self, now):
+        assert now['button'][1] >= now['editor'][1] + now['editor'][3], 'the button lies on the editor: %s' % now
+
+    @keyword
+    def what_was_typed_stays_over_another_tab(self, text):
+        phone = self.phone is not None
+        if phone:
+            self.open_the_tour()
+            self.app.go('Tabs')
+        else:
+            self._at('tabs')
+        assert self.app.does('set Notes\t' + text)
+        time.sleep(0.5)
+        for tab, there in (('Details', False), ('Notes', True)):
+            assert self.app.does('press ' + tab), 'VoiceOver finds no tab %r' % tab
+            until('the tab ' + tab, lambda: any(e.kind in ('TextArea', 'TextView') for e in self.app.tree()) == there, 10)
+            self._chosen(tab)
+            self._keep('filled-%s-%s' % (self.app.where, tab.lower()))
+        value = [e.value for e in self.app.tree() if e.kind in ('TextArea', 'TextView')][0]
+        assert text in value, 'it says %r' % value
+
+    def _chosen(self, name):
+        """Of the tabs, this one and no other is chosen, and VoiceOver says so."""
+        def one():
+            all = [e for e in self.app.tree() if e.kind in ('RadioButton', 'Button') and e.name in ('Notes', 'Details')]
+            return len(all) == 2 and [e.name for e in all if (e.value == '1' if self.app.where == 'mac' else e.more == 'selected')] == [name]
+        until('%r as the chosen tab' % name, one, 10)
+
+    @keyword
+    def the_tabs_are_used_with_the_keyboard(self):
+        """Tab leads to them, the arrows go from one to the other, and the space bar chooses."""
+        self._at('tabs')
+        self._chosen('Notes')
+        for _ in range(12):
+            if 'Segment' in self.app.ask('key 48'): break
+        else:
+            raise AssertionError('the Tab key never leads to the tabs')
+        self._keep('filled-keyboard')
+        self.app.ask('key 124'); self.app.ask('key 49')
+        self._chosen('Details')
+        self._keep('filled-keyboard-details')
+
+    @keyword
+    def an_ordinary_editor_is_as_high_in_every_window(self, high, *sizes):
+        """Its text and its tools together."""
+        for size in sizes:
+            self._at('writing', PLASMA_DO='size ' + size)
+            until('a window of ' + size, lambda: self.app.tree()[0].box[3] == int(size.split('x')[1]), 10)
+            self._keep('filled-ordinary-' + size)
+            all = self.app.tree()
+            i = [i for i, e in enumerate(all) if e.kind == 'TextArea' and e.name == 'Notes'][0]
+            text = [o for o in all[:i] if o.kind == 'ScrollArea' and o.depth < all[i].depth][-1].box
+            bold = [e.box for e in all if e.name == 'Bold'][0]
+            count = [e.box for e in all if (e.value or '').startswith('lines: ')][0]
+            got = count[1] + count[3] - bold[1]
+            logger.info('%s: %s' % (size, got))
+            assert abs(got - float(high)) <= 12, 'in a window of %s it is %s high' % (size, got)
+
+    @keyword
+    def it_ends_above_the_keyboard(self):
+        """While somebody types, and above the tab bar before and after."""
+        self.open_the_tour()
+        self.app.go('Tabs')
+        before = self._fills('iphone-before')
+        assert self.app.does('set Notes\tA thought')
+        assert until('the keyboard', lambda: [e for e in self.app.tree() if e.kind == 'Keyboard'], 10)
+        during = self._fills('iphone-typing')
+        assert during['page'][3] < before['page'][3] - 150, 'no keyboard took any room: %s, %s' % (before, during)
+        assert self.app.does('press ' + BUTTON), 'the button can\'t be pressed while somebody types'
+        self.voiceover_says('0 left')
+
+    @keyword
+    def a_low_screen_scrolls(self):
+        """An iPhone on its side, with the keyboard up: the button is further down, whole, and lies on nothing."""
+        self.open_the_tour()
+        self.app.go('Tabs')
+        try:
+            assert self.app.does('turn sideways')
+            now = self._now()
+            self._keep('filled-iphone-sideways')
+            self._apart(now)
+            assert self.app.does('press ' + BUTTON), 'the button can\'t be reached'
+            self.voiceover_says('0 left')
+            now = self._now()
+            self._keep('filled-iphone-sideways-end')
+            assert within(now['button'], now['page']), 'the button isn\'t in sight: %s' % now
+            self._apart(now)
+        finally:
+            self.app.does('turn upright')

@@ -475,7 +475,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_hug(main, 1.0, 0)
             all
         }
-        .Editor { label, value, name, draft, pictures } => editor(label, name, value, draft, pictures, mut p)
+        .Editor { label, value, name, draft, pictures, fills: all } => editor(label, name, value, draft, pictures, all, mut p)
         .Rich { words: all, style, color: tone } => rich(all, style, tone)
         .Item { level, mark, words: all } => item(level, mark, all)
         .Code { text } => code_block(text)

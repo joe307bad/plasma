@@ -146,10 +146,11 @@ pub const READ: u32 = 42
 /// What the editor begins with.
 const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 
-const PLACES: [str; 11] = ["Welcome", "Controls", "Table", "Sections", "List", "Pictures", "Drawing", "Waiting", "Form", "Writing", "Files"]
+const PLACES: [str; 12] = ["Welcome", "Controls", "Table", "Sections", "List", "Pictures", "Drawing", "Waiting", "Form", "Writing", "Files", "Tabs"]
 /// Where the form and the files are among them.
 const FORM: u64 = 8
 const FILES: u64 = 10
+const TABS: u64 = 11
 const REPEATS: [str; 5] = ["Never", "Every Day", "Every Week", "Every Month", "Every Year"]
 const ROLES: [str; 4] = ["Guest", "Speaker", "Host", "Guest of Honour"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
@@ -363,7 +364,7 @@ fn screen(m: Model) -> plasma.Screen {
     let primary = if m.place == FORM { plasma.Primary.action(plasma.Button.icon(.Check, t.said("Save"), plasma.Msg { kind: SAVE })) } else if m.place == 1 { plasma.Primary.action(plasma.Button.icon(.Plus, t.said("Add One"), plasma.Msg { kind: ADD }).enabled_if(m.count < m.goal)) } else { plasma.Primary.none() }
     let s = plasma.Screen.new(t.said(PLACES[m.place]), primary)
     tabs(t, mut s, 0)
-    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket, plasma.Symbol.Document, plasma.Symbol.Photo]
+    let pics = [plasma.Symbol.Leaf, plasma.Symbol.Checklist, plasma.Symbol.List, plasma.Symbol.Document, plasma.Symbol.Drop, plasma.Symbol.Photo, plasma.Symbol.Chart, plasma.Symbol.Hourglass, plasma.Symbol.Ticket, plasma.Symbol.Document, plasma.Symbol.Photo, plasma.Symbol.List]
     for i in 0..PLACES.len() { s.places.push(plasma.Place { title: t.said(PLACES[i]), symbol: pics[i], message: plasma.Msg { kind: GO, arg: i } }) }
     s.selected = m.place
     match m.place {
@@ -377,6 +378,7 @@ fn screen(m: Model) -> plasma.Screen {
         7 => waiting(m, mut s)
         FORM => form(m, mut s)
         FILES => files(m, mut s)
+        TABS => in_tabs(m, mut s)
         _ => { s.subtitle = t.said("Markdown, as EasyMDE has it"); s.body.push(.Editor { label: t.said("Notes"), value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }) }) }
     }
     s
@@ -449,6 +451,19 @@ fn sections(m: Model, mut s: plasma.Screen) {
         _ => [plasma.markdown(t.said("1. An iPhone puts the parts above\n2. A Mac puts them beside"))]
     }
     s.body.push(.Sections { items: parts, chosen: m.part, body })
+}
+
+/// Tabs in one line, and an editor that fills the page, with a line of buttons that stays below it.
+fn in_tabs(m: Model, mut s: plasma.Screen) {
+    let t = m.language.clone()
+    s.subtitle = t.said("An editor that fills its page")
+    let part: u64 = if m.part == 1 { 1 } else { 0 }
+    s.body.push(.Segments { label: t.said("Show"), options: [t.said("Notes"), t.said("Details")], chosen: part, message: plasma.Msg { kind: PART } })
+    let left: u64 = 0
+    for d in m.done { if !d { left += 1 } }
+    if part == 1 { s.body.push(.Steps { items: [plasma.Step { title: t.said("Described"), symbol: .Check, color: .Good, state: t.said("done") }, plasma.Step { title: t.said("Shipped"), symbol: .Circle, color: .Secondary, state: t.said("next") }] }); return }
+    s.body.push(.Editor { label: t.said("Notes"), value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }), fills: true })
+    s.body.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Mark All Done"), plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0) }, .Gap, plasma.note(t.with("%1 left", "$left"))] })
 }
 
 /// An event: several fields with room for notes, a switch, days and a menu, a sheet that invites

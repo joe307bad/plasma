@@ -74,7 +74,7 @@ Text is easy to read on an iPhone, light and dark
     [Documentation]    Measured in pictures of the screen: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast
     [Template]    Text Stands Out On
-    FOR    ${place}    IN    Controls    Table    Form    Settings    Writing
+    FOR    ${place}    IN    Controls    Table    Form    Settings    Writing    Tabs
         ${place}    light
         ${place}    dark
     END
@@ -83,7 +83,7 @@ Text is easier still on an iPhone with more contrast asked for
     [Documentation]    The same with Increase Contrast, where every text stands out by 7 to 1.
     [Tags]    case:plasma/production/contrast
     [Template]    Text Stands Out On
-    FOR    ${place}    IN    Controls    Table    Form    Settings    Writing
+    FOR    ${place}    IN    Controls    Table    Form    Settings    Writing    Tabs
         ${place}    light    more
         ${place}    dark    more
     END
@@ -93,7 +93,7 @@ The whole tour is in Arabic on an iPhone
     ...                app runs from right to left: choices, links and what slides sideways begin at the right.
     [Tags]    case:plasma/production/languages
     Open The Tour    Arabic
-    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Settings    Table
+    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Settings    Table    Tabs
     Runs From Right To Left    All    Left    Done
     Runs From Right To Left    Sort by    Tasks: Number, going up    Tasks: Hide Tasks, off
     Keep A Picture    arabic-table

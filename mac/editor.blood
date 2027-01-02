@@ -14,6 +14,8 @@ struct Editor {
 }
 
 const EDITOR_HEIGHT: f64 = 400.0
+/// The least of one that fills its page: a page that has no room for it scrolls.
+const EDITOR_LEAST: f64 = 200.0
 /// How wide the text and its preview have to be together to stand side by side.
 const TWO: f64 = 560.0
 /// The tag of the first tool in More.
@@ -65,7 +67,7 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
     b
 }
 
-fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, mut p: Pressables) -> Obj needs { Kit } {
+fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, fills: bool, mut p: Pressables) -> Obj needs { Kit } {
     // The page is drawn again around the same editor: its text, its cursor and what can be undone stay.
     for i in 0..p.editors.len() {
         if p.editors[i].name != name || p.editors[i].label != label { continue }
@@ -172,7 +174,13 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     let pins: Vec<(Obj, Obj, f64)> = [(Kit.top(frame), Kit.top(body), 0.0), (Kit.leading(frame), Kit.leading(body), 0.0), (Kit.trailing(frame), Kit.trailing(body), 0.0), (Kit.top(status), Kit.bottom(frame), 8.0), (Kit.bottom(status), Kit.bottom(body), 0.0), (Kit.trailing(status), Kit.trailing(body), 0.0 - 8.0)]
     for pair in pins { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
     let slot = make(c"NSView")
-    Kit.set_active(Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), true)
+    let tall = Kit.exactly(Kit.height(slot), if fills { 4000.0 } else { EDITOR_HEIGHT })
+    if fills {
+        // As high as it gets, and weaker than what holds the rest together and the page in its window.
+        Kit.set_priority(tall, 100.0)
+        Kit.set_active(Kit.at_least(Kit.height(slot), EDITOR_LEAST), true)
+    }
+    Kit.set_active(tall, true)
     hold(slot, body, 0.0)
     let outer = make(c"NSStackView")
     Kit.set_way(outer, 1)

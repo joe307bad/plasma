@@ -84,7 +84,10 @@ pub enum View {
     /// `name` says what is being written: while it stays the same, drawing again keeps what was typed,
     /// and `value` is only what it began with. Without one, `value` is what it is for any other field.
     /// `pictures` are the addresses of pictures in the text and where they are on this device.
-    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
+    /// With `fills`, one that stands on a screen by itself, not in a group, takes all the room that the rest of
+    /// the page leaves. What comes after it, such as a line of buttons, then stays in sight at the bottom, on an iPhone
+    /// above the keyboard. A screen has one of those at most.
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [], fills: bool = false }
     /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
     /// and 0 for off.
     Switch { label: str, on: bool, message: Msg }

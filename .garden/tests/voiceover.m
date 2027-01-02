@@ -110,6 +110,22 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
     return went == kAXErrorSuccess;
   }
   if ([what isEqual:@"drag"]) return drag(name, value);
+  // The window as somebody drags it bigger or smaller, from its top left corner.
+  if ([what isEqual:@"size"]) {
+    NSSize z = NSSizeFromString([NSString stringWithFormat:@"{%@}", [name stringByReplacingOccurrencesOfString:@"x" withString:@","]]);
+    for (NSWindow *w in NSApp.orderedWindows) if (w.visible && w.toolbar) { NSRect r = w.frame; r.origin.y += r.size.height - z.height; r.size = z; [w setFrame:r display:YES]; return YES; }
+    return NO;
+  }
+  // A key, by its code, as the window gets it from a keyboard. The answer also says what has the keyboard after it.
+  if ([what isEqual:@"key"]) {
+    for (NSWindow *w in NSApp.orderedWindows) if (w.visible && w.toolbar) {
+      unsigned short code = name.intValue; NSString *c = code == 48 ? @"\t" : code == 49 ? @" " : [NSString stringWithFormat:@"%C", (unichar)(code == 124 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)];
+      for (int up = 0; up < 2; up++) [w sendEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:c charactersIgnoringModifiers:c isARepeat:NO keyCode:code]];
+      fprintf(stderr, "HAS %s\n", NSStringFromClass(w.firstResponder.class).UTF8String);
+      return YES;
+    }
+    return NO;
+  }
   if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
   if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
   if ([what isEqual:@"more"]) return act(name, @"AXIncrement");
