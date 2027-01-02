@@ -94,9 +94,12 @@ A message shows over a picture that fills an iPhone's screen, and both lead back
     # SHOW, a moment later the tour's Sync, and another once the first one's toast is gone by itself.
     The Tour Does By Itself    pictures    message 4294967288    @{{['wait'] * 8}}    message 15    @{{['wait'] * 26}}    message 15
     Fills The Screen    A lake, 1 of 2
-    VoiceOver Says    Couldn't sync: the server didn't answer
-    Fills The Screen    A lake, 1 of 2
+    Sleep    6s
     Keep A Picture    large-toast
+    VoiceOver Says    Couldn't sync: the server didn't answer
+    # The page below isn't there for VoiceOver meanwhile.
+    VoiceOver Does Not Say    Side by Side
+    Fills The Screen    A lake, 1 of 2
     VoiceOver Presses    Dismiss
     Fills The Screen    A lake, 1 of 2
     VoiceOver Presses    Close

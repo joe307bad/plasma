@@ -97,9 +97,10 @@ fn show_photo(this: Obj, n: u64) needs { Kit } {
     Kit.set_background(back, Kit.color_page(class(c"UIColor")))
     Kit.set_view(screen, back)
     // Over everything, also where a sheet would leave a strip of the page. The page stays in the window below it: a toast hangs
-    // from its tab bar. VoiceOver finds only what is on top.
+    // from its tab bar. VoiceOver finds only what is on top, and the toast: to UIKit's own modal views that isn't there.
     Kit.set_over(screen, 5)
-    Kit.set_modal(back, true)
+    Kit.set_unheard(Kit.view(over), true)
+    Kit.attach(screen, Kit.sel(c"plasmaBelow"), .Some(Kit.view(over)), 1)
     let scroll = make(c"UIScrollView")
     Kit.set_paging(scroll, true)
     Kit.set_side_bar(scroll, false)
@@ -207,6 +208,9 @@ fn large(file: Obj, says: str, i: u64, many: u64, views: Obj) -> Obj needs { Kit
 
 /// Puts the pictures away. The page is where it was.
 fn shut_photos(this: Obj) needs { Kit } {
-    if Kit.attached(this, Kit.sel(c"plasmaViewer")) is .Some(s) { Kit.dismiss(s, true, .None) }
+    if Kit.attached(this, Kit.sel(c"plasmaViewer")) is .Some(s) {
+        if Kit.attached(s, Kit.sel(c"plasmaBelow")) is .Some(v) { Kit.set_unheard(v, false) }
+        Kit.dismiss(s, true, .None)
+    }
     Kit.attach(this, Kit.sel(c"plasmaViewer"), .None, 1)
 }
