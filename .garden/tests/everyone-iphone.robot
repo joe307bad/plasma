@@ -171,6 +171,19 @@ A moving picture plays on an iPhone until it is paused, and stands still for who
     VoiceOver Presses    Play A ball goes from side to side
     It Moves    A ball goes from side to side
 
+A moving picture on an iPhone stays where it is when its page is drawn again
+    [Documentation]    The tour's Sync draws the page again as it begins and as it ends, without anything over it.
+    [Tags]    case:plasma/production/moving-phone
+    Open The Tour
+    # The tour's Sync, after about 17 seconds.
+    The Tour Does By Itself    pictures    wait 110    message 15
+    VoiceOver Presses    Pause A ball goes from side to side
+    VoiceOver Says    Play A ball goes from side to side
+    It Stands Still    A ball goes from side to side
+    VoiceOver Does Not Say    Syncing    Synced
+    Wait Until Keyword Succeeds    30s    0s    VoiceOver Says    Synced
+    It Stands Where It Stood    A ball goes from side to side
+
 Text is easy to read on an iPhone, light and dark
     [Documentation]    Measured in pictures of the screen: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast

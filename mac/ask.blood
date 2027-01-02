@@ -144,7 +144,8 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
             q.found.clear()
             films_again(mut q)
             clips_again(mut q)
-            q.old_clips = []
+            // None is kept for a sheet that is gone.
+            clips_again(mut q)
             hush_films(mut q, [])
             for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
         }

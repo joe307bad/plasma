@@ -2,18 +2,32 @@
 /// UIKit animates by itself has all of them in memory at once.
 namespace plasma.phone
 
+/// Before a page is drawn: the moving pictures of the one before, which this one may have too. Each is kept with what it stands in,
+/// until the page is drawn once more: the page before goes at once, and a part further down is built only when somebody scrolls there.
+fn clips_again(c: Obj) needs { Kit } {
+    let was = Kit.attached(c, Kit.sel(c"plasmaClips"))
+    let outs = make(c"NSMutableArray")
+    if was is .Some(all) { for i in 0..Kit.count(all) { if Kit.held_by(Kit.at(all, i)) is .Some(out) { Kit.push(outs, out) } } }
+    Kit.attach(c, Kit.sel(c"plasmaOldClips"), was, 1)
+    Kit.attach(c, Kit.sel(c"plasmaOldOuts"), .Some(outs), 1)
+    Kit.attach(c, Kit.sel(c"plasmaClips"), .None, 1)
+}
+
 fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
     let all = Kit.attached(p.screen, Kit.sel(c"plasmaClips")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaClips"), .Some(new), 1); new }
     let act = packed(plasma.Msg { kind: CLIP, arg: Kit.count(all) })
-    // One that was on the page before it was drawn again goes on, or stands still, where it is.
+    let stamp = stamp_of(file) ?? ""
+    // One that was on the page before it was drawn again goes on, or stands still, where it is. Another file of that name is a new one.
     if Kit.attached(p.screen, Kit.sel(c"plasmaOldClips")) is .Some(old) {
         for i in 0..Kit.count(old) {
             let v = Kit.at(old, i)
-            if told(Kit.attached(v, Kit.sel(c"plasmaFile"))) != file || told(Kit.attached(v, Kit.sel(c"plasmaSays"))) != says { continue }
-            let (out, button) = (Kit.held_by(v) ?? break, Kit.attached(v, Kit.sel(c"plasmaButton")) ?? break)
+            if told(Kit.attached(v, Kit.sel(c"plasmaFile"))) != file || told(Kit.attached(v, Kit.sel(c"plasmaSays"))) != says || told(Kit.attached(v, Kit.sel(c"plasmaStamp"))) != stamp { continue }
+            let (out, button) = (Kit.held_by(v) ?? continue, Kit.attached(v, Kit.sel(c"plasmaButton")) ?? continue)
             Kit.drop_at(old, i)
             Kit.attach(button, Kit.sel(c"plasmaAct"), .Some(act), 1)
             Kit.push(all, v)
+            // It stopped while it was on no page.
+            if Kit.attached(v, Kit.sel(c"plasmaRests")) is .Some(_) { play_clip(v) }
             return out
         }
     }
@@ -30,6 +44,7 @@ fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
     Kit.push(all, view)
     Kit.attach(view, Kit.sel(c"plasmaFile"), .Some(str_of(file)), 1)
     Kit.attach(view, Kit.sel(c"plasmaSays"), .Some(str_of(says)), 1)
+    Kit.attach(view, Kit.sel(c"plasmaStamp"), .Some(str_of(stamp)), 1)
     Kit.attach(view, Kit.sel(c"plasmaButton"), .Some(button), 1)
     // As it was before the page was drawn again. At first it plays, unless this person wants less motion.
     let asked = Kit.attached(p.screen, Kit.sel(c"plasmaAsked")) ?? { let new = make(c"NSMutableDictionary"); Kit.attach(p.screen, Kit.sel(c"plasmaAsked"), .Some(new), 1); new }
@@ -46,11 +61,13 @@ fn clip(file: str, says: str, image: Obj, p: Pressables) -> Obj needs { Kit } {
 const MISSED: u64 = 10
 const LOOKS: f64 = 0.5
 
-/// A moving picture that stopped, as nobody saw it: it goes on once it is in sight again. One whose page is gone is let go.
+/// A moving picture that stopped, as nobody saw it: it goes on once it is in sight again. One whose page is gone rests,
+/// and plays on if the next page takes it: see `clip`.
 fn clip_unseen(this: Obj, view: Obj) needs { Kit } {
     if Kit.attached(view, Kit.sel(c"plasmaPlays")) is .None { return }
     if Kit.window(view) is .Some(_) { play_clip(view); return }
-    if Kit.held_by(view) is .Some(_) { Kit.later(this, Kit.sel(c"plasmaPress:"), view, LOOKS) }
+    let out = Kit.held_by(view) ?? return
+    if Kit.held_by(out) is .Some(_) { Kit.later(this, Kit.sel(c"plasmaPress:"), view, LOOKS) } else { Kit.attach(view, Kit.sel(c"plasmaRests"), .Some(view), 0) }
 }
 
 /// The button of moving picture `i` of the screen that shows was pressed.
@@ -73,6 +90,7 @@ fn name_clip(view: Obj, plays: bool) needs { Kit } {
 }
 
 fn play_clip(view: Obj) needs { Kit } {
+    Kit.attach(view, Kit.sel(c"plasmaRests"), .None, 1)
     let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
     let b = ours(Kit.frame_block(FrameBlock { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: Kit.frame_cb(), shape: Kit.bytes(shape) }))
     Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
@@ -84,7 +102,9 @@ fn play_clip(view: Obj) needs { Kit } {
     // Again and again, whatever the file says, and on from where it was paused. The names are ImageIO's own.
     let how = make(c"NSMutableDictionary")
     Kit.put(how, Kit.decimal(class(c"NSNumber"), std.f64.INFINITY), str_of("LoopCount"))
-    if Kit.attached(view, Kit.sel(c"plasmaAt")) is .Some(n) { Kit.put(how, n, str_of("StartIndex")) }
+    // ImageIO ends the app if it is to begin after the last frame, and the file may be a shorter one by now.
+    let frames: u64 = if Kit.frames_in(file, .None) is .Some(f) { Kit.frame_count(ours(f)) } else { 0 }
+    if Kit.attached(view, Kit.sel(c"plasmaAt")) is .Some(n) { if Kit.value(n) < frames { Kit.put(how, n, str_of("StartIndex")) } }
     let plays = Kit.animate_file(file, .Some(how), b) == 0
     if !plays { Kit.attach(view, Kit.sel(c"plasmaPlays"), .None, 1) }
     name_clip(view, plays)

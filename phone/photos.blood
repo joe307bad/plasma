@@ -36,12 +36,14 @@ fn small_photos(items: Vec<plasma.Photo>, p: Pressables) -> Obj needs { Kit } {
     out
 }
 
+/// What tells a file from another that takes its place: its date, its length and the like.
+fn stamp_of(file: str) -> Option<str> needs { Kit } { .Some(told(.Some(Kit.described(Kit.about_file(Kit.file_manager(class(c"NSFileManager")), str_of(file), .None) ?? return .None)))) }
+
 /// The picture as small as it is shown, and sharp. A photo of a camera takes 48 MB as it is, and a page may have many. UIKit lets go of
 /// those that aren't used when memory is short. Another file of the same name has another date or length.
 fn small_image(file: str, target: Obj) -> Option<Obj> needs { Kit } {
     let kept = Kit.attached(target, Kit.sel(c"plasmaSmall")) ?? { let new = make(c"NSCache"); Kit.attach(target, Kit.sel(c"plasmaSmall"), .Some(new), 1); new }
-    let about = Kit.about_file(Kit.file_manager(class(c"NSFileManager")), str_of(file), .None) ?? return .None
-    let key = str_of("$file ${told(.Some(Kit.described(about)))}")
+    let key = str_of("$file ${stamp_of(file) ?? return .None}")
     if Kit.get(kept, key) is .Some(i) { return .Some(i) }
     let whole = Kit.image_file(class(c"UIImage"), str_of(file)) ?? return .None
     let is = Kit.image_size(whole)

@@ -119,6 +119,9 @@ class OnMac:
         inside = lambda e: e.box[1] >= top[1] + top[3] and any(within(e.box, s) for s in scroll)
         return [e for e in all if inside(e)], window
 
+    def down(self, window):
+        self.ask('scroll')
+
     def close(self):
         self.app.close()
         os.remove(self.app.log)
@@ -172,6 +175,10 @@ class OnIPhone:
         foot = min([e.box[1] for e in all if e.kind == 'TabBar'] or [screen[3]])
         # What slides sideways goes on beside the screen.
         return [e for e in all if e.box[1] >= top and e.box[1] + e.box[3] <= foot and e.box[0] >= 0 and e.box[0] + e.box[2] <= screen[2]], screen
+
+    def down(self, screen):
+        x, _, wide, high = screen
+        self.does('drag %d %d\t%d %d' % (x + wide - 8, high * 0.6, x + wide - 8, high * 0.4))
 
     def close(self):
         pass
@@ -338,7 +345,8 @@ class everyone:
 
     @keyword
     def the_tour_does_by_itself(self, place, *steps):
-        """On an iPhone, from that page: each step a moment after the one before. `wait` is a moment in which nothing happens."""
+        """On an iPhone, from that page: each step a moment after the one before. `wait 7` is seven moments in which nothing happens."""
+        steps = [s for x in steps for s in (['wait'] * int(x.split()[1]) if x.startswith('wait ') else [x])]
         assert self.reader.ask('\t'.join(['open -PlasmaOpen', place, '-PlasmaEdit', ';;'.join(steps), *self.app.options])) == 'yes'
 
     @keyword
@@ -349,12 +357,23 @@ class everyone:
     def is_where_it_was(self, name):
         until('%s where it was, %s' % (name, self.was), lambda: self._box(name) == self.was, 10)
 
+    def _in_sight(self, name):
+        """Where the window or the screen is, and where it is, scrolled to if need be: out of sight it would stand still in any picture."""
+        for _ in range(12):
+            all = self.app.tree()
+            page, window = self.app.page(all)
+            found = [e.box for e in page if e.name == name]
+            if found: return window, found[0]
+            self.app.down(window)
+            time.sleep(0.8)
+        raise AssertionError('%s never comes all in sight. It is at %s' % (name, [e.box for e in all if e.name == name]))
+
     def _frames(self, name):
         """How many different pictures of it there are within a second and a half."""
         whole, part = (os.path.join(tempfile.gettempdir(), 'plasma-moves-%d%s' % (os.getpid(), x)) for x in ('.png', '.bmp'))
         seen = set()
         # The first answer is the app's window or the screen, which the picture is of.
-        window, at = self.app.tree()[0].box, self._box(name)
+        window, at = self._in_sight(name)
         for _ in range(6):
             self.app.picture(whole)
             wide = int(re.search(r'pixelWidth: (\d+)', run('sips', '-g', 'pixelWidth', whole)).group(1))

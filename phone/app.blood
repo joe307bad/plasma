@@ -272,8 +272,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaPhotos"), .None, 1)
-    Kit.attach(c, Kit.sel(c"plasmaOldClips"), Kit.attached(c, Kit.sel(c"plasmaClips")), 1)
-    Kit.attach(c, Kit.sel(c"plasmaClips"), .None, 1)
+    clips_again(c)
     let aside = slid(c)
     Kit.attach(c, Kit.sel(c"plasmaSlides"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.

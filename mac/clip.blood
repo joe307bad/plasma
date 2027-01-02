@@ -8,7 +8,13 @@ const IN_SHEET: i64 = 500000
 struct Clip { file: str, says: str, stamp: f64, view: Obj, button: Obj, both: Obj, plays: bool }
 
 /// Before a page is drawn: the moving pictures of the one before, which this one may have too.
-fn clips_again(mut p: Pressables) { p.old_clips = std.mem.replace(mut p.clips, []) }
+/// They are kept until the page is drawn once more: a part further down that has one is built only when somebody scrolls there.
+fn clips_again(mut p: Pressables) needs { Kit } {
+    p.old_clips = std.mem.replace(mut p.clips, [])
+    let all = make(c"NSMutableArray")
+    for c in p.old_clips { Kit.push(all, c.both) }
+    Kit.attach(p.held, Kit.sel(c"plasmaHeldClips"), .Some(all), 1)
+}
 
 fn clip(file: str, says: str, image: Obj, mut p: Pressables) -> Obj needs { Kit } {
     let (tag, stamp) = (CLIP + (if p.base == SHEET { IN_SHEET } else { 0 }) + p.clips.len().to_i64(), stamp_of(file))

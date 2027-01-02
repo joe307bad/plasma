@@ -589,6 +589,8 @@ pub extern service Kit {
     @c_symbol("plasma_phone_ink") fn ink_cb() -> std.ffi.CFn<fn(Obj, Obj) -> Obj>
     @c_symbol("plasma_phone_frame") fn frame_cb() -> std.ffi.CFn<fn(Obj, u64, Obj, u64)>
     fn frame_block(b: FrameBlock) -> Obj = "_Block_copy"
+    fn frames_in(url: Obj, how: Option<Obj>) -> Option<Obj> = "CGImageSourceCreateWithURL"
+    fn frame_count(frames: Obj) -> u64 = "CGImageSourceGetCount"
     fn animate_file(url: Obj, how: Option<Obj>, b: Obj) -> i32 = "CGAnimateImageAtURLWithBlock"
     @objc("setConfiguration:") fn set_configuration(b: Obj, look: Obj)
     @objc("colorWithDynamicProvider:") fn adapting(c: Obj, provider: Obj) -> Obj
