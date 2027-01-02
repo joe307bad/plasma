@@ -154,7 +154,14 @@ A moving picture plays on an iPhone until it is paused, and stands still for who
     It Moves    A ball goes from side to side
     VoiceOver Presses    Pause A ball goes from side to side
     It Stands Still    A ball goes from side to side
+    # A picture as large as there is room for is over it, and the page is drawn again as that one goes.
+    VoiceOver Presses    A lake
+    VoiceOver Presses    Close
+    It Stands Where It Stood    A ball goes from side to side
     VoiceOver Presses    Play A ball goes from side to side
+    It Moves    A ball goes from side to side
+    VoiceOver Presses    A lake
+    VoiceOver Presses    Close
     It Moves    A ball goes from side to side
     Keep A Picture    moving
     Open The Tour    motion=less

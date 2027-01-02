@@ -363,6 +363,7 @@ class everyone:
             with open(part, 'rb') as f: seen.add(f.read())
             time.sleep(0.25)
         for x in (whole, part): os.remove(x)
+        self.frames = seen
         return len(seen)
 
     @keyword
@@ -372,6 +373,12 @@ class everyone:
     @keyword
     def it_stands_still(self, name):
         until('%s that stands still' % name, lambda: self._frames(name) == 1, 20)
+        self.still = self.frames
+
+    @keyword
+    def it_stands_where_it_stood(self, name):
+        """The same picture as when it last stood still, after something was over it or the page was drawn again."""
+        until('%s as it stood' % name, lambda: self._frames(name) == 1 and self.frames == self.still, 20)
 
     def _film(self, what='now'):
         said = re.findall(r'^FILM (.*)$', self.app.ask('film ' + what), re.M)
