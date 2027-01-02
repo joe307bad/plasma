@@ -147,6 +147,13 @@ setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
 verify = ["A long page opens sooner than with Plasma 0.0.16, half of the times and 95 of 100 times, and so does the page before it", "It has no empty lines when it is scrolled as soon as it opened, and Back leads to where the page before was left", "A page with a field ends where the keyboard begins", "UIKit says nothing of unbalanced appearances"]
 
 [[scenario.case]]
+id = "title-above-list"
+name = "On an iPhone, a card above a long list has its whole title"
+about = "Also at the largest text size, and in a language that is read from the right. Pages without a list stay as they are."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["The title is whole at the smallest, the usual and the largest text size, from the left and from the right", "On pages without a list, everything stands where it did with Plasma 0.0.16"]
+
+[[scenario.case]]
 id = "files-mac"
 name = "On a Mac, people give an app files: chosen, dropped or pasted"
 about = "The app reads only what somebody picked, also when it is packaged for the App Store. A picture that was copied and is no file yet can be pasted too."

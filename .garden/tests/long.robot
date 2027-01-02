@@ -31,8 +31,12 @@ A card with many lines above a list shows all of them
     A Card Above A List Is Whole
 
 The title of a card above a list is whole, at every text size and from the right
-    [Tags]    case:plasma/production/pages-phone    AC-1
+    [Tags]    case:plasma/production/title-above-list    AC-1
     Its Title Is Whole At Every Size And From The Right
+
+On pages without a list, everything stands where it did with Plasma 0.0.16
+    [Tags]    case:plasma/production/title-above-list    AC-2
+    A Page Without A List Is Drawn As Before
 
 A page with something to type in ends where the keyboard begins
     [Documentation]    One without fills the screen.
