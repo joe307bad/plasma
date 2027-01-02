@@ -1,11 +1,11 @@
 """Files that somebody gives the tour, for files.robot: on a Mac chosen, dropped and pasted, on an iPhone from Photos and from
 Files, each through the system's own picker; and videos that play."""
-import os, plistlib, shutil, subprocess, tempfile
+import os, plistlib, shutil, subprocess, tempfile, time
 
 import AppKit
 from robot.api.deco import keyword, library
 
-from device import HERE, TARGET, Mac, Phone, helper, run
+from device import HERE, TARGET, Mac, Phone, helper, run, words
 
 BUNDLE = 'com.joebad.plasmatour'
 FILES, CHOOSE, PHOTOS, BROWSE = 10, 38, 39, 40  # examples/tour/core/tour.blood
@@ -187,14 +187,22 @@ class files:
     @keyword
     def an_iphone_keeps_the_order(self, name, *picked):
         """Picked in this order in Photos; the page shows them in it, without what never came."""
-        self._pick(PHOTOS, *picked)
+        # Once they have come, the page goes down slowly: each picture nearly fills the screen. The times are pauses between.
+        down = ', 26000 scroll 200' + ''.join(', 4000 scroll %d' % (200 * n) for n in range(2, 9))
+        self._pick(PHOTOS, *picked, then=down + ', 4000 scroll 9000')
         self.phone.says('pick: Photos, %d' % len(picked))
         self.phone.says('pick: numbered')
         come = [os.path.basename(p) for p in picked if not p.startswith('Gone/')]
-        seen = self.phone.shows('iphone-files-' + name, '%d given' % len(come), *come)
-        at = [seen.index(c) for c in come]
-        assert at == sorted(at), seen
-        assert all(os.path.basename(p) not in seen for p in picked if p.startswith('Gone/')), seen
+        never = [os.path.basename(p) for p in picked if p.startswith('Gone/')]
+        self.phone.shows('iphone-files-' + name, '%d given' % len(come), come[0], without=come[1:] + never)
+        order, look, end = [], os.path.join(self.made, 'look.png'), time.time() + 60
+        while len(order) < len(come) and time.time() < end:
+            self.phone.picture(look)
+            seen = words(look)
+            assert not any(n in seen for n in never), seen
+            order += sorted((n for n in come if n in seen and n not in order), key=seen.index)
+        assert order == come, order
+        self.phone.shows('iphone-files-%s-end' % name, come[-1], without=come[:1] + never)
 
     @keyword
     def an_iphone_takes_what_is_picked_in_files(self):
