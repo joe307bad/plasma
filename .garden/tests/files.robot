@@ -48,8 +48,8 @@ On an iPhone, photos come in the order they were picked
     ...                leaves the others as they were.
     [Tags]    case:plasma/production/files-order    AC-1    AC-2
     The iPhone Is There
-    An iPhone Keeps The Order    order    Slow/first.png    Quick/second.png    Quick/third.png
-    An iPhone Keeps The Order    order-without-one    Quick/second.png    Gone/never.png    Slow/first.png    Quick/third.png
+    An iPhone Keeps The Order    order    Slow/first.png    Second/second.png    Third/third.png
+    An iPhone Keeps The Order    order-without-one    Second/second.png    Gone/never.png    Slow/first.png    Third/third.png
 
 On an iPhone, nothing changes if nothing is chosen
     [Tags]    case:plasma/production/files-phone

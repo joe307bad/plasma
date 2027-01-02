@@ -161,9 +161,17 @@ class files:
         shutil.copy(self._file(name), to)
         return to
 
-    def _pick(self, kind, *names, then=''):
-        self.phone.start(BUNDLE, '-PlasmaOpen', 'files', '-PlasmaClicks', '1500 %d 0%s' % (kind, then), helper=self.lib, PICK='\n'.join(self._phone_file(n) for n in names), PICK_AFTER='12')
+    def _pick(self, kind, *names):
+        """Opens the system's picker, which then waits for `_tell('go')`."""
+        self._tell('')
+        self.phone.start(BUNDLE, '-PlasmaOpen', 'files', '-PlasmaClicks', '1500 %d 0' % kind, helper=self.lib, PICK='\n'.join(self._phone_file(n) for n in names), PICK_TOLD=os.path.join(self.phone.folder, 'told.txt'))
         self.phone.says('pick: up')
+
+    def _tell(self, what):
+        """`go` picks, and a number takes the page down to there."""
+        with open(os.path.join(self.phone.folder, 'told.new'), 'w') as f:
+            f.write(str(what))
+        os.replace(os.path.join(self.phone.folder, 'told.new'), os.path.join(self.phone.folder, 'told.txt'))
 
     @keyword
     def an_iphone_asks_where_from(self):
@@ -175,10 +183,12 @@ class files:
         # Two that have the same name, as Photos may well give.
         copies = lambda: {os.path.join(at, f) for at, _, all in os.walk(self.phone.folder) for f in all if f.endswith('.png') and '/given/' not in at}
         before = copies()
-        self._pick(PHOTOS, 'Red/same.png', 'Blue/same.png', then=', 20000 scroll 9000')
+        self._pick(PHOTOS, 'Red/same.png', 'Blue/same.png')
         self.phone.shows('iphone-files-photos', 'Collections')
+        self._tell('go')
         self.phone.says('pick: Photos, 2')
         self.phone.shows('iphone-files-from-photos', 'LOOK Red', '2 given', without=['Collections'])
+        self._tell(9000)
         self.phone.shows('iphone-files-from-photos-end', 'LOOK Blue')
         # What Photos handed over goes once it was told; the app has copies, each in a folder of its own.
         kept = copies() - before
@@ -186,31 +196,37 @@ class files:
 
     @keyword
     def an_iphone_keeps_the_order(self, name, *picked):
-        """Picked in this order in Photos; the page shows them in it, without what never came."""
-        # Once they have come, the page goes down slowly: each picture nearly fills the screen. The times are pauses between.
-        down = ', 26000 scroll 200' + ''.join(', 4000 scroll %d' % (200 * n) for n in range(2, 9))
-        self._pick(PHOTOS, *picked, then=down + ', 4000 scroll 9000')
+        """Picked in this order in Photos; the page shows them in it, without what never came. Each picture says which folder it
+        is from, as Photos has names of its own for files."""
+        self._pick(PHOTOS, *picked)
+        self._tell('go')
         self.phone.says('pick: Photos, %d' % len(picked))
         self.phone.says('pick: numbered')
-        come = [os.path.basename(p) for p in picked if not p.startswith('Gone/')]
-        never = [os.path.basename(p) for p in picked if p.startswith('Gone/')]
-        self.phone.shows('iphone-files-' + name, '%d given' % len(come), come[0], without=come[1:] + never)
-        order, look, end = [], os.path.join(self.made, 'look.png'), time.time() + 60
-        while len(order) < len(come) and time.time() < end:
+        says = lambda p: 'LOOK ' + p.split('/')[0]
+        come = [says(p) for p in picked if not p.startswith('Gone/')]
+        self.phone.shows('iphone-files-' + name, '%d given' % len(come), come[0], without=come[1:] + ['LOOK Gone'])
+        # The page goes down slowly, as each picture nearly fills the screen.
+        order, look = [], os.path.join(self.made, 'look.png')
+        for down in range(200, 2001, 200):
+            self._tell(down)
+            time.sleep(1)
             self.phone.picture(look)
             seen = words(look)
-            assert not any(n in seen for n in never), seen
+            assert 'LOOK Gone' not in seen, seen
             order += sorted((n for n in come if n in seen and n not in order), key=seen.index)
         assert order == come, order
-        self.phone.shows('iphone-files-%s-end' % name, come[-1], without=come[:1] + never)
+        self._tell(9000)
+        self.phone.shows('iphone-files-%s-end' % name, come[-1], without=come[:1] + ['LOOK Gone'])
 
     @keyword
     def an_iphone_takes_what_is_picked_in_files(self):
         self._pick(BROWSE, 'Shelf/four.png', 'notes.txt')
         self.phone.shows('iphone-files-browse', 'Recents')
+        self._tell('go')
         self.phone.says('pick: Files, 2')
         self.phone.shows('iphone-files-refused', "Some files can't be shown", "notes.txt isn't a picture", 'OK')
         self._pick(BROWSE, 'Shelf/four.png')
+        self._tell('go')
         self.phone.says('pick: Files, 1')
         self.phone.shows('iphone-files-from-files', 'LOOK Shelf', 'four.png', '1 given', without=['Recents'])
 
@@ -218,6 +234,7 @@ class files:
     def an_iphone_stays_as_it_was_if_nothing_is_picked(self):
         for kind, name in ((PHOTOS, 'Photos'), (BROWSE, 'Files')):
             self._pick(kind)
+            self._tell('go')
             self.phone.says('pick: %s, 0' % name)
             self.phone.shows('iphone-files-none-' + name.lower(), 'Yours to give', 'Add Files', without=['Collections', 'Recents'])
 
