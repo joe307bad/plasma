@@ -185,6 +185,18 @@ class files:
         assert len(kept) == 2 and len({os.path.basename(k) for k in kept}) == 1, kept
 
     @keyword
+    def an_iphone_keeps_the_order(self, name, *picked):
+        """Picked in this order in Photos; the page shows them in it, without what never came."""
+        self._pick(PHOTOS, *picked)
+        self.phone.says('pick: Photos, %d' % len(picked))
+        self.phone.says('pick: numbered')
+        come = [os.path.basename(p) for p in picked if not p.startswith('Gone/')]
+        seen = self.phone.shows('iphone-files-' + name, '%d given' % len(come), *come)
+        at = [seen.index(c) for c in come]
+        assert at == sorted(at), seen
+        assert all(os.path.basename(p) not in seen for p in picked if p.startswith('Gone/')), seen
+
+    @keyword
     def an_iphone_takes_what_is_picked_in_files(self):
         self._pick(BROWSE, 'Shelf/four.png', 'notes.txt')
         self.phone.shows('iphone-files-browse', 'Recents')

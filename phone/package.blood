@@ -8,7 +8,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "userInterfaceStyle", "systemBlueColor", "setAccessibilityElementsHidden:", "accessibilityContrast", "resolvedColorWithTraitCollection:", "initWithColor:", "red", "green", "blue", "colorWithRed:green:blue:alpha:", "colorWithDynamicProvider:", "setAttributedPlaceholder:", "preferredLocalizations", "userInterfaceLayoutDirection", "setTransform:", "setSemanticContentAttribute:", "firstObject",
-            "fileURLWithPath:", "playerWithURL:", "setPlayer:", "play", "path", "itemProvider", "hasItemConformingToTypeIdentifier:", "loadFileRepresentationForTypeIdentifier:completionHandler:", "defaultManager", "UUID", "UUIDString", "lastPathComponent", "createDirectoryAtPath:withIntermediateDirectories:attributes:error:", "copyItemAtPath:toPath:error:", "componentsJoinedByString:", "setSelectionLimit:", "setPreferredAssetRepresentationMode:", "initWithConfiguration:", "initForOpeningContentTypes:asCopy:", "setAllowsMultipleSelection:", "typeWithIdentifier:", "NSTemporaryDirectory",
+            "fileURLWithPath:", "playerWithURL:", "setPlayer:", "play", "path", "itemProvider", "hasItemConformingToTypeIdentifier:", "loadFileRepresentationForTypeIdentifier:completionHandler:", "defaultManager", "UUID", "UUIDString", "lastPathComponent", "createDirectoryAtPath:withIntermediateDirectories:attributes:error:", "copyItemAtPath:toPath:error:", "componentsJoinedByString:", "setSelection:", "setSelectionLimit:", "setPreferredAssetRepresentationMode:", "initWithConfiguration:", "initForOpeningContentTypes:asCopy:", "setAllowsMultipleSelection:", "typeWithIdentifier:", "NSTemporaryDirectory",
             "currentDevice", "userInterfaceIdiom", "initWithStyle:", "setViewController:forColumn:", "setPreferredDisplayMode:", "setPreferredSplitBehavior:", "setMinimumPrimaryColumnWidth:", "setMaximumPrimaryColumnWidth:", "setPreferredPrimaryColumnWidth:", "displayMode", "isCollapsed", "showColumn:",
             "sidebarCellConfiguration", "listSidebarCellConfiguration", "setBackgroundConfiguration:", "setSeparatorStyle:", "clearColor", "readableContentGuide",
             "indexPathForRow:inSection:", "indexPathForSelectedRow", "selectRowAtIndexPath:animated:scrollPosition:", "tableView:didSelectRowAtIndexPath:",
@@ -30,7 +30,7 @@ Package {
             "setUserInteractionEnabled:",
             "animationWithKeyPath:", "setFromValue:", "setToValue:", "setDuration:", "setRepeatCount:", "addAnimation:forKey:", "insertSubview:atIndex:", "setView:", "numberWithDouble:", "CGColor", "setFrame:", "setBorderWidth:", "setBorderColor:", "setOpacity:", "addSublayer:", "setRemovedOnCompletion:", "initWithCustomView:",
             "objc_*", "class_addMethod", "class_addProtocol", "sel_registerName", "UIApplicationMain", "UTF8String", "mainBundle", "bundlePath", "plasma_phone_*", "@indirect",
-            "addArrangedSubview:", "addObject:", "addSubview:", "addTarget:action:forControlEvents:",
+            "addArrangedSubview:", "addObject:", "replaceObjectAtIndex:withObject:", "addSubview:", "addTarget:action:forControlEvents:",
             "alloc", "autorelease", "bottomAnchor", "buttonWithConfiguration:primaryAction:", "configurationWithTextStyle:",
             "constraintEqualToAnchor:constant:", "constraintEqualToConstant:", "contentLayoutGuide", "count",
             "defaultContentConfiguration", "deselectRowAtIndexPath:animated:", "frameLayoutGuide", "glassButtonConfiguration",
