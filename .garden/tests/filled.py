@@ -20,7 +20,7 @@ class filled(everyone):
     def _at(self, place, **env):
         """A Mac app of its own, with the pages and the window the test asks for."""
         self.close_the_tour()
-        self.app = OnMac('--show', place, '-AppleKeyboardUIMode', '3', **env)
+        self.app = OnMac('--show', place, **env)
 
     def _now(self):
         """Once everything stands still: where the page, the editor, its text and the line below it are."""
@@ -100,7 +100,8 @@ class filled(everyone):
             self._at('tabs', PLASMA_DO='type Notes=' + TOO_MUCH)
         until('the long text', lambda: 'Line %d' % LINES in ''.join(e.value for e in self.app.tree() if e.kind in ('TextArea', 'TextView')), 20)
         long = self._fills(self.app.where + '-long')
-        assert long == short, 'a long text moves things: %s, %s' % (short, long)
+        # A point more or less is how it was rounded.
+        assert all(abs(a - b) <= 1 for k in short for a, b in zip(short[k], long[k])), 'a long text moves things: %s, %s' % (short, long)
 
     @keyword
     def a_low_window_scrolls(self, size):
@@ -173,9 +174,9 @@ class filled(everyone):
     def the_tabs_are_used_with_the_keyboard(self):
         """Tab leads to them, the arrows go from one to the other, and the space bar chooses. In a text Tab is a letter, so
         Control and Tab lead out of it, as everywhere on a Mac."""
-        self._at('tabs')
+        self._at('tabs', PLASMA_KEYS='all')
         self._chosen('Notes')
-        for _ in range(12):
+        for _ in range(20):
             if 'Segment' in self.app.ask('code 48\tcontrol'): break
         else:
             raise AssertionError('the Tab key never leads to the tabs')

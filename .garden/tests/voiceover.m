@@ -13,8 +13,10 @@
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
 // With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
+// With PLASMA_KEYS=all it finds Keyboard Navigation on in the same way, with which Tab goes to every control.
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <objc/runtime.h>
 
 extern bool _AXInterfaceGetIncreaseContrastEnabled(void);
 extern AXError _AXUIElementGetWindow(AXUIElementRef, CGWindowID *);
@@ -168,6 +170,10 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
   return NO;
 }
 __attribute__((constructor)) static void begin(void) {
+  const char *keys = getenv("PLASMA_KEYS");
+  // What AppKit asks each control then: whether it takes the keyboard at all.
+  if (keys && !strcmp(keys, "all")) for (Class c in @[NSButton.class, NSSegmentedControl.class])
+    class_replaceMethod(c, @selector(canBecomeKeyView), imp_implementationWithBlock(^(NSControl *it) { return (BOOL)(it.enabled && it.acceptsFirstResponder && !it.hiddenOrHasHiddenAncestor); }), "c@:");
   dispatch_async(dispatch_get_global_queue(0, 0), ^{
     char *typed = NULL; size_t room = 0; ssize_t n;
     while ((n = getline(&typed, &room, stdin)) > 0) {
