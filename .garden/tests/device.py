@@ -124,7 +124,8 @@ class Mac(App):
             said.append(r.stderr.strip()[-300:] or 'the app ended' if self.p.poll() is not None else r.stderr.strip()[-300:])
             return r.returncode == 0
         try:
-            until('a window', taken, 30)
+            # When the Mac is busy, macOS sometimes answers no picture for a minute or more: each call then takes 30 seconds.
+            until('a window', taken, 150)
         except AssertionError as e:
             raise AssertionError('%s: %s' % (e, said[-1]))
 
