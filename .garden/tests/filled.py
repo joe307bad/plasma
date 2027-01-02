@@ -248,17 +248,19 @@ class filled(everyone):
             self._comes_to_rest(pid)
             self.app.go('Tabs')
             now = self._now()
-            self._keep('filled-iphone-largest')
+            self._keep('filled-iphone-' + size)
             self._apart(now)
             for name in ('Start Over', BUTTON):
                 assert any(e.kind == 'Button' and e.name == name for e in self.app.tree()), 'there is no button %r' % name
             over = [e.box for e in self.app.tree() if e.kind == 'Button' and e.name == 'Start Over'][-1]
             wide, done = now['page'][2], now['button']
             for b in (over, done, now['words']): assert b[0] >= 0 and b[0] + b[2] <= wide + 1, 'it is cut off at the side: %s, of %s' % (b, wide)
-            assert over[1] + over[3] <= done[1] + 1, 'the buttons aren\'t below each other: %s, %s' % (over, done)
+            # Side by side there is room for both only up to the largest ordinary size.
+            if size.startswith('accessibility'): assert over[1] + over[3] <= done[1] + 1, 'the buttons aren\'t below each other: %s, %s' % (over, done)
+            else: assert over[0] + over[2] <= done[0] + 1, 'the buttons lie on each other: %s, %s' % (over, done)
             assert self.app.does('press ' + BUTTON), 'the button can\'t be reached'
             self.voiceover_says('0 left')
-            self._keep('filled-iphone-largest-end')
+            self._keep('filled-iphone-%s-end' % size)
         finally:
             ui('large')
 

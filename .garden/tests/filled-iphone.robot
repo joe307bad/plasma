@@ -32,5 +32,6 @@ On an iPhone a toast leaves the buttons below the editor free
     A Toast Leaves The Buttons Free
 
 On an iPhone with the largest text the page comes to rest, and its buttons are below each other
-    [Tags]    AC-4
+    [Tags]    AC-9
     The Largest Text Fits    accessibility-extra-extra-extra-large
+    The Largest Text Fits    extra-extra-extra-large

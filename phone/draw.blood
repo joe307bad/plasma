@@ -734,8 +734,8 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         .Row { items, space } => {
             let buttons: u64 = 0
             for i in items { if i is .Press { .. } { buttons += 1 } }
-            // At the largest sizes two buttons side by side leave each other no room: their words wrap, and UIKit can go on
-            // forever giving a little of the width to the one and then to the other. Below each other they all fit.
+            // At the largest sizes two buttons side by side leave each other no room: words break in
+            // the middle, and on a page with an editor UIKit was seen to go on with the layout forever. Below each other they fit.
             let stacked = buttons > 1 && is_large()
             let row = line(stacked, std.num.max(space.points(), 12.0))
             if stacked { Kit.set_alignment(row, 1) }
