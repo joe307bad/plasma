@@ -4,6 +4,9 @@ namespace tour.mac
 @target(os: "macos")
 priv extern service Hooks { @c_symbol("tour_work") fn work_cb() -> std.ffi.CFn<fn(plasma.mac.Obj, plasma.mac.Sel, plasma.mac.Obj)> }
 
+/// How many bytes a recording may have: less, for a test.
+fn most() -> u64 needs { std.sys.Env } { std.num.parse_u64(std.os.env("TOUR_FILM") ?? "") ?? 100_000_000 }
+
 /// The slow work, on a thread of its own: it only tells the app how it goes.
 @c_fn("tour_work") pub fn work(_this: plasma.mac.Obj, _cmd: plasma.mac.Sel, job: plasma.mac.Obj) {
     provide { plasma.mac.Kit } { tour.count_primes(|| -> bool { plasma.mac.wanted(job) }, |m: plasma.Msg| { plasma.mac.tell(m) }) }
@@ -13,7 +16,7 @@ pub fn main() {
     provide { std.sys.Host, plasma.mac.Kit, Hooks } {
         // In a bundle's resources, or beside the program.
         let t = tour.language(plasma.mac.wanted_language())
-        let first = tour.Model { files: "${plasma.mac.app_folder()}/records", notes: tour.sample(t), language: t.clone() }
+        let first = tour.Model { films: true, files: "${plasma.mac.app_folder()}/records", notes: tour.sample(t), language: t.clone() }
         let argv = std.os.args()
         // Others are the system's, such as `-AppleLanguages "(ar)"`.
         for i in 0..argv.len() { if argv[i] == "--show" && i + 1 < argv.len() { first.go(argv[i + 1]) } }
@@ -24,8 +27,24 @@ pub fn main() {
             if msg.kind == tour.CHOOSE { m.refused = tour.take(mut m, plasma.mac.choose_files(tour.kinds())); return }
             // Dropped or pasted, which can be done anywhere in the app: its page shows them.
             if msg.kind == tour.GIVEN { m.go("files"); m.refused = tour.take(mut m, plasma.mac.given_files()); return }
+            match msg.kind {
+                tour.RECORD => { m.shut = !plasma.mac.may_record(); m.film = ""; if !m.shut { plasma.mac.record_area("${std.os.env("TMPDIR") ?? "/tmp"}/Recording-${std.perf.now_ns()}.mov", most()) }; return }
+                tour.ALLOW => { plasma.mac.ask_to_record(); return }
+                tour.END => { plasma.mac.stop_recording(); return }
+                tour.RECORDS => {
+                    m.filming = .None
+                    match plasma.mac.recording() {
+                        .Going { seconds, .. } => m.filming = .Some(seconds)
+                        .Kept { file, full, why } => { let _ = tour.take(mut m, [file.clone()]); m.film = if full { m.language.said("It was stopped near its greatest size.") } else if why != "" { m.language.with("It ended early: %1", why) } else { m.language.said("It is below.") } }
+                        .Failed { why } => m.film = m.language.with("Nothing was recorded: %1", why)
+                        _ => {}
+                    }
+                    return
+                }
+                _ => {}
+            }
             for name in tour.reads(msg) { tour.give(mut m, name, plasma.mac.typed_in(m.language.said(name))) }
             tour.on(mut m, msg)
-        }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }), .None, .Some(plasma.Msg { kind: tour.GIVEN }))
+        }, .None, .Some(plasma.mac.Work { call: Hooks.work_cb() }), .None, .Some(plasma.Msg { kind: tour.GIVEN }), .Some(plasma.Msg { kind: tour.RECORDS }))
     }
 }

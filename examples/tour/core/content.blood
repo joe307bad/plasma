@@ -227,11 +227,47 @@ fn files(m: Model, mut s: plasma.Screen) {
         .Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Add Files"), plasma.Msg { kind: CHOOSE }) }] }
         plasma.note(t.said("On a Mac they can also be dropped on the window, or pasted. The app sees only what you give it."))
     ] })
+    if m.films { s.body.push(filming(m)) }
     for f in m.given {
         let what = plasma.Spoken.Says { text: called(f) }
         s.body.push(.Group { title: called(f), items: [if is_video(f) { plasma.View.Video { file: f.clone(), spoken: what } } else { plasma.View.Picture { file: f.clone(), spoken: what } }] })
     }
     if m.refused != "" { s.alert = .Some(plasma.Alert.tells(t.said("Some files can't be shown"), m.refused, plasma.Msg { kind: READ })) }
+}
+
+/// Recording part of the screen, which the app does where it is drawn.
+fn filming(m: Model) -> plasma.View {
+    let t = m.language.clone()
+    let items: Vec<plasma.View> = []
+    if m.filming is .Some(n) {
+        items.push(.Progress { label: t.said("Recording part of the screen"), part: .None, reads: t.with("%1 s", "$n") })
+        items.push(.Press { button: plasma.Button.new(t.said("Stop"), plasma.Msg { kind: END }) })
+    } else {
+        items.push(plasma.text(t.said("Drag over any part of the screen to make a video of it."), .Body))
+        items.push(.Press { button: plasma.Button.new(t.said("Record Part of Screen"), plasma.Msg { kind: RECORD }) })
+    }
+    if m.shut {
+        items.push(plasma.note(t.said("macOS has to allow this app to record the screen first.")))
+        items.push(.Press { button: plasma.Button.new(t.said("Open System Settings"), plasma.Msg { kind: ALLOW }) })
+    }
+    if m.film != "" { items.push(plasma.note(m.film)) }
+    .Group { title: t.said("Record the Screen"), items }
+}
+
+test "a recording of the screen says how long it is, and can be stopped" {
+    let m = Model { films: true }
+    m.go("files")
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Record Part of Screen")
+    m.filming = .Some(12)
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("12 s") && "${draw(m).body}".contains("Stop")
+    m.filming = .None
+    m.shut = true
+    assert plasma.audit(draw(m)) == [] && "${draw(m).body}".contains("Open System Settings")
+    // All of it is in Arabic too.
+    let said = ["Record the Screen", "Recording part of the screen", "%1 s", "Stop", "Drag over any part of the screen to make a video of it.", "Record Part of Screen", "macOS has to allow this app to record the screen first.", "Open System Settings", "It was stopped near its greatest size.", "It ended early: %1", "It is below.", "Nothing was recorded: %1"]
+    let words: Vec<str> = []
+    for w in said { words.push(w.clone()) }
+    assert language("ar").missing(words).is_empty()
 }
 
 test "files are taken once, and what can't be shown is said" {

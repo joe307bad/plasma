@@ -59,6 +59,76 @@ pub extern service Kit {
     @c_symbol("plasma_dragged") fn dragged_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> u64>
     @c_symbol("plasma_dropped") fn dropped_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> bool>
     @c_symbol("plasma_pasted") fn pasted_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    // Part of the screen that is recorded.
+    fn may_capture() -> bool = "CGPreflightScreenCaptureAccess"
+    fn ask_to_capture() -> bool = "CGRequestScreenCaptureAccess"
+    @objc("screens") fn screens(c: Obj) -> Obj
+    @objc("frame") fn frame(o: Obj) -> Rect
+    @objc("visibleFrame") fn open_part(screen: Obj) -> Rect
+    @objc("backingScaleFactor") fn scale_of(screen: Obj) -> f64
+    @objc("deviceDescription") fn about_screen(screen: Obj) -> Obj
+    @objc("setHidesOnDeactivate:") fn set_goes_away(w: Obj, yes: bool)
+    @objc("setOpaque:") fn set_solid(w: Obj, yes: bool)
+    @objc("setHasShadow:") fn set_shadow(w: Obj, yes: bool)
+    @objc("setLevel:") fn set_level(w: Obj, level: i64)
+    @objc("setCollectionBehavior:") fn set_spaces(w: Obj, how: u64)
+    @objc("setAcceptsMouseMovedEvents:") fn set_hears_moves(w: Obj, yes: bool)
+    @objc("setIgnoresMouseEvents:") fn set_unpressed(w: Obj, yes: bool)
+    @objc("setMovableByWindowBackground:") fn set_dragged_anywhere(w: Obj, yes: bool)
+    @objc("orderFrontRegardless") fn show_over(w: Obj)
+    @objc("isKeyWindow") fn has_keyboard(w: Obj) -> bool
+    @objc("windowNumber") fn number(w: Obj) -> i64
+    @objc("window") fn window_hit(e: Obj) -> Option<Obj>
+    @objc("locationInWindow") fn place_of(e: Obj) -> Size
+    @objc("crosshairCursor") fn crosshair(c: Obj) -> Obj
+    @objc("arrowCursor") fn arrow(c: Obj) -> Obj
+    @objc("set") fn use_cursor(c: Obj)
+    @objc("blackColor") fn color_black(c: Obj) -> Obj
+    @objc("whiteColor") fn color_white(c: Obj) -> Obj
+    @objc("monospacedDigitSystemFontOfSize:weight:") fn digits(c: Obj, points: f64, weight: f64) -> Obj
+    @objc("setHidden:") fn set_layer_hidden(l: Obj, yes: bool)
+    @objc("begin") fn begin_moves(c: Obj)
+    @objc("commit") fn commit_moves(c: Obj)
+    @objc("setDisableActions:") fn set_still(c: Obj, yes: bool)
+    @objc("bundleWithPath:") fn bundle_at(c: Obj, path: Obj) -> Obj
+    @objc("load") fn load(b: Obj) -> bool
+    @objc("defaultManager") fn files(c: Obj) -> Obj
+    @objc("attributesOfItemAtPath:error:") fn about_file(m: Obj, path: Obj, why: Option<Obj>) -> Option<Obj>
+    fn block_telling(b: Telling) -> Obj = "_Block_copy"
+    fn new_queue(name: std.ffi.CStr, how: Option<Obj>) -> Obj = "dispatch_queue_create"
+    fn later_on(queue: Obj, what: Obj, f: std.ffi.CFn<fn(Obj)>) = "dispatch_async_f"
+    fn add_frame(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, Obj, i64)>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("plasma_screen_found") fn found_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
+    @c_symbol("plasma_screen_begun") fn begun_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
+    @c_symbol("plasma_screen_stopped") fn stopped_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
+    @c_symbol("plasma_screen_frame") fn frame_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj, i64)>
+    @c_symbol("plasma_screen_again") fn again_cb() -> std.ffi.CFn<fn(Obj)>
+    @c_symbol("plasma_screen_ended") fn ended_cb() -> std.ffi.CFn<fn(Obj)>
+    @objc("getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:") fn ask_content(c: Obj, no_desktop: bool, only_seen: bool, then: Obj)
+    @objc("displays") fn displays(content: Obj) -> Obj
+    @objc("displayID") fn display_id(d: Obj) -> u32
+    @objc("windows") fn windows(content: Obj) -> Obj
+    @objc("windowID") fn window_id(w: Obj) -> u32
+    @objc("initWithDisplay:excludingWindows:") fn init_filter(f: Obj, display: Obj, out: Obj) -> Obj
+    @objc("setSourceRect:") fn set_source_part(c: Obj, move r: Rect)
+    @objc("setWidth:") fn set_wide(c: Obj, pixels: u64)
+    @objc("setHeight:") fn set_high(c: Obj, pixels: u64)
+    @objc("setMinimumFrameInterval:") fn set_least_wait(c: Obj, move t: Time)
+    @objc("setCapturesAudio:") fn set_sound(c: Obj, yes: bool)
+    @objc("setShowsCursor:") fn set_pointer(c: Obj, yes: bool)
+    @objc("initWithFilter:configuration:delegate:") fn init_stream(s: Obj, filter: Obj, how: Obj, d: Obj) -> Obj
+    @objc("addStreamOutput:type:sampleHandlerQueue:error:") fn add_output(s: Obj, to: Obj, kind: i64, queue: Obj, why: Option<Obj>) -> bool
+    @objc("startCaptureWithCompletionHandler:") fn start_stream(s: Obj, then: Obj)
+    @objc("stopCaptureWithCompletionHandler:") fn stop_stream(s: Obj, then: Option<Obj>)
+    @objc("initWithURL:fileType:error:") fn init_writer(w: Obj, url: Obj, kind: Obj, why: Option<Obj>) -> Option<Obj>
+    @objc("setMovieFragmentInterval:") fn set_pieces(w: Obj, move t: Time)
+    @objc("initWithMediaType:outputSettings:") fn init_input(i: Obj, kind: Obj, how: Obj) -> Obj
+    @objc("setExpectsMediaDataInRealTime:") fn set_as_it_comes(i: Obj, yes: bool)
+    @objc("addInput:") fn add_input(w: Obj, i: Obj)
+    @objc("startWriting") fn start_writing(w: Obj) -> bool
+    @objc("status") fn writer_state(w: Obj) -> i64
+    @objc("code") fn code_of(e: Obj) -> i64
+    @objc("localizedDescription") fn why_of(e: Obj) -> Obj
     // Files that are chosen, dropped or pasted.
     @objc("registerForDraggedTypes:") fn take_drags(w: Obj, kinds: Obj)
     @objc("path") fn path_in(url: Obj) -> Option<Obj>
@@ -132,6 +202,9 @@ pub extern service Kit {
     @objc("processInfo") fn process(c: Obj) -> Obj
     @objc("environment") fn environment(p: Obj) -> Obj
     @objc("isVisible") fn visible(w: Obj) -> bool
+    @objc("isMiniaturized") fn in_dock(w: Obj) -> bool
+    @objc("isHidden") fn hidden(app: Obj) -> bool
+    @objc("setCanHide:") fn set_hides(w: Obj, yes: bool)
     @objc("setReleasedWhenClosed:") fn keep_when_closed(w: Obj, release: bool)
 
     @objc("setView:") fn set_view(c: Obj, v: Obj)
@@ -494,6 +567,13 @@ pub extern service Kit {
     @objc("date") fn now(c: Obj) -> Obj
     @objc("localizedStringFromDate:dateStyle:timeStyle:") fn clock_text(c: Obj, at: Obj, day: u64, time: u64) -> Obj
 }
+/// A `CMTime`: `value` of `scale` parts of a second. The flag says that it is one.
+@derive(Copy) @repr(C) pub struct Time { value: i64, scale: i32, flags: u32, epoch: i64 }
+/// A `CMSampleTimingInfo`: how long a picture shows, when, and when it has to be read.
+@derive(Copy) @repr(C) pub struct Timing { long: i64, long_scale: i32, long_flags: u32, long_epoch: i64, at: i64, at_scale: i32, at_flags: u32, at_epoch: i64, read: i64, read_scale: i32, read_flags: u32, read_epoch: i64 }
+/// A C block, which ScreenCaptureKit calls when it is ready. It captures nothing. `_Block_copy` makes one that lasts from
+/// this, whose size `Shape` says.
+@derive(Copy) @repr(C) pub struct Telling { class: Obj, flags: i32, reserved: i32, call: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>, shape: u64 }
 /// An `NSRange`.
 @derive(Copy) @repr(C) pub struct Span { from: u64, count: u64 }
 @derive(Copy) @repr(C) pub struct Size { width: f64, height: f64 }
@@ -555,6 +635,22 @@ pub extern service Calls {
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("pointingHandCursor") fn hand(c: Obj) -> Obj
     @objc("addCursorRect:cursor:") fn point_at(v: Obj, move r: Rect, cursor: Obj)
+    // A recording's pictures.
+    fn picture_of(sample: Obj) -> Option<Obj> = "CMSampleBufferGetImageBuffer"
+    fn time_of(sample: Obj) -> Time = "CMSampleBufferGetPresentationTimeStamp"
+    fn at_other_time(how: Option<Obj>, sample: Obj, count: i64, when: Timing, mut out: Obj) -> i32 = "CMSampleBufferCreateCopyWithNewTiming"
+    @objc("autorelease") fn autorelease(o: Obj) -> Obj
+    fn host_clock() -> Obj = "CMClockGetHostTimeClock"
+    fn time_now(clock: Obj) -> Time = "CMClockGetTime"
+    @objc("startSessionAtSourceTime:") fn start_at(w: Obj, move t: Time)
+    @objc("isReadyForMoreMediaData") fn takes_more(i: Obj) -> bool
+    @objc("appendSampleBuffer:") fn add_picture(i: Obj, sample: Obj) -> bool
+    @objc("error") fn trouble(w: Obj) -> Option<Obj>
+    @objc("status") fn writer_state(w: Obj) -> i64
+    @objc("markAsFinished") fn no_more(i: Obj)
+    @objc("endSessionAtSourceTime:") fn end_at(w: Obj, move t: Time)
+    @objc("finishWriting") fn finish(w: Obj) -> bool
+    @objc("cancelWriting") fn give_up(w: Obj)
     // A list's cells.
     @objc("makeViewWithIdentifier:owner:") fn used_cell(t: Obj, name: Obj, owner: Option<Obj>) -> Option<Obj>
     @objc("identifier") fn name_of(o: Obj) -> Obj
@@ -629,7 +725,7 @@ pub shareable extern service Waker {
 }
 @c_fn("plasma_yes") pub fn yes(_this: Obj, _cmd: Sel) -> bool { true }
 
-@c_fn("plasma_point") pub fn point(this: Obj, _cmd: Sel) needs { Calls } { Calls.point_at(this, Calls.bounds(this), Calls.hand(Calls.class_named(c"NSCursor") ?? return)) }
+@c_fn("plasma_point") pub fn point(this: Obj, _cmd: Sel) needs { Calls } { Calls.point_at(this, Calls.bounds(this), Calls.attached(this, Calls.sel(c"plasmaCursor")) ?? Calls.hand(Calls.class_named(c"NSCursor") ?? return)) }
 
 /// Defines the delegate class, a top-down view and what shows a pointing hand, once.
 fn define_classes() needs { Kit } {

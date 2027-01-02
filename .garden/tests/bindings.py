@@ -7,7 +7,8 @@ usage: python3 bindings.py FOLDER...    each a package with its own structs
 import pathlib, re, sys
 
 # What the system does want a pointer to, by its name there and the parameter's.
-POINTERS = {('dataWithBytes:length:', 'bytes'), ('_Block_copy', 'b')}
+POINTERS = {('dataWithBytes:length:', 'bytes'), ('_Block_copy', 'b'),
+            ('CMSampleBufferCreateCopyWithNewTiming', 'when')}
 
 
 def look(folder):

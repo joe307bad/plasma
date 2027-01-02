@@ -60,6 +60,12 @@ pub struct Model {
     /// The files that somebody gave, by path, and what is said of those it can't show; empty is nothing.
     pub given: Vec<str> = []
     pub refused: str = ""
+    /// Where part of the screen can be recorded, on a Mac: for how many seconds it has been so far, and what is said of it.
+    pub films: bool = false
+    pub filming: Option<u64> = .None
+    pub film: str = ""
+    /// Whether macOS has to be asked for leave first.
+    pub shut: bool = false
     /// What everything it shows is in.
     pub language: plasma.Language = plasma.Language.english()
 }
@@ -138,6 +144,11 @@ pub const BROWSE: u32 = 40
 pub const GIVEN: u32 = 41
 /// What was said of a file it can't show was read.
 pub const READ: u32 = 42
+/// Part of the screen: begins to record it, hears how that goes, ends it, and asks macOS for leave.
+pub const RECORD: u32 = 43
+pub const RECORDS: u32 = 44
+pub const END: u32 = 45
+pub const ALLOW: u32 = 46
 /// What the editor begins with.
 const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 

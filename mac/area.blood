@@ -1,0 +1,584 @@
+/// Records part of the screen: somebody drags over it, and what is there is kept in a film until they stop. The pictures come
+/// from Apple's ScreenCaptureKit, without sound, and go to the file as they come, so an app that ends early loses seconds.
+namespace plasma.mac
+
+/// How a recording of part of the screen goes, as `recording` tells it.
+@derive(Eq, Show)
+pub enum Recording {
+    None
+    /// The pointer is a crosshair, over everything.
+    Choosing
+    /// It goes on for so many seconds, and the file has so many bytes.
+    Going { seconds: u64, bytes: u64 }
+    /// It is over, and the film is at `file`. `full` says that it was ended near the size it may have, and `why` is what
+    /// ended it if neither that nor anybody did.
+    Kept { file: str, full: bool, why: str }
+    /// Nothing was recorded, and why.
+    Failed { why: str }
+}
+
+/// The least that can be recorded, in points each way: anything smaller was a click.
+const LEAST: f64 = 10.0
+/// The longest side of a film, in pixels: small text can still be read, and minutes fit in a file of 100 MB.
+const LONGEST: f64 = 1920.0
+/// How many pictures a second it has at most, and how many bits. A screen that stands still takes far fewer.
+const PICTURES: i32 = 15
+const BITS: u64 = 2_500_000
+/// However much moves, never more bytes than this in a second.
+const RUSH: u64 = 500_000
+/// How many bytes before the greatest size it ends: the last piece, and the end of the film, still come.
+const ROOM: u64 = 8_000_000
+/// How many seconds of a film are lost at most when the app ends without a word.
+const PIECE: i64 = 2
+/// How long the first picture may take, in seconds.
+const PATIENCE: f64 = 15.0
+/// The tag of the Stop button that floats over everything.
+const END_IT: i64 = 5500000
+/// How thick the line around the recorded part is.
+const EDGE: f64 = 3.0
+
+@derive(Copy, Eq) enum Stage { Idle, Choosing, Asking, Going, Ending }
+/// `due` is when the first picture has to be there, and then when the next second is over.
+struct Taking {
+    stage: Stage = .Idle, file: str = "", most: u64 = 0, behind: bool = false
+    /// A window over each display while somebody chooses, each with its display, what shows the part, and what says how.
+    covers: Vec<Veil> = [], from: Option<(u64, Size)> = .None
+    part: Rect = Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, screen: Option<Obj> = .None
+    /// The line around the part, and the time with the Stop button.
+    mark: Option<Obj> = .None, panel: Option<Obj> = .None, time: Option<Obj> = .None
+    recorder: Option<Obj> = .None, began: u64 = 0, due: u64 = 0, full: bool = false, asked: u64 = 0, heard: str = ""
+}
+@derive(Copy) struct Veil { window: Obj, screen: Obj, hole: Obj, hint: Obj }
+
+// What an app uses.
+
+/// Whether macOS lets this app record the screen. Once it was allowed, macOS may want the app opened again first.
+pub fn may_record() -> bool needs { Kit } { Kit.may_capture() }
+
+/// Has macOS ask the person, which it does once, and opens the page of System Settings where it is allowed.
+pub fn ask_to_record() needs { Kit } {
+    if told("PLASMA_BEHIND") is .Some(_) { say("plasma: asks to record the screen"); return }
+    let _ = Kit.ask_to_capture()
+    browse("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+}
+
+/// Lets somebody drag over part of a display, and records that part into `file`, a new QuickTime film (`.mov`), until
+/// `stop_recording`, or until it has nearly `most` bytes. Escape, or a click without a drag, records nothing. The app hears how
+/// it goes with the `records` message of `run`, also once a second. Does nothing while another recording goes on.
+pub fn record_area(file: str, most: u64) needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    Kit.attach(app, Kit.sel(c"plasmaWantsArea"), .Some(str_of("$most\n$file")), 1)
+}
+/// Ends the recording. The app hears of it once the film is whole.
+pub fn stop_recording() needs { Kit } { let app = Kit.app(class(c"NSApplication")); Kit.attach(app, Kit.sel(c"plasmaWantsEnd"), .Some(app), 0) }
+
+/// How the recording goes. That one was kept, or failed, is told once.
+pub fn recording() -> Recording needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let said = (Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaRecording")) ?? return .None).to_str() ?? "").clone()
+    let now = read_recording(said)
+    if now is .Kept { .. } || now is .Failed { .. } { Kit.attach(app, Kit.sel(c"plasmaRecording"), .None, 1) }
+    // macOS says why in the person's language; what Plasma says itself is put into it here.
+    match now { .Kept { file, full, why } => .Kept { file: file.clone(), full, why: own(why) }, .Failed { why } => .Failed { why: own(why) }, _ => now }
+}
+
+/// As it is written between the window's loop and the app.
+fn write_recording(r: Recording) -> str {
+    match r {
+        .None => "", .Choosing => "choosing", .Going { seconds, bytes } => "going\n$seconds\n$bytes"
+        .Kept { file, full, why } => "kept\n$full\n${why.replace("\n", " ")}\n$file", .Failed { why } => "failed\n$why"
+    }
+}
+fn read_recording(said: str) -> Recording {
+    let parts = said.split("\n")
+    if said == "choosing" { return .Choosing }
+    if said.starts_with("failed\n") { return .Failed { why: said[7..].clone() } }
+    if parts.len() == 3 && parts[0] == "going" { return .Going { seconds: std.num.parse_u64(parts[1]) ?? 0, bytes: std.num.parse_u64(parts[2]) ?? 0 } }
+    if parts.len() >= 4 && parts[0] == "kept" { return .Kept { full: parts[1] == "true", why: parts[2].clone(), file: said[parts[0].len() + parts[1].len() + parts[2].len() + 3..].clone() } }
+    .None
+}
+fn tell_recording(r: Recording) needs { Kit } { Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaRecording"), .Some(str_of(write_recording(r))), 1) }
+
+// Choosing.
+
+fn within(x: f64, from: f64, size: f64) -> f64 { std.num.min(std.num.max(x, from), from + size) }
+/// The rectangle between two corners, inside `all`.
+fn between(a: Size, b: Size, all: Rect) -> Rect {
+    let (x0, x1) = (within(a.width, all.x, all.width), within(b.width, all.x, all.width))
+    let (y0, y1) = (within(a.height, all.y, all.height), within(b.height, all.y, all.height))
+    Rect { x: std.num.min(x0, x1), y: std.num.min(y0, y1), width: std.num.max(x0, x1) - std.num.min(x0, x1), height: std.num.max(y0, y1) - std.num.min(y0, y1) }
+}
+/// A part of the screen as ScreenCaptureKit wants it, from the top of its display `all`, and how many pixels its film has each
+/// way: an even number, as films need, and no more than the display shows.
+fn framed(part: Rect, all: Rect, scale: f64) -> (Rect, u64, u64) {
+    let from_top = Rect { x: part.x - all.x, y: all.y + all.height - part.y - part.height, width: part.width, height: part.height }
+    let by = std.num.min(scale, LONGEST / std.num.max(part.width, part.height))
+    (from_top, even(part.width * by), even(part.height * by))
+}
+fn even(pixels: f64) -> u64 { std.num.max((pixels / 2.0).to_u64() * 2, 16) }
+fn clock_of(seconds: u64) -> str { "${seconds / 60}:${if seconds % 60 < 10 { "0" } else { "" }}${seconds % 60}" }
+
+fn panel_at(move at: Rect, kind: std.ffi.CStr, level: i64) -> Obj needs { Kit } {
+    // Without an edge, and without making this app the one in front.
+    let p = ours(Kit.init_window(Kit.alloc(class(kind)), at, 128, 2, false))
+    Kit.keep_when_closed(p, false)
+    Kit.set_goes_away(p, false)
+    // Nor with the app, when it is hidden.
+    Kit.set_hides(p, false)
+    Kit.set_solid(p, false)
+    Kit.set_background(p, Kit.color_clear(class(c"NSColor")))
+    Kit.set_shadow(p, false)
+    Kit.set_level(p, level)
+    // On every desktop, also beside an app that fills the screen, and not moved by Mission Control.
+    Kit.set_spaces(p, 1 | 16 | 256)
+    p
+}
+
+/// Lets go of what was kept there, once this turn of the window's loop is over: reading it holds it until then.
+fn forget(of: Obj, name: std.ffi.CStr) needs { Kit } { let _ = Kit.attached(of, Kit.sel(name)); Kit.attach(of, Kit.sel(name), .None, 0x301) }
+
+/// Puts a cover over every display. A test, which mustn't take the screen, has them without their being seen.
+fn begin_choosing(mut t: Taking) needs { Kit } {
+    t.covers = []
+    t.from = .None
+    let kept = make(c"NSMutableArray")
+    Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaVeils"), .Some(kept), 0x301)
+    let all = Kit.screens(class(c"NSScreen"))
+    for i in 0..Kit.count(all) {
+        let screen = Kit.at(all, i)
+        let at = Kit.frame(screen)
+        let w = panel_at(at, c"PlasmaVeil", 1000)
+        Kit.set_title(w, str_of(own("Choose what to record")))
+        // Hardly seen, but enough that the pointer meets it and not what is behind.
+        Kit.set_background(w, Kit.faint(Kit.color_black(class(c"NSColor")), 0.2))
+        Kit.set_hears_moves(w, true)
+        let v = make(c"PlasmaCross")
+        Kit.attach(v, Kit.sel(c"plasmaCursor"), .Some(Kit.crosshair(class(c"NSCursor"))), 1)
+        Kit.set_content(w, v)
+        Kit.set_layered(v, true)
+        let hole = Kit.layer(class(c"CALayer"))
+        Kit.set_line(hole, 2.0)
+        Kit.set_line_color(hole, Kit.cg_color(Kit.color_white(class(c"NSColor"))))
+        Kit.set_fill_color(hole, Kit.cg_color(Kit.faint(Kit.color_white(class(c"NSColor")), 0.25)))
+        Kit.set_layer_hidden(hole, true)
+        Kit.add_layer(Kit.layer(v), hole)
+        let row = make(c"NSStackView")
+        Kit.set_insets(row, Insets { top: 0.0, left: 20.0, bottom: 0.0, right: 20.0 })
+        Kit.add_arranged(row, words(own("Drag over what to record. Escape cancels."), .Headline, .Label, false))
+        let hint = capsule(row)
+        Kit.add_view(v, hint)
+        Kit.set_active(Kit.pin(Kit.middle_x(hint), Kit.middle_x(v), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(hint), Kit.middle(v), 0.0), true)
+        if !t.behind { Kit.show(w, .None) }
+        for o in [w, screen] { Kit.push(kept, o) }
+        t.covers.push(Veil { window: w, screen, hole, hint })
+    }
+    if !t.behind { Kit.use_cursor(Kit.crosshair(class(c"NSCursor"))) }
+    t.stage = .Choosing
+    tell_recording(.Choosing)
+}
+
+fn end_choosing(mut t: Taking) needs { Kit } {
+    forget(Kit.app(class(c"NSApplication")), c"plasmaVeils")
+    for c in t.covers { Kit.hide(c.window, .None) }
+    t.covers = []
+    t.from = .None
+    if !t.behind { Kit.use_cursor(Kit.arrow(class(c"NSCursor"))) }
+}
+
+const PRESSED: u64 = 1
+const LET_GO: u64 = 2
+const MOVED: u64 = 5
+const DRAGGED: u64 = 6
+const ESCAPE: u16 = 53
+
+/// What happens while somebody chooses: whether the event was for that, and so for nothing else.
+fn choose_with(mut t: Taking, e: Obj) -> bool needs { Kit } {
+    if t.stage != .Choosing { return false }
+    let kind = Kit.event_kind(e)
+    if kind == KEY_DOWN {
+        if Kit.key_code(e) != ESCAPE { return true }
+        end_choosing(mut t)
+        over(mut t, .None)
+        return true
+    }
+    if kind != PRESSED && kind != LET_GO && kind != MOVED && kind != DRAGGED { return false }
+    // Where on the screen: an event says where in its window, if it has one.
+    let at = Kit.place_of(e)
+    if Kit.window_hit(e) is .Some(w) {
+        let all = Kit.frame(w)
+        at = Size { width: at.width + all.x, height: at.height + all.y }
+        // Escape is heard by the window that has the keyboard, which another app may have taken meanwhile.
+        if kind == MOVED && !t.behind { for c in t.covers { if Kit.same(c.window, w) && !Kit.has_keyboard(w) { Kit.show(w, .None) } } }
+    }
+    if !t.behind { Kit.use_cursor(Kit.crosshair(class(c"NSCursor"))) }
+    if kind == PRESSED {
+        for i in 0..t.covers.len() {
+            let all = Kit.frame(t.covers[i].screen)
+            if at.width >= all.x && at.width <= all.x + all.width && at.height >= all.y && at.height <= all.y + all.height { t.from = .Some((i, at)) }
+            Kit.set_hidden(t.covers[i].hint, true)
+        }
+        return true
+    }
+    let (i, start) = t.from ?? return true
+    if i >= t.covers.len() { return true }
+    let c = t.covers[i]
+    let all = Kit.frame(c.screen)
+    let part = between(start, at, all)
+    if kind == DRAGGED {
+        // It follows the pointer at once, without gliding after it.
+        let moves = class(c"CATransaction")
+        Kit.begin_moves(moves)
+        Kit.set_still(moves, true)
+        Kit.set_layer_hidden(c.hole, false)
+        Kit.set_layer_frame(c.hole, Rect { x: part.x - all.x, y: part.y - all.y, width: part.width, height: part.height })
+        Kit.commit_moves(moves)
+    }
+    if kind == LET_GO {
+        end_choosing(mut t)
+        if part.width < LEAST || part.height < LEAST { over(mut t, .None); return true }
+        t.part = part
+        t.screen = .Some(c.screen)
+        begin_taking(mut t)
+    }
+    true
+}
+
+// Recording.
+
+/// The line around the part, which lets every click through, and the time with a Stop button, below it or where there is room.
+/// Both stay out of the film.
+fn show_marks(mut t: Taking, r: Obj, queue: Obj) needs { Kit } {
+    // A test's are behind everything.
+    let level: i64 = if t.behind { -1 } else { 25 }
+    let p = t.part
+    let around = Rect { x: p.x - EDGE, y: p.y - EDGE, width: p.width + EDGE * 2.0, height: p.height + EDGE * 2.0 }
+    let mark = panel_at(around, c"NSPanel", level)
+    Kit.set_unpressed(mark, true)
+    let v = make(c"NSView")
+    Kit.set_content(mark, v)
+    Kit.set_layered(v, true)
+    Kit.set_line(Kit.layer(v), EDGE)
+    Kit.set_line_color(Kit.layer(v), Kit.cg_color(color(.Bad)))
+    let row = make(c"NSStackView")
+    Kit.set_spacing(row, 10.0)
+    Kit.set_insets(row, Insets { top: 0.0, left: 16.0, bottom: 0.0, right: 8.0 })
+    if symbol(.Dot, own("Recording")) is .Some(i) { let dot = Kit.image_view(class(c"NSImageView"), i); Kit.set_tint(dot, color(.Bad)); Kit.add_arranged(row, dot) }
+    let time = words("0:00", .Body, .Label, false)
+    Kit.set_font(time, Kit.digits(class(c"NSFont"), 13.0, 0.0))
+    Kit.set_active(Kit.exactly(Kit.width(time), 40.0), true)
+    Kit.add_arranged(row, time)
+    let stop = Kit.button(class(c"PlasmaStop"), str_of(own("Stop Recording")), .Some(queue), .Some(Kit.sel(c"addObject:")))
+    Kit.set_tag(stop, END_IT)
+    Kit.add_arranged(row, stop)
+    let glass = capsule(row)
+    let all = if t.screen is .Some(s) { Kit.open_part(s) } else { around }
+    let (wide, high) = (Kit.fitting(row).width, HEIGHT)
+    let y = if around.y - high - 8.0 >= all.y { around.y - high - 8.0 } else if around.y + around.height + 8.0 + high <= all.y + all.height { around.y + around.height + 8.0 } else { all.y + 8.0 }
+    let x = std.num.max(std.num.min(p.x + (p.width - wide) / 2.0, all.x + all.width - wide - 8.0), all.x + 8.0)
+    let panel = panel_at(Rect { x, y, width: wide, height: high }, c"NSPanel", level)
+    Kit.set_title(panel, str_of(own("Recording")))
+    Kit.set_dragged_anywhere(panel, true)
+    let inside = make(c"NSView")
+    Kit.set_content(panel, inside)
+    Kit.add_view(inside, glass)
+    for pair in [(Kit.leading(glass), Kit.leading(inside)), (Kit.trailing(glass), Kit.trailing(inside)), (Kit.bottom(glass), Kit.bottom(inside))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
+    for w in [mark, panel] { if t.behind { Kit.show_behind(w, .None) } else { Kit.show_over(w) } }
+    let kept = make(c"NSMutableArray")
+    for o in [mark, panel, time] { Kit.push(kept, o) }
+    Kit.attach(r, Kit.sel(c"plasmaMarks"), .Some(kept), 0x301)
+    t.mark = .Some(mark)
+    t.panel = .Some(panel)
+    t.time = .Some(time)
+}
+
+/// Asks ScreenCaptureKit what there is to record. The answer comes on a thread of its own: `found`.
+fn begin_taking(mut t: Taking) needs { Kit } {
+    // Loaded only now: most apps never record.
+    let _ = Kit.load(Kit.bundle_at(class(c"NSBundle"), str_of("/System/Library/Frameworks/ScreenCaptureKit.framework")))
+    let r = make(c"PlasmaRecorder")
+    Kit.attach(class(c"PlasmaRecorder"), Kit.sel(c"plasmaThis"), .Some(r), 0x301)
+    Kit.attach(r, Kit.sel(c"plasmaScreen"), t.screen, 0x301)
+    t.recorder = .Some(r)
+    t.stage = .Asking
+    t.began = 0
+    t.asked = 0
+    t.full = false
+    t.due = deadline(PATIENCE)
+    tell_recording(.Going { seconds: 0, bytes: 0 })
+    if Kit.class_named(c"SCShareableContent") is .Some(c) { Kit.ask_content(c, false, false, block_of(Kit.found_cb())) } else { over(mut t, .Failed { why: "macOS has no ScreenCaptureKit" }) }
+}
+
+/// A block that calls `f`, made once for each.
+fn block_of(f: std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>) -> Obj needs { Kit } {
+    let holder = class(c"PlasmaRecorder")
+    // Its shape has to last as long as the block does.
+    let shape = Kit.data(class(c"NSData"), Shape { reserved: 0, size: 32 }, 16)
+    let b = ours(Kit.block_telling(Telling { class: class(c"__NSStackBlock__"), flags: 0, reserved: 0, call: f, shape: Kit.bytes(shape) }))
+    Kit.attach(b, Kit.sel(c"plasmaShape"), .Some(shape), 1)
+    // ScreenCaptureKit may still have the one before this.
+    let all = Kit.attached(holder, Kit.sel(c"plasmaBlocks")) ?? make(c"NSMutableArray")
+    Kit.push(all, b)
+    Kit.attach(holder, Kit.sel(c"plasmaBlocks"), .Some(all), 1)
+    b
+}
+
+/// Starts the film of the display that the part is on, without this app's own marks.
+fn begin_film(mut t: Taking, r: Obj, content: Obj) needs { Kit } {
+    let screen = t.screen ?? return
+    let id = Kit.whole_of(Kit.get(Kit.about_screen(screen), str_of("NSScreenNumber")) ?? return)
+    let display: Option<Obj> = .None
+    let all = Kit.displays(content)
+    for i in 0..Kit.count(all) { if Kit.display_id(Kit.at(all, i)).to_u64() == id { display = .Some(Kit.at(all, i)) } }
+    if display is .None { over(mut t, .Failed { why: "that display can't be recorded" }); return }
+    let out = make(c"NSMutableArray")
+    let windows = Kit.windows(content)
+    for i in 0..Kit.count(windows) {
+        let n = Kit.window_id(Kit.at(windows, i)).to_i64()
+        for w in [t.mark, t.panel] { if w is .Some(own) { if Kit.number(own) == n { Kit.push(out, Kit.at(windows, i)) } } }
+    }
+    // A window that has just come may not be known yet.
+    if Kit.count(out) < 2 && t.asked < 5 { t.asked += 1; Kit.attach(r, Kit.sel(c"plasmaContent"), .None, 0x301); Kit.ask_content(class(c"SCShareableContent"), false, false, block_of(Kit.found_cb())); return }
+    let filter = ours(Kit.init_filter(Kit.alloc(class(c"SCContentFilter")), display ?? return, out))
+    let (part, wide, high) = framed(t.part, Kit.frame(screen), Kit.scale_of(screen))
+    let how = make(c"SCStreamConfiguration")
+    Kit.set_source_part(how, part)
+    Kit.set_wide(how, wide)
+    Kit.set_high(how, high)
+    Kit.set_least_wait(how, Time { value: 1, scale: PICTURES, flags: 1, epoch: 0 })
+    Kit.set_sound(how, false)
+    Kit.set_pointer(how, true)
+    // The film's file.
+    let writer = ours(Kit.init_writer(Kit.alloc(class(c"AVAssetWriter")), Kit.file_url(class(c"NSURL"), str_of(t.file)), str_of("com.apple.quicktime-movie"), .None) ?? return over(mut t, .Failed { why: "the film can't be written" }))
+    Kit.set_pieces(writer, Time { value: PIECE, scale: 1, flags: 1, epoch: 0 })
+    let number = class(c"NSNumber")
+    let (looks, packs) = (make(c"NSMutableDictionary"), make(c"NSMutableDictionary"))
+    Kit.put(packs, Kit.whole(number, BITS), str_of("AverageBitRate"))
+    Kit.put(packs, Kit.whole(number, PICTURES.to_u64()), str_of("ExpectedFrameRate"))
+    Kit.put(packs, Kit.whole(number, PIECE.to_u64()), str_of("MaxKeyFrameIntervalDuration"))
+    let limits = make(c"NSMutableArray")
+    for n in [RUSH, 1] { Kit.push(limits, Kit.whole(number, n)) }
+    Kit.put(packs, limits, str_of("DataRateLimits"))
+    Kit.put(looks, str_of("avc1"), str_of("AVVideoCodecKey"))
+    Kit.put(looks, Kit.whole(number, wide), str_of("AVVideoWidthKey"))
+    Kit.put(looks, Kit.whole(number, high), str_of("AVVideoHeightKey"))
+    Kit.put(looks, packs, str_of("AVVideoCompressionPropertiesKey"))
+    let input = ours(Kit.init_input(Kit.alloc(class(c"AVAssetWriterInput")), str_of("vide"), looks))
+    Kit.set_as_it_comes(input, true)
+    Kit.add_input(writer, input)
+    if !Kit.start_writing(writer) { over(mut t, .Failed { why: "the film can't be written" }); return }
+    Kit.attach(r, Kit.sel(c"plasmaWriter"), .Some(writer), 0x301)
+    Kit.attach(r, Kit.sel(c"plasmaInput"), .Some(input), 0x301)
+    // One picture after the other, and then the end, apart from the window.
+    let queue = ours(Kit.new_queue(c"plasma.recording", .None))
+    Kit.attach(r, Kit.sel(c"plasmaQueue"), .Some(queue), 0x301)
+    let stream = ours(Kit.init_stream(Kit.alloc(class(c"SCStream")), filter, how, r))
+    Kit.attach(r, Kit.sel(c"plasmaStream"), .Some(stream), 0x301)
+    if !Kit.add_output(stream, r, 0, queue, .None) { over(mut t, .Failed { why: "macOS gives no pictures of the screen" }); return }
+    t.stage = .Going
+    Kit.start_stream(stream, block_of(Kit.begun_cb()))
+}
+
+/// Has the film end: no more pictures, and then what is there is written in full, by `ended`.
+fn end_film(mut t: Taking) needs { Kit } {
+    hide_marks(mut t)
+    let r = t.recorder ?? return
+    let queue = Kit.attached(r, Kit.sel(c"plasmaQueue")) ?? return over(mut t, .None)
+    if Kit.attached(r, Kit.sel(c"plasmaStream")) is .Some(s) { Kit.stop_stream(s, .None) }
+    t.stage = .Ending
+    Kit.later_on(queue, r, Kit.ended_cb())
+}
+fn hide_marks(mut t: Taking) needs { Kit } {
+    for w in [t.mark, t.panel] { if w is .Some(x) { Kit.hide(x, .None) } }
+    if t.recorder is .Some(r) { forget(r, c"plasmaMarks") }
+    t.mark = .None
+    t.panel = .None
+    t.time = .None
+}
+/// Nothing is recorded any more, and how it went.
+fn over(mut t: Taking, how: Recording) needs { Kit } {
+    hide_marks(mut t)
+    forget(class(c"PlasmaRecorder"), c"plasmaThis")
+    t.recorder = .None
+    t.stage = .Idle
+    tell_recording(how)
+}
+
+/// What was said of something that went wrong, in macOS's words, or nothing if somebody stopped it from the menu bar.
+fn trouble_of(r: Obj) -> Option<str> needs { Kit } {
+    let e = Kit.attached(r, Kit.sel(c"plasmaWhy")) ?? return .None
+    if Kit.code_of(e) == STOPPED_BY_PERSON { return .Some("") }
+    .Some((Kit.utf8(Kit.why_of(e)).to_str() ?? "the recording broke off").clone())
+}
+const STOPPED_BY_PERSON: i64 = -3817
+
+/// How long until `tend_area` has something to do by itself, in seconds.
+fn Taking.wait(t: Taking) -> f64 { if t.stage == .Asking || t.stage == .Going { seconds_until(t.due) } else { 1.0e9 } }
+
+/// Does what is next, each turn of the window's loop: whether the app should hear how it goes.
+fn tend_area(mut t: Taking, queue: Obj) -> bool needs { Kit } {
+    let app = Kit.app(class(c"NSApplication"))
+    let end = Kit.attached(app, Kit.sel(c"plasmaWantsEnd")) is .Some(_)
+    if end { Kit.attach(app, Kit.sel(c"plasmaWantsEnd"), .None, 0) }
+    if Kit.attached(app, Kit.sel(c"plasmaWantsArea")) is .Some(what) {
+        let said = (Kit.utf8(what).to_str() ?? "").clone()
+        Kit.attach(app, Kit.sel(c"plasmaWantsArea"), .None, 1)
+        let cut = said.find("\n") ?? 0
+        if t.stage == .Idle { t.most = std.num.parse_u64(said[..cut]) ?? 0; t.file = said[cut + 1..].clone(); begin_choosing(mut t) }
+    }
+    if end && t.stage == .Choosing { end_choosing(mut t); over(mut t, .None) }
+    if t.recorder is .Some(r) { tend_film(mut t, r, queue, end) }
+    // Once it was told that one was kept, there is nothing more to hear.
+    let now = (Kit.utf8(Kit.attached(app, Kit.sel(c"plasmaRecording")) ?? return false).to_str() ?? "").clone()
+    if now == t.heard { return false }
+    t.heard = now
+    true
+}
+
+fn tend_film(mut t: Taking, r: Obj, queue: Obj, end: bool) needs { Kit } {
+    if t.stage == .Ending {
+        if Kit.attached(r, Kit.sel(c"plasmaDone")) is .None { return }
+        let why = trouble_of(r)
+        // Only a film with a picture in it is one.
+        let whole = if Kit.attached(r, Kit.sel(c"plasmaWriter")) is .Some(w) { Kit.attached(r, Kit.sel(c"plasmaBegan")) is .Some(_) && Kit.writer_state(w) == 2 } else { false }
+        over(mut t, if whole { .Kept { file: t.file.clone(), full: t.full, why: why ?? "" } } else if why is .Some(w) { .Failed { why: if w == "" { "it was stopped before anything was recorded" } else { w } } } else if t.began == 0 { .Failed { why: "no picture of the screen came" } } else { .Failed { why: "the film can't be written: is the disk full?" } })
+        return
+    }
+    if t.mark is .None { show_marks(mut t, r, queue) }
+    if trouble_of(r) is .Some(why) { if t.stage == .Asking { over(mut t, .Failed { why }) } else { end_film(mut t) }; return }
+    // Before anything could be recorded, that is no more than thinking better of it.
+    if end { if t.stage == .Asking { over(mut t, .None) } else { end_film(mut t) }; return }
+    if t.stage == .Asking { if Kit.attached(r, Kit.sel(c"plasmaContent")) is .Some(c) { begin_film(mut t, r, c); return } }
+    if t.began == 0 {
+        if Kit.attached(r, Kit.sel(c"plasmaBegan")) is .Some(_) { t.began = std.perf.now_ns(); t.due = deadline(1.0) } else if seconds_until(t.due) <= 0.0 { if t.stage == .Asking { over(mut t, .Failed { why: "macOS doesn't answer" }) } else { end_film(mut t) } }
+        return
+    }
+    if seconds_until(t.due) > 0.0 { return }
+    t.due = deadline(1.0)
+    let seconds = (std.perf.now_ns() - t.began + 500_000_000) / 1_000_000_000
+    let bytes = size_of_file(t.file)
+    if t.time is .Some(x) { Kit.set_typed(x, str_of(clock_of(seconds))) }
+    tell_recording(.Going { seconds, bytes })
+    if Kit.attached(r, Kit.sel(c"plasmaQueue")) is .Some(pictures) { Kit.later_on(pictures, r, Kit.again_cb()) }
+    if bytes >= t.most - std.num.min(t.most / 2, ROOM) { t.full = true; end_film(mut t) }
+}
+fn size_of_file(path: str) -> u64 needs { Kit } {
+    let about = Kit.about_file(Kit.files(class(c"NSFileManager")), str_of(path), .None) ?? return 0
+    Kit.whole_of(Kit.get(about, str_of("NSFileSize")) ?? return 0)
+}
+
+/// The window is closing: a film that goes on is ended and written first, which takes a moment.
+fn finish_film(mut t: Taking, app: Obj, mode: Obj) needs { Kit } {
+    if t.stage == .Choosing { end_choosing(mut t) }
+    if t.stage == .Going { end_film(mut t) }
+    let until = deadline(10.0)
+    while t.stage == .Ending && seconds_until(until) > 0.0 {
+        let _ = Kit.next_event(app, 0xffffffffffffffff, Kit.date_in(class(c"NSDate"), 0.05), mode, true)
+        if t.recorder is .Some(r) { tend_film(mut t, r, app, false) }
+    }
+    hide_marks(mut t)
+}
+
+// What macOS calls, on threads of its own.
+
+fn wake_window() needs { Calls } {
+    let app = Calls.app(Calls.class_named(c"NSApplication") ?? return)
+    Calls.post(app, Calls.own_event(Calls.class_named(c"NSEvent") ?? return, 15, Size { width: 0.0, height: 0.0 }, 0, 0.0, 0, .None, 0, 0, 0), false)
+}
+fn recorder_now() -> Option<Obj> needs { Calls } { Calls.attached(Calls.class_named(c"PlasmaRecorder") ?? return .None, Calls.sel(c"plasmaThis")) }
+
+/// What there is to record.
+@c_fn("plasma_screen_found") pub fn found(_block: Obj, content: Option<Obj>, why: Option<Obj>) needs { Calls } {
+    let r = recorder_now() ?? return
+    if content is .Some(_) { Calls.attach(r, Calls.sel(c"plasmaContent"), content, 0x301) } else { Calls.attach(r, Calls.sel(c"plasmaWhy"), why, 0x301) }
+    wake_window()
+}
+/// It began, or why it can't. Only one thing is given; what is read as another means nothing.
+@c_fn("plasma_screen_begun") pub fn begun(_block: Obj, why: Option<Obj>, _nothing: Option<Obj>) needs { Calls } {
+    if why is .Some(_) { Calls.attach(recorder_now() ?? return, Calls.sel(c"plasmaWhy"), why, 0x301); wake_window() }
+}
+/// It ended by itself, such as from the menu bar.
+@c_fn("plasma_screen_stopped") pub fn broke_off(this: Obj, _cmd: Sel, _stream: Obj, why: Obj) needs { Calls } {
+    Calls.attach(this, Calls.sel(c"plasmaWhy"), .Some(why), 0x301)
+    wake_window()
+}
+/// A picture, or word that nothing has changed, which has none.
+@c_fn("plasma_screen_frame") pub fn frame(this: Obj, _cmd: Sel, _stream: Obj, sample: Obj, kind: i64) needs { Calls } {
+    if kind != 0 || Calls.picture_of(sample) is .None || Calls.attached(this, Calls.sel(c"plasmaDone")) is .Some(_) { return }
+    let writer = Calls.attached(this, Calls.sel(c"plasmaWriter")) ?? return
+    let first = Calls.attached(this, Calls.sel(c"plasmaBegan")) is .None
+    if first { Calls.start_at(writer, Calls.time_of(sample)) }
+    take_picture(this, writer, sample)
+    if first { Calls.attach(this, Calls.sel(c"plasmaBegan"), .Some(writer), 0x301); wake_window() }
+}
+/// Puts a picture in the film, unless it is no later than the last one, or the film can't keep up.
+fn take_picture(this: Obj, writer: Obj, sample: Obj) needs { Calls } {
+    let input = Calls.attached(this, Calls.sel(c"plasmaInput")) ?? return
+    if Calls.attached(this, Calls.sel(c"plasmaLast")) is .Some(last) { if seconds_at(Calls.time_of(sample)) <= seconds_at(Calls.time_of(last)) { return } }
+    if !Calls.takes_more(input) { return }
+    if !Calls.add_picture(input, sample) { Calls.attach(this, Calls.sel(c"plasmaWhy"), Calls.trouble(writer), 0x301); wake_window(); return }
+    Calls.attach(this, Calls.sel(c"plasmaLast"), .Some(sample), 0x301)
+}
+fn seconds_at(t: Time) -> f64 { t.value.to_f64() / std.num.max(t.scale, 1).to_f64() }
+
+/// macOS gives a picture only when something changes. So that the film is as long as what it shows, and what stood still
+/// isn't lost either if the app ends, the last one is there again when it has been alone for a while.
+fn repeat_picture(this: Obj, after: f64) needs { Calls } {
+    let writer = Calls.attached(this, Calls.sel(c"plasmaWriter")) ?? return
+    let last = Calls.attached(this, Calls.sel(c"plasmaLast")) ?? return
+    let now = Calls.time_now(Calls.host_clock())
+    if Calls.writer_state(writer) != 1 || seconds_at(now) - seconds_at(Calls.time_of(last)) < after { return }
+    let again = Obj { raw: 0 }
+    let when = Timing { long: 0, long_scale: 0, long_flags: 0, long_epoch: 0, at: now.value, at_scale: now.scale, at_flags: now.flags, at_epoch: now.epoch, read: 0, read_scale: 0, read_flags: 0, read_epoch: 0 }
+    if Calls.at_other_time(.None, last, 1, when, mut again) != 0 { return }
+    take_picture(this, writer, Calls.autorelease(again))
+}
+@c_fn("plasma_screen_again") pub fn again(this: Obj) needs { Calls } { if Calls.attached(this, Calls.sel(c"plasmaDone")) is .None { repeat_picture(this, 0.9) } }
+
+/// After the last picture, on the thread that took them: the last one stays until now.
+@c_fn("plasma_screen_ended") pub fn ended(this: Obj) needs { Calls } {
+    if Calls.attached(this, Calls.sel(c"plasmaWriter")) is .Some(writer) {
+        if Calls.attached(this, Calls.sel(c"plasmaBegan")) is .Some(_) && Calls.writer_state(writer) == 1 {
+            repeat_picture(this, 0.1)
+            if Calls.attached(this, Calls.sel(c"plasmaInput")) is .Some(input) { Calls.no_more(input) }
+            Calls.end_at(writer, Calls.time_now(Calls.host_clock()))
+            let _ = Calls.finish(writer)
+        } else if Calls.writer_state(writer) == 1 { Calls.give_up(writer) }
+    }
+    Calls.attach(this, Calls.sel(c"plasmaDone"), .Some(this), 0)
+    wake_window()
+}
+
+/// The classes that only recording needs, once.
+fn define_recorder() needs { Kit } {
+    if Kit.new_class(class(c"NSObject"), c"PlasmaRecorder", 0) is .Some(r) {
+        let _ = Kit.add_frame(r, Kit.sel(c"stream:didOutputSampleBuffer:ofType:"), Kit.frame_cb(), c"v@:@^{opaqueCMSampleBuffer=}q")
+        let _ = Kit.add_links(r, Kit.sel(c"stream:didStopWithError:"), Kit.stopped_cb(), c"v@:@@")
+        Kit.register(r)
+    }
+    // It hears Escape without an edge, which a window otherwise doesn't.
+    if Kit.new_class(class(c"NSPanel"), c"PlasmaVeil", 0) is .Some(w) { let _ = Kit.add_flag(w, Kit.sel(c"canBecomeKeyWindow"), Kit.yes_cb(), c"B@:"); Kit.register(w) }
+    if Kit.new_class(class(c"NSView"), c"PlasmaCross", 0) is .Some(v) { let _ = Kit.add_act(v, Kit.sel(c"resetCursorRects"), Kit.point_cb(), c"v@:"); Kit.register(v) }
+    // The first click counts, whichever app is in front.
+    if Kit.new_class(class(c"NSButton"), c"PlasmaStop", 0) is .Some(b) { let _ = Kit.add_flag(b, Kit.sel(c"acceptsFirstMouse:"), Kit.yes_cb(), c"B@:@"); Kit.register(b) }
+}
+
+test "what is dragged over stays on its display, whichever way the pointer went" {
+    let all = Rect { x: 100.0, y: 0.0, width: 1000.0, height: 800.0 }
+    let r = between(Size { width: 500.0, height: 300.0 }, Size { width: 50.0, height: 900.0 }, all)
+    assert r.x == 100.0 && r.y == 300.0 && r.width == 400.0 && r.height == 500.0
+}
+test "a film is measured from the top of its display, in even pixels, no bigger than it may be" {
+    let all = Rect { x: 1000.0, y: 200.0, width: 1728.0, height: 1117.0 }
+    let (part, wide, high) = framed(Rect { x: 1010.0, y: 1217.0, width: 301.0, height: 90.0 }, all, 2.0)
+    assert part.x == 10.0 && part.y == 10.0 && part.width == 301.0 && part.height == 90.0 && wide == 602 && high == 180
+    let (_, w, h) = framed(Rect { x: 1000.0, y: 200.0, width: 1728.0, height: 1117.0 }, all, 2.0)
+    assert w == 1920 && h == 1240
+    // Not blown up on a display that shows fewer.
+    let (_, a, _) = framed(Rect { x: 1000.0, y: 200.0, width: 301.0, height: 90.0 }, all, 1.0)
+    assert a == 300
+}
+test "how it goes is read as it was written" {
+    for r in [Recording.None, .Choosing, .Going { seconds: 61, bytes: 5 }, .Kept { file: "/a b/c.mov", full: true, why: "" }, .Kept { file: "/a.mov", full: false, why: "gone" }, .Failed { why: "a\nb" }] { assert read_recording(write_recording(r)) == r }
+    assert clock_of(0) == "0:00" && clock_of(61) == "1:01" && clock_of(754) == "12:34"
+}
