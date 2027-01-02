@@ -30,3 +30,7 @@ On an iPhone a button waits for the first change in the editor
 On an iPhone a toast leaves the buttons below the editor free
     [Tags]    AC-2
     A Toast Leaves The Buttons Free
+
+On an iPhone with the largest text the page comes to rest, and its buttons are below each other
+    [Tags]    AC-4
+    The Largest Text Fits    accessibility-extra-extra-extra-large

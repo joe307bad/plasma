@@ -54,11 +54,20 @@ for size in extra-small large accessibility-extra-extra-extra-large; do
   log=$logs/audit-$size.log
   for _ in $(seq 10); do [ -e "$log" ] && break; sleep 1; done
   [ -e "$log" ] || { echo "photograph.sh: the app started, but the simulator didn't write its log, so the layout wasn't checked. It should be at $log" >&2; exit 1; }
-  for _ in $(seq 180); do grep -q '^audit: finished' "$log" && break; sleep 1; done
+  # A layout that never settles can take 70 MB more each second. It is ended at 2 GB, before the Mac runs out of memory
+  # and disk: no screen needs a quarter of that.
+  p=$(awk '{print $NF}' "$out/audit.pid"); large=0
+  for _ in $(seq 180); do
+    grep -q '^audit: finished' "$log" && break
+    has=$(ps -o rss= -p "$p" | tr -d ' ') || true
+    [ "${has:-0}" -lt 2000000 ] || { large=1; break; }
+    sleep 1
+  done
   # Stuck: says where, and doesn't wait for the other sizes too.
   grep -q '^audit: finished' "$log" || {
     echo "$size: the audit got stuck after: $(grep '^audit:' "$log" | tail -1)"
-    p=$(awk '{print $NF}' "$out/audit.pid"); ps -o pid,stat,time -p "$p" || echo 'the app has ended'
+    ps -o pid,stat,time,rss -p "$p" || echo 'the app has ended'
+    [ $large = 0 ] || echo "the app took more than 2 GB of memory"
     sample "$p" 2 2>/dev/null | sed -n '/Call graph/,/Total number/p' | cut -c1-200 | head -70; stuck=1; break; }
   grep '^audit:' "$log" | grep -v ': at screen' | sed "s/^audit:/$size:/" | tail -25 || true
   grep -q '^audit: finished, .* 0 problems' "$log" || bad=1

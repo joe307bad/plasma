@@ -11,6 +11,7 @@ from everyone import OnMac, everyone, within
 LINES = 60
 TOO_MUCH = '\\n'.join('Line %d' % n for n in range(1, LINES + 1))
 BUTTON, LEFT = 'Mark All Done', ' left'
+TOUR_ID = 'com.joebad.plasmatour'
 # What a page has below its last line, and beside it.
 EDGE = 40
 
@@ -233,6 +234,52 @@ class filled(everyone):
             self._apart(now)
         finally:
             self.app.does('turn upright')
+
+    @keyword
+    def the_largest_text_fits(self, size):
+        """The page comes to rest, and its buttons are whole, apart, and can be pressed. Before the page is asked anything, the app
+        itself is watched: a layout that never ends takes all of a processor and more memory each second, so it is ended."""
+        ui = lambda value: run('xcrun', 'simctl', 'ui', self.phone.id, 'content_size', value)
+        self.open_the_tour()
+        ui(size)
+        try:
+            run('xcrun', 'simctl', 'terminate', self.phone.id, TOUR_ID)
+            pid = run('xcrun', 'simctl', 'launch', self.phone.id, TOUR_ID, '-PlasmaOpen', 'tabs').split()[-1]
+            self._comes_to_rest(pid)
+            self.app.go('Tabs')
+            now = self._now()
+            self._keep('filled-iphone-largest')
+            self._apart(now)
+            for name in ('Start Over', BUTTON):
+                assert any(e.kind == 'Button' and e.name == name for e in self.app.tree()), 'there is no button %r' % name
+            over = [e.box for e in self.app.tree() if e.kind == 'Button' and e.name == 'Start Over'][-1]
+            wide, done = now['page'][2], now['button']
+            for b in (over, done, now['words']): assert b[0] >= 0 and b[0] + b[2] <= wide + 1, 'it is cut off at the side: %s, of %s' % (b, wide)
+            assert over[1] + over[3] <= done[1] + 1, 'the buttons aren\'t below each other: %s, %s' % (over, done)
+            assert self.app.does('press ' + BUTTON), 'the button can\'t be reached'
+            self.voiceover_says('0 left')
+            self._keep('filled-iphone-largest-end')
+        finally:
+            ui('large')
+
+    def _comes_to_rest(self, pid):
+        """Two seconds in which it does next to nothing, within twenty."""
+        def used():
+            said = run('ps', '-o', 'time=,rss=', '-p', pid).split()
+            assert int(said[1]) < 1500000, 'the page takes %s KB of memory' % said[1]
+            return sum(float(n) * 60 ** i for i, n in enumerate(reversed(said[0].split(':'))))
+        last, still = used(), 0
+        try:
+            for _ in range(20):
+                time.sleep(1)
+                now = used()
+                still = still + 1 if now - last < 0.2 else 0
+                if still == 2: return
+                last = now
+            raise AssertionError('the page never comes to rest: it used %.0f seconds of a processor' % last)
+        except AssertionError:
+            run('xcrun', 'simctl', 'terminate', self.phone.id, TOUR_ID)
+            raise
 
     @keyword
     def each_page_gives_the_editor_its_own_height(self):

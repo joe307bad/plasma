@@ -152,6 +152,8 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
         std.sys.Stdio.eprintln("audit: the window is ${l.width.to_i64()} by ${l.height.to_i64()} points, its sidebar ${l.sidebar.to_i64()}")
     }
     if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
+    // If it gets stuck, its log says where.
+    std.sys.Stdio.eprintln("audit: at screen $i, ${if all[i].kind == tour.GO { "place ${all[i].arg}" } else { "no place of its own" }}")
     plasma.phone.home(this)
     let problems: Vec<str> = []
     if all[i].kind == tour.TAB {

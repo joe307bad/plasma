@@ -732,7 +732,13 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             i
         }
         .Row { items, space } => {
-            let row = line(false, std.num.max(space.points(), 12.0))
+            let buttons: u64 = 0
+            for i in items { if i is .Press { .. } { buttons += 1 } }
+            // At the largest sizes two buttons side by side leave each other no room: their words wrap, and UIKit can go on
+            // forever giving a little of the width to the one and then to the other. Below each other they all fit.
+            let stacked = buttons > 1 && is_large()
+            let row = line(stacked, std.num.max(space.points(), 12.0))
+            if stacked { Kit.set_alignment(row, 1) }
             // Two texts side by side don't fit a phone, least of all at large sizes.
             let texts: Option<Obj> = .None
             for i in items {
@@ -740,7 +746,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                     let column = texts ?? { let c = line(true, 2.0); Kit.add_arranged(row, c); c }
                     texts = .Some(column)
                     Kit.add_arranged(column, draw(i, p))
-                } else { Kit.add_arranged(row, draw(i, p)) }
+                } else if !(stacked && i is .Gap) { Kit.add_arranged(row, draw(i, p)) }
             }
             row
         }
