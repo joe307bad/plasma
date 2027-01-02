@@ -23,7 +23,6 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.attach(this, Kit.sel(c"plasmaToastKind"), .Some(Kit.number(class(c"NSNumber"), kind)), 1)
     Kit.attach(this, Kit.sel(c"plasmaToastText"), .Some(str_of(toast.text())), 1)
     Kit.attach(this, Kit.sel(c"plasmaToastMessage"), .Some(packed(m)), 1)
-    let w = Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return
     let row = line(false, 10.0)
     match toast {
         .Working { start, .. } => {
@@ -60,18 +59,33 @@ fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     Kit.add_view(inside, row)
     for pair in [(Kit.leading(row), Kit.leading(inside), 18.0f64), (Kit.trailing(row), Kit.trailing(inside), -12.0), (Kit.top(row), Kit.top(inside), 6.0), (Kit.bottom(row), Kit.bottom(inside), -6.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
     Kit.set_auto(glass, false)
-    Kit.add_view(w, glass)
-    let safe = Kit.safe_area(w)
-    // Above the tab bar, if there is one, wherever this iPhone has it: its height and its distance
-    // from the edge differ between models. An iPad has it at the top, or at the bottom of a narrow
-    // window; UIKit's guide is what it leaves free.
-    let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { if on_pad() { Kit.bottom(Kit.content(tabs)) } else { Kit.top(Kit.tab_bar(tabs)) } } else { Kit.bottom(safe) }
-    Kit.set_active(Kit.pin(Kit.bottom(glass), under, -12.0), true)
+    Kit.set_active(Kit.at_least(Kit.height(glass), TOAST_HEIGHT), true)
+    Kit.attach(this, Kit.sel(c"plasmaToast"), .Some(glass), 1)
+    place_toast(this)
+}
+
+/// Puts the toast that shows, if any, over the page, or over the picture that fills the screen. It is in that picture's own screen then:
+/// VoiceOver finds nothing outside of what UIKit shows over a page. Taken out of one place, it leaves behind what held it there.
+fn place_toast(this: Obj) needs { Kit } {
+    let (w, glass) = (Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return, Kit.attached(this, Kit.sel(c"plasmaToast")) ?? return)
+    let over = Kit.attached(this, Kit.sel(c"plasmaViewer"))
+    let host = if over is .Some(c) { Kit.view(c) } else { w }
+    Kit.remove_view(glass)
+    Kit.add_view(host, glass)
+    let safe = Kit.safe_area(host)
+    if over is .Some(_) {
+        // Above what the picture shows, in two lines.
+        Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(safe), -64.0), true)
+    } else {
+        // Above the tab bar, if there is one, wherever this iPhone has it: its height and its distance
+        // from the edge differ between models. An iPad has it at the top, or at the bottom of a narrow
+        // window; UIKit's guide is what it leaves free.
+        let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { if on_pad() { Kit.bottom(Kit.content(tabs)) } else { Kit.top(Kit.tab_bar(tabs)) } } else { Kit.bottom(safe) }
+        Kit.set_active(Kit.pin(Kit.bottom(glass), under, -12.0), true)
+    }
     Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(safe), 0.0), true)
     Kit.set_active(Kit.beyond(Kit.leading(glass), Kit.leading(safe), 16.0), true)
     Kit.set_active(Kit.within(Kit.trailing(glass), Kit.trailing(safe), -16.0), true)
-    Kit.set_active(Kit.at_least(Kit.height(glass), TOAST_HEIGHT), true)
-    Kit.attach(this, Kit.sel(c"plasmaToast"), .Some(glass), 1)
 }
 
 /// A symbol in a colour, said to VoiceOver as `spoken`.
