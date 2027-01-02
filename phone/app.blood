@@ -200,7 +200,12 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if !Kit.is_kind(control, class(c"UISearchTextField")) { end_letter(this) }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
     // A letter that is still being put together, as in Japanese, isn't there yet: drawn again, the screen would end it.
-    if Kit.is_kind(control, class(c"UISearchTextField")) { if Kit.composing(control) is .Some(_) { return .None } }
+    if Kit.is_kind(control, class(c"UISearchTextField")) {
+        if Kit.composing(control) is .Some(_) { return .None }
+        // Another field took its place, and tells it itself.
+        if Kit.window(control) is .None { return .None }
+        if on_top(this) is .Some(c) { Kit.attach(c, Kit.sel(c"plasmaUntold"), .None, 1) }
+    }
     // While a line is slid aside, a tap anywhere else only puts it back. What is typed counts too.
     if Kit.attached(this, Kit.sel(c"plasmaOpen")) is .Some(open) {
         Kit.attach(this, Kit.sel(c"plasmaOpen"), .None, 1)
@@ -403,8 +408,11 @@ fn end_letter(this: Obj) needs { Kit } {
     let c = on_top(this) ?? return
     let fields = Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return
     if !composes(fields) { return }
-    Kit.end_composing(Kit.get(fields, str_of(label_in_use(fields))) ?? return)
+    let box = Kit.get(fields, str_of(label_in_use(fields))) ?? return
+    Kit.end_composing(box)
+    // The app hears of it after what was pressed: from this field, or from the one that takes its place if the page is drawn again.
     Kit.attach(c, Kit.sel(c"plasmaUntold"), .Some(str_of("yes")), 1)
+    Kit.later(this, Kit.sel(c"plasmaPress:"), box, 0.0)
 }
 
 /// Whether what is still to be added belongs less than so many screens below the top of what shows. The rest
