@@ -188,8 +188,6 @@ fn end_choosing(mut t: Taking) needs { Kit } {
 
 const PRESSED: u64 = 1
 const LET_GO: u64 = 2
-const MOVED: u64 = 5
-const DRAGGED: u64 = 6
 const ESCAPE: u16 = 53
 
 /// What happens while somebody chooses: whether the event was for that, and so for nothing else.
