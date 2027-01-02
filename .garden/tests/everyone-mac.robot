@@ -159,8 +159,9 @@ A moving picture plays on a Mac until it is paused, and stands still for who ask
     [Tags]    case:plasma/production/moving-mac
     Open The Tour
     VoiceOver Goes To    Pictures
-    VoiceOver Says    A ball goes from side to side    Pause A ball goes from side to side
+    # Scrolls to it first: the system has only what is near the part of a page that shows.
     It Moves    A ball goes from side to side
+    VoiceOver Says    A ball goes from side to side    Pause A ball goes from side to side
     VoiceOver Presses    Pause A ball goes from side to side
     It Stands Still    A ball goes from side to side
     # A picture as large as there is room for is over it, and the page is drawn again as that one goes.
@@ -175,8 +176,8 @@ A moving picture plays on a Mac until it is paused, and stands still for who ask
     Keep A Picture    moving
     Open The Tour    motion=less
     VoiceOver Goes To    Pictures
-    VoiceOver Says    A ball goes from side to side    Play A ball goes from side to side
     It Stands Still    A ball goes from side to side
+    VoiceOver Says    A ball goes from side to side    Play A ball goes from side to side
     VoiceOver Presses    Play A ball goes from side to side
     It Moves    A ball goes from side to side
 
