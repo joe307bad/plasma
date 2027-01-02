@@ -25,6 +25,9 @@ fn fill_list(this: Obj, c: Obj, s: plasma.Screen, at: u64, p: Pressables) needs 
     let around = own_with("%1 of %2", "%1", all).split("%1")
     let texts: Vec<(std.ffi.CStr, Obj)> = [(c"plasmaTitles", titles), (c"plasmaNotes", notes), (c"plasmaLines", messages), (c"plasmaAll", str_of(all)), (c"plasmaFrom", str_of(around[0])), (c"plasmaOf", str_of(if around.len() > 1 { around[1] } else { "" }))]
     for (key, value) in texts { Kit.attach(table, Kit.sel(key), .Some(value), 1) }
+    // A table that is loaded again keeps the header in which somebody types, whatever it is given. Without what is in it,
+    // that one lets go of the keyboard, which the new field takes: see `type_on`.
+    if Kit.attached(table, Kit.sel(c"plasmaHead")) is .Some(old) { if Kit.attached(old, Kit.sel(c"plasmaColumn")) is .Some(column) { Kit.remove_view(column) } }
     Kit.attach(table, Kit.sel(c"plasmaHead"), head, 1)
     // `this` hears what is chosen. It outlives the table, so it isn't kept.
     Kit.attach(table, Kit.sel(c"plasmaTarget"), .Some(this), 0)
@@ -59,6 +62,7 @@ fn above(views: Vec<plasma.View>, p: Pressables) -> Obj needs { Kit } {
     let inside = Kit.cell_view(head)
     Kit.add_view(inside, column)
     edges(column, inside)
+    Kit.attach(head, Kit.sel(c"plasmaColumn"), .Some(column), 1)
     head
 }
 
