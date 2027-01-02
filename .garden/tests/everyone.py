@@ -8,6 +8,7 @@ from robot.api import logger
 from robot.api.deco import keyword, library
 
 from device import HERE, SHOTS, TARGET, Mac, Phone, helper, run, until
+from files import files
 
 BUNDLE = 'com.joebad.plasmatour'
 ARABIC = ['-AppleLanguages', '(ar)', '-AppleTextDirection', 'YES']  # as System Settings has it once Arabic is chosen
@@ -292,7 +293,6 @@ class everyone:
     def open_the_tour_with(self, *names):
         """On a Mac, on the page that shows what somebody gave: as many pictures and videos as there are names, made here."""
         self.close_the_tour()
-        from files import files
         self.given = self.given or files()
         # Its own program: the packaged one may read only what somebody picked.
         self.app = OnMac('--show', 'files', program=os.path.join(TARGET, 'tour-mac'), PLASMA_FILES='\n'.join(self.given._file(n) for n in names), PLASMA_DO='choose Actions/Add Files')

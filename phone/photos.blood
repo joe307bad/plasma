@@ -107,10 +107,15 @@ fn show_photo(this: Obj, n: u64) needs { Kit } {
     // As high as the screen.
     Kit.set_alignment(row, 0)
     let views = make(c"NSMutableArray")
-    for i in 0..many { Kit.add_arranged(row, large(Kit.at(group, i * 2), told(.Some(Kit.at(group, i * 2 + 1))), i, many, scroll, views)) }
-    Kit.attach(scroll, Kit.sel(c"plasmaLarge"), .Some(views), 1)
+    // In the scroll view before its pictures are made as wide as it: UIKit ends an app that ties two views which aren't in one another yet.
     Kit.set_auto(row, false)
     Kit.add_view(scroll, row)
+    for i in 0..many {
+        let page = large(Kit.at(group, i * 2), told(.Some(Kit.at(group, i * 2 + 1))), i, many, views)
+        Kit.add_arranged(row, page)
+        Kit.set_active(Kit.pin(Kit.width(page), Kit.width(Kit.frame(scroll)), 0.0), true)
+    }
+    Kit.attach(scroll, Kit.sel(c"plasmaLarge"), .Some(views), 1)
     edges(row, Kit.content(scroll))
     Kit.set_active(Kit.pin(Kit.height(row), Kit.height(Kit.frame(scroll)), 0.0), true)
     let look = Kit.glass(class(c"UIButtonConfiguration"))
@@ -178,7 +183,7 @@ fn turned(this: Obj) needs { Kit } {
 }
 
 /// One picture as large as the screen has room for, with what it shows and which one it is.
-fn large(file: Obj, says: str, i: u64, many: u64, scroll: Obj, views: Obj) -> Obj needs { Kit } {
+fn large(file: Obj, says: str, i: u64, many: u64, views: Obj) -> Obj needs { Kit } {
     let count = own_with("%1 of %2", "${i + 1}", "$many")
     let page = make(c"UIView")
     let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .None))
@@ -197,7 +202,6 @@ fn large(file: Obj, says: str, i: u64, many: u64, scroll: Obj, views: Obj) -> Ob
         Kit.set_active(Kit.pin(Kit.trailing(v), Kit.trailing(page), -16.0), true)
     }
     for pair in [(Kit.top(view), Kit.top(page), 0.0f64), (Kit.top(what), Kit.bottom(view), 10.0), (Kit.top(which), Kit.bottom(what), 2.0), (Kit.bottom(which), Kit.bottom(page), -8.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
-    Kit.set_active(Kit.pin(Kit.width(page), Kit.width(Kit.frame(scroll)), 0.0), true)
     page
 }
 
