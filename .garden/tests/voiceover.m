@@ -9,6 +9,7 @@
 //   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
 // Whatever the app has VoiceOver announce is written as `ANNOUNCED ...`.
 //   scroll                the page, a screen down, as VoiceOver does when it goes on
+//   key CODE             a key of the keyboard by its number, for the app only; `key CODE<tab>control` with Control
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
 // With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
@@ -143,7 +144,7 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
   if ([what isEqual:@"code"]) {
     for (NSWindow *w in NSApp.orderedWindows) if (w.visible && w.toolbar) {
       unsigned short code = name.intValue; NSString *c = code == 48 ? @"\t" : code == 49 ? @" " : [NSString stringWithFormat:@"%C", (unichar)(code == 124 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)];
-      for (int up = 0; up < 2; up++) [w sendEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:c charactersIgnoringModifiers:c isARepeat:NO keyCode:code]];
+      for (int up = 0; up < 2; up++) [w sendEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:[value isEqual:@"control"] ? NSEventModifierFlagControl : 0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:c charactersIgnoringModifiers:c isARepeat:NO keyCode:code]];
       fprintf(stderr, "HAS %s\n", NSStringFromClass(w.firstResponder.class).UTF8String);
       return YES;
     }

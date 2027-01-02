@@ -5,7 +5,7 @@ import os, re, time
 from robot.api import logger
 from robot.api.deco import keyword, library
 
-from device import run, until
+from device import SHOTS, TARGET, Mac, run, until
 from everyone import OnMac, everyone, within
 
 LINES = 60
@@ -50,7 +50,8 @@ class filled(everyone):
             screen = all[0].box
             top = max(o.box[1] + o.box[3] for o in all if o.kind == 'NavigationBar')
             keys = [o.box[1] for o in all if o.kind == 'Keyboard']
-            foot = min(keys + [o.box[1] for o in all if o.kind == 'TabBar'] + [screen[3]])
+            # Above its keys is the line of words that it suggests, which is no element of its own: 45 points.
+            foot = min([k - 45 for k in keys] + [o.box[1] for o in all if o.kind == 'TabBar'] + [screen[3]])
             page, editor = (0, top, screen[2], foot - top), e.box
         return {'page': page, 'editor': editor, 'button': button[-1], 'words': words[-1]}
 
@@ -104,7 +105,8 @@ class filled(everyone):
     @keyword
     def a_low_window_scrolls(self, size):
         """What doesn't fit is further down, whole, and lies on nothing."""
-        self._at('tabs', PLASMA_DO='size ' + size)
+        self._at('tabs')
+        assert self.app.ask('size ' + size).rstrip().endswith('yes')
         wide, high = (int(n) for n in size.split('x'))
         until('a window of ' + size, lambda: self.app.tree()[0].box[3] == high, 10)
         now = self._now()
@@ -169,11 +171,12 @@ class filled(everyone):
 
     @keyword
     def the_tabs_are_used_with_the_keyboard(self):
-        """Tab leads to them, the arrows go from one to the other, and the space bar chooses."""
+        """Tab leads to them, the arrows go from one to the other, and the space bar chooses. In a text Tab is a letter, so
+        Control and Tab lead out of it, as everywhere on a Mac."""
         self._at('tabs')
         self._chosen('Notes')
         for _ in range(12):
-            if 'Segment' in self.app.ask('code 48'): break
+            if 'Segment' in self.app.ask('code 48\tcontrol'): break
         else:
             raise AssertionError('the Tab key never leads to the tabs')
         self._keep('filled-keyboard')
@@ -185,7 +188,8 @@ class filled(everyone):
     def an_ordinary_editor_is_as_high_in_every_window(self, high, *sizes):
         """Its text and its tools together."""
         for size in sizes:
-            self._at('writing', PLASMA_DO='size ' + size)
+            self._at('writing')
+            assert self.app.ask('size ' + size).rstrip().endswith('yes')
             until('a window of ' + size, lambda: self.app.tree()[0].box[3] == int(size.split('x')[1]), 10)
             self._keep('filled-ordinary-' + size)
             all = self.app.tree()
@@ -251,13 +255,16 @@ class filled(everyone):
     @keyword
     def its_menu_item_waits_with_it(self):
         """What VoiceOver and the keyboard reach in the menu bar is as on the page."""
-        from device import SHOTS
         first, last = (os.path.join(SHOTS, 'filled-menu-%s.txt' % n) for n in ('first', 'last'))
         for f in (first, last):
             if os.path.exists(f): os.remove(f)
-        self._at('tabs', PLASMA_DO='say %s.0; say %s; type Notes=Mine; say %s.0; say %s' % (first, first, last, last))
-        until('the menus', lambda: os.path.exists(last) and os.path.getsize(last), 20)
-        item = lambda f: [l for l in open(f).read().splitlines() if 'Start Over' in l]
+        # Not the one in a bundle, which may write nowhere but in its own folder.
+        m = Mac(os.path.join(TARGET, 'tour-mac'), '--show', 'tabs', PLASMA_DO='say %s.0; say %s; type Notes=Mine; say %s.0; say %s' % (first, first, last, last))
+        try:
+            until('the menus', lambda: os.path.exists(last) and os.path.getsize(last), 20)
+        finally:
+            m.close()
+        item = lambda f: [l for l in open(f).read().splitlines() if l.startswith('menu ') and 'Start Over' in l]
         logger.info('%s, then %s' % (item(first), item(last)))
         assert len(item(first)) == 1 and item(first)[0].endswith('(dimmed)'), 'before anything was typed: %s' % item(first)
         assert len(item(last)) == 1 and 'dimmed' not in item(last)[0], 'once something was typed: %s' % item(last)
@@ -267,15 +274,27 @@ class filled(everyone):
         """The one that stays until somebody dismisses it: the tour's second Sync fails."""
         if self.phone:
             self.open_the_tour()
-            self.app.go('Tabs')
         else:
             self._at('tabs')
+        go = lambda place: self.app.go(place) if self.phone else self.app.does('press ' + place)
+        go('Tabs')
         free = self._fills(self.app.where + '-no-toast')
         there = lambda name: [e.box for e in self.app.tree() if e.kind == 'Button' and e.name == name]
+        if self.phone: self.open_the_tour()
+        go('Table')
         for n in range(2):
             until('Sync', lambda: self.app.does('press Sync'), 15)
             if n == 0: time.sleep(5)
-        dismiss = until('the toast', lambda: there('Dismiss'), 15)[0]
+        until('the toast', lambda: there('Dismiss'), 15)
+        if self.phone:
+            # Starting it at a page would take the toast away: back to the list, and on from there.
+            assert self.app.does('press Back') or self.app.does('press Tour'), 'there is no way back'
+            time.sleep(1)
+            assert self.app.does('press Tabs')
+        else: go('Tabs')
+        until('the page', lambda: there(BUTTON), 10)
+        time.sleep(1)
+        dismiss = there('Dismiss')[0]
         now = self._fills(self.app.where + '-toast')
         assert now == free, 'the toast moves the page: %s, %s' % (free, now)
         # Its button is in the middle of a toast of 44 points.
