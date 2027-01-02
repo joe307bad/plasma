@@ -183,15 +183,16 @@ const SECTIONS_WIDTH: f64 = 170.0
 const CELL_WIDTH: f64 = 72.0
 
 /// How wide a `busy` dot's outline is drawn, and how far from the dot.
-const OUTLINE: f64 = 1.5
+const OUTLINE: f64 = 2.5
 const OUTLINE_GAP: f64 = 2.0
 /// The side of the square that a dot `across` points wide needs, with its outline.
 fn outlined(across: f64) -> f64 { across + (OUTLINE_GAP + OUTLINE) * 2.0 }
 
-/// The outline of a `busy` dot, in a square layer `side` points wide: most of a circle, turning
+/// The outline of a `busy` dot, in the layer of `v`, which is `side` points wide: most of a circle, turning
 /// round, or a whole one that stands still for people who reduce motion.
-/// One that isn't round doesn't turn itself: the gap in it runs around.
-fn outline(all: Obj, side: f64, still: bool, form: plasma.Form) needs { Kit } {
+/// One that isn't round doesn't turn itself: the gap in it runs around. It has its dot's colour, `tone`.
+fn outline(v: Obj, side: f64, still: bool, form: plasma.Form, tone: Obj) needs { Kit } {
+    let all = Kit.layer(v)
     let ring = Kit.layer(class(c"CAShapeLayer"))
     Kit.set_layer_frame(ring, Rect { x: 0.0, y: 0.0, width: side, height: side })
     let inset = OUTLINE / 2.0
@@ -205,7 +206,10 @@ fn outline(all: Obj, side: f64, still: bool, form: plasma.Form) needs { Kit } {
     Kit.set_path(ring, path)
     Kit.free_path(path)
     Kit.set_stroke(ring, OUTLINE)
-    Kit.set_stroke_color(ring, Kit.cg_color(color(.Accent)))
+    // The view gives it its colour, whenever the Mac turns dark or light.
+    Kit.attach(v, Kit.sel(c"plasmaRing"), .Some(ring), 1)
+    Kit.attach(v, Kit.sel(c"plasmaTone"), .Some(tone), 1)
+    Kit.set_stroke_color(ring, Kit.cg_color(tone))
     Kit.set_filling(ring, .None)
     if !still {
         let round = form == .Round
@@ -266,6 +270,8 @@ fn add_cover(k: Cover, mut p: Pressables) needs { Kit } {
     // The keyboard goes to the title.
     p.named.truncate(p.named.len() - 1)
     Kit.set_auto(c, false)
+    lights(c, over)
+    lights(over, over)
     if k.behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
     for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
     if k.menu is .Some(m) { Kit.set_context(c, m) }
@@ -299,11 +305,11 @@ const CELL_DOT: f64 = 13.0
 
 /// The outline of a `busy` dot in the middle of `at`, to be put in `row` before the dot, so the dot is what is
 /// pressed.
-fn put_outline(row: Obj, at: Rect, how: u64, form: plasma.Form) needs { Kit } {
-    let (v, side) = (make(c"NSView"), outlined(CELL_DOT))
+fn put_outline(row: Obj, at: Rect, how: u64, form: plasma.Form, tone: Obj) needs { Kit } {
+    let (v, side) = (make(c"PlasmaRing"), outlined(CELL_DOT))
     Kit.set_layered(v, true)
     put(row, v, Rect { x: at.x + (at.width - side) / 2.0, y: at.y + (at.height - side) / 2.0, width: side, height: side }, how)
-    outline(Kit.layer(v), side, Kit.still(Kit.workspace(class(c"NSWorkspace"))), form)
+    outline(v, side, Kit.still(Kit.workspace(class(c"NSWorkspace"))), form, tone)
 }
 
 /// A dot that isn't round and full, drawn once for each look and as template, so it takes the colour it is given.
@@ -441,8 +447,13 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 Kit.set_tint(b, ink(if i == chosen { .Accent } else { .Secondary }))
                 if i == chosen { Kit.set_spoken(b, .Some(str_of(own_with("%1, open", t.title)))) }
                 wire(b, plasma.Button.new(t.title, t.message), mut p)
+                // The open one is known by its colour, and leads nowhere else.
+                if i != chosen { lights(b, b) }
                 Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
+                // All of its line can be pressed, not only the word.
+                Kit.set_text_alignment(b, 4)
                 Kit.add_arranged(side, b)
+                Kit.set_active(Kit.pin(Kit.width(b), Kit.width(side), 0.0), true)
             }
             Kit.set_active(Kit.exactly(Kit.width(side), SECTIONS_WIDTH), true)
             // What the open one shows, taking the room left.

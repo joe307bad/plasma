@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0 }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
 /// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
 struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
@@ -711,7 +711,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let pace = asked_pace()
     let play = asked_play()
     let scene_ends = false
-    let picks = heed(app, w.queue, Kit.clip_of(w.page))
+    let picks = heed(app, w.queue)
     begin_work(w.delegate, .None, s.work, work is .Some(_))
     let working = s.work
     let steps = asked_steps()
@@ -728,6 +728,10 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let pool = Kit.pool_push()
         // What shows by now can be pressed before the next event is looked at.
         add_covers(mut p)
+        // It is part of the work of the turn that comes, for a test that measures.
+        let lighting = if pace.on { busy_for() } else { 0 }
+        light(mut w, app, behind)
+        if pace.on { lighting = busy_for() - lighting }
         let changed = false
         if turn == 1 { press = asked_press(p) }
         // The first two turns don't wait for something to happen.
@@ -750,12 +754,13 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let until = if wait < 1.0e9 { Kit.date_in(class(c"NSDate"), wait) } else { Kit.distant_future(class(c"NSDate")) }
         let event = Kit.next_event(app, 0xffffffffffffffff, until, Kit.at(mode, 0), true)
         // Waiting for something to happen isn't keeping anybody waiting.
-        begin_turn(mut pace)
+        begin_turn(mut pace, lighting)
         // A key or a menu always meets the page that shows; only another press on it doesn't need its menus.
         if w.menus_late && !(if event is .Some(e) { is_press(e, w.window) } else { clicks.wait() <= 0.0 }) { late_menus(mut w, s) }
         if event is .Some(e) {
             if told_by(e) is .Some(m) { pace.messages += 1; on(mut state, m); changed = true } else {
                 by_key = Kit.event_kind(e) == KEY_DOWN
+                heed_pointer(mut w, e)
                 // An editor's keys, in the sheet if there is one. Nothing is typed while a question waits.
                 let taken = if w.asking is .Some(_) { false } else if w.sheet is .Some(_) { key_for(mut q, e) } else { key_for(mut p, e) }
                 if !taken { Kit.send_event(app, e) }
@@ -927,13 +932,14 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
 
 /// Has the event loop woken by what comes without an event, as VoiceOver's presses and choices do: see `idle`. Answers what
 /// fills when a row is chosen or the page moves, for the loop to empty: further down there may be more of the page to build.
-fn heed(app: Obj, queue: Obj, page: Obj) -> Obj needs { Kit } {
+fn heed(app: Obj, queue: Obj) -> Obj needs { Kit } {
     let picks = make(c"NSMutableArray")
     Kit.attach(app, Kit.sel(c"plasmaQueue"), .Some(queue), 1)
     Kit.attach(app, Kit.sel(c"plasmaPicks"), .Some(picks), 1)
     let notices = Kit.notices(class(c"NSNotificationCenter"))
     Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSTableViewSelectionDidChangeNotification"), .None)
-    Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSViewBoundsDidChangeNotification"), .Some(page))
+    // Whatever scrolls: the page, a long list, the sidebar or a sheet. Another row may be under the pointer then.
+    Kit.listen(notices, picks, Kit.sel(c"addObject:"), str_of("NSViewBoundsDidChangeNotification"), .None)
     // Before it waits, and only where the loop itself does: not while a menu is open.
     Kit.observe_loop(Kit.main_loop(), Kit.loop_observer(0, 32, true, 0, Kit.idle_cb(), 0), str_of("kCFRunLoopDefaultMode"))
     picks

@@ -35,6 +35,9 @@ pub extern service Calls {
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("row") fn row(path: Obj) -> i64
     @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+    // The line around a dot.
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
     // A list's lines.
     @objc("section") fn part_of(path: Obj) -> i64
     // Files that somebody chose.
@@ -489,6 +492,7 @@ pub extern service Kit {
     @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_list_search") fn list_search_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @c_symbol("plasma_phone_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_phone_tint") fn tint_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @c_symbol("plasma_phone_more") fn more_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     @c_symbol("plasma_phone_less") fn less_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     fn add_parts(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"

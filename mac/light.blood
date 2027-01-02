@@ -1,0 +1,115 @@
+/// The row under the pointer has a faint background, in every list and table whose rows can be pressed, so it is easy to
+/// see which one a click is for. There is one such background, which moves from row to row behind what is in them: two
+/// are never lit, and nothing in a row moves. Before the app waits for the next event it looks anew at what is under the
+/// pointer, so scrolling, and a page that is drawn again, need nothing of their own.
+namespace plasma.mac
+
+/// Where the pointer was last, in its window.
+@derive(Copy) struct Pointer { window: Obj, at: Size }
+
+const MOVED: u64 = 5
+const DRAGGED: u64 = 6
+const ENTERED: u64 = 8
+const LEFT: u64 = 9
+const SCROLLED: u64 = 22
+
+/// How far a selected line in a list is from the list's sides: AppKit's own, for its inset lists.
+const LINE_INSET: f64 = 10.0
+/// How far the background goes past a row that has no room around its words.
+const ROW_SIDE: f64 = 8.0
+const ROW_OVER: f64 = 4.0
+
+/// Makes all of `over` light up while the pointer is on `v`, which is in it or covers it.
+fn lights(v: Obj, over: Obj) needs { Kit } { Kit.attach(v, Kit.sel(c"plasmaRow"), .Some(over), 0) }
+
+/// Notes where the pointer is, by an event that says so.
+fn heed_pointer(mut w: Window, e: Obj) needs { Kit } {
+    let kind = Kit.event_kind(e)
+    if kind == MOVED || kind == DRAGGED || kind == ENTERED || kind == SCROLLED || kind == MOUSE_DOWN || kind == MOUSE_UP {
+        if Kit.window_under(e) is .Some(on) { w.pointer = .Some(Pointer { window: on, at: Kit.event_at(e) }) }
+    } else if kind == LEFT {
+        // A scroller or a field says it too, when the pointer only leaves that.
+        // The window that it was in counts, which isn't the front one while a sheet is up.
+        if w.pointer is .Some(p) { if Kit.attached(Kit.content_view(p.window), Kit.sel(c"plasmaArea")) is .Some(ours) { if Kit.event_area(e) is .Some(a) { if a.raw == ours.raw { w.pointer = .None } } } }
+    }
+}
+
+/// Lights the row under the pointer, or none.
+fn light(mut w: Window, app: Obj, behind: bool) needs { Kit } {
+    let front = w.sheet ?? w.window
+    let all = Kit.content_view(front)
+    if Kit.attached(all, Kit.sel(c"plasmaArea")) is .None {
+        // Enters, leaves and moves, while the app is the active one, wherever the view can be seen.
+        let area = ours(Kit.init_area(Kit.alloc(class(c"NSTrackingArea")), Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, 0x243, .Some(all), .None))
+        Kit.add_area(all, area)
+        Kit.attach(all, Kit.sel(c"plasmaArea"), .Some(area), 1)
+    }
+    // Another app is in front now, and nobody says where the pointer goes.
+    if !behind && !Kit.is_active(app) { w.pointer = .None }
+    // The system's panel was up, and had all that the pointer did. The next move says where it is.
+    if Kit.attached(app, Kit.sel(c"plasmaPointerLost")) is .Some(_) { w.pointer = .None; Kit.attach(app, Kit.sel(c"plasmaPointerLost"), .None, 0) }
+    // What is in a sheet may be new, and has no place yet.
+    if w.sheet is .Some(_) { Kit.lay_out(all) }
+    let found: Option<(Obj, Rect)> = if w.asking is .Some(_) { .None } else if w.pointer is .Some(p) { if p.window.raw == front.raw { row_at(all, p.at) } else { .None } } else { .None }
+    let (row, at) = found ?? {
+        if w.glow is .Some(g) { Kit.remove_view(g) }
+        return
+    }
+    let g = w.glow ?? {
+        let g = card(Kit.color_clear(class(c"NSColor")), .None, 6.0)
+        hush(g)
+        Kit.set_resizing(g, 18)
+        // It is between two rows at times, and then only the app has it.
+        Kit.attach(app, Kit.sel(c"plasmaGlow"), .Some(g), 1)
+        w.glow = .Some(g)
+        g
+    }
+    let moved = if Kit.view_over(g) is .Some(o) { o.raw != row.raw } else { true }
+    if moved {
+        Kit.remove_view(g)
+        Kit.set_fill(g, Kit.faint(color(.Label), if Kit.wants_contrast(Kit.workspace(class(c"NSWorkspace"))) { 0.1 } else { 0.06 }))
+    }
+    Kit.set_frame(g, at)
+    if moved { Kit.add_behind(row, g, -1, .None) }
+}
+
+/// What to light for a point of the window, and how much of it: a selected line stays as it is.
+fn row_at(all: Obj, at: Size) -> Option<(Obj, Rect)> needs { Kit } {
+    // What is over the page, as the toolbar is, has to be asked too.
+    let v = Kit.under(Kit.clip_of(all), at) ?? return .None
+    let line = class(c"NSTableRowView")
+    while v.raw != all.raw {
+        if Kit.is_kind(v, line) {
+            if Kit.is_selected(v) { return .None }
+            let b = Kit.bounds(v)
+            return .Some((v, Rect { x: LINE_INSET, y: 0.0, width: std.num.max(b.width - 2.0 * LINE_INSET, 0.0), height: b.height }))
+        }
+        if Kit.attached(v, Kit.sel(c"plasmaRow")) is .Some(row) {
+            let b = Kit.bounds(row)
+            // A table's line has room around its words, and a divider at its top.
+            if Kit.is_kind(row, class(c"PlasmaPage")) { return .Some((row, Rect { x: 0.0, y: 1.0, width: b.width, height: b.height - 1.0 })) }
+            // One in a list of sections is as high as it should be.
+            let over = if Kit.is_kind(row, class(c"NSButton")) { 0.0 } else { ROW_OVER }
+            return .Some((row, Rect { x: 0.0 - ROW_SIDE, y: 0.0 - over, width: b.width + 2.0 * ROW_SIDE, height: b.height + 2.0 * over }))
+        }
+        v = Kit.view_over(v) ?? return .None
+    }
+    .None
+}
+
+/// For tests, which leave the pointer where it is: has the app hear that it moved to a point of the front window, counted
+/// from its top left corner.
+fn point_to(w: Window, x: f64, y: f64) needs { Kit } {
+    let front = w.sheet ?? w.window
+    let at = Size { width: x, height: Kit.bounds(Kit.clip_of(Kit.content_view(front))).height - y }
+    Kit.post(Kit.app(class(c"NSApplication")), Kit.mouse_event(class(c"NSEvent"), MOVED, at, 0, 0.0, Kit.window_number(front), .None, 0, 0, 0.0), false)
+}
+
+/// Where the lit background is in its window, from the top left corner, as `X Y WIDTH HEIGHT`, or nothing.
+fn lit(w: Window) -> str needs { Kit } {
+    let g = w.glow ?? return ""
+    let on = Kit.window_under(g) ?? return ""
+    let r = Kit.in_view(g, Kit.bounds(g), .None)
+    let high = Kit.bounds(Kit.clip_of(Kit.content_view(on))).height
+    "${r.x.to_i64()} ${(high - r.y - r.height).to_i64()} ${r.width.to_i64()} ${r.height.to_i64()}"
+}

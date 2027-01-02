@@ -74,5 +74,8 @@ pub fn choose_files(kinds: Vec<str>) -> Vec<str> needs { Kit } {
     let all = make(c"NSMutableArray")
     for k in kinds { if Kit.type_named(class(c"UTType"), str_of(k)) is .Some(t) { Kit.push(all, t) } }
     Kit.set_kinds(panel, all)
-    if Kit.ask_now(panel) == 1 { paths_of(Kit.chosen_urls(panel)) } else { [] }
+    let answer = Kit.ask_now(panel)
+    let app = Kit.app(class(c"NSApplication"))
+    Kit.attach(app, Kit.sel(c"plasmaPointerLost"), .Some(app), 0)
+    if answer == 1 { paths_of(Kit.chosen_urls(panel)) } else { [] }
 }
