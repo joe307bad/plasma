@@ -12,7 +12,8 @@ const TOAST_HEIGHT: f64 = 44.0
 fn show_toast(this: Obj, t: Option<plasma.Toast>) needs { Kit } {
     let said = if t is .Some(x) { "$x" } else { "" }
     let before = told(Kit.attached(this, Kit.sel(c"plasmaToastSaid")))
-    if said == before { return }
+    // Another page may be below it.
+    if said == before { lift_toast(this); return }
     Kit.attach(this, Kit.sel(c"plasmaToastSaid"), .Some(str_of(said)), 1)
     if Kit.attached(this, Kit.sel(c"plasmaToast")) is .Some(old) { Kit.remove_view(old) }
     Kit.attach(this, Kit.sel(c"plasmaToast"), .None, 1)
@@ -75,17 +76,30 @@ fn place_toast(this: Obj) needs { Kit } {
     let safe = Kit.safe_area(host)
     if over is .Some(_) {
         // Above what the picture shows, in two lines.
+        Kit.attach(glass, Kit.sel(c"plasmaUnder"), .None, 1)
         Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(safe), -64.0), true)
     } else {
         // Above the tab bar, if there is one, wherever this iPhone has it: its height and its distance
         // from the edge differ between models. An iPad has it at the top, or at the bottom of a narrow
         // window; UIKit's guide is what it leaves free.
         let under = if Kit.attached(this, Kit.sel(c"plasmaTabs")) is .Some(tabs) { if on_pad() { Kit.bottom(Kit.content(tabs)) } else { Kit.top(Kit.tab_bar(tabs)) } } else { Kit.bottom(safe) }
-        Kit.set_active(Kit.pin(Kit.bottom(glass), under, -12.0), true)
+        Kit.attach(glass, Kit.sel(c"plasmaUnder"), .Some(under), 1)
+        lift_toast(this)
     }
     Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(safe), 0.0), true)
     Kit.set_active(Kit.beyond(Kit.leading(glass), Kit.leading(safe), 16.0), true)
     Kit.set_active(Kit.within(Kit.trailing(glass), Kit.trailing(safe), -16.0), true)
+}
+
+/// Puts the toast that shows, if there is one, where it covers nothing that can be pressed.
+fn lift_toast(this: Obj) needs { Kit } {
+    let glass = Kit.attached(this, Kit.sel(c"plasmaToast")) ?? return
+    let under = Kit.attached(glass, Kit.sel(c"plasmaUnder")) ?? return
+    let key = Kit.sel(c"plasmaLow")
+    if Kit.attached(glass, key) is .Some(old) { Kit.set_active(old, false) }
+    let low = Kit.pin(Kit.bottom(glass), under, 0.0 - below_editor(this))
+    Kit.set_active(low, true)
+    Kit.attach(glass, key, .Some(low), 1)
 }
 
 /// A symbol in a colour, said to VoiceOver as `spoken`.

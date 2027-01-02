@@ -10,9 +10,12 @@ case $1 in
   esac ;;
   create) echo STAND-IN ;;
   get_app_container) echo "$STAND_IN/data" ;;
+  terminate) echo "ended $3" >> "$STAND_IN/ended" ;;
   delete) touch "$STAND_IN/deleted" ;;
   spawn) [ "$3" != launchctl ] || echo "1 0 UIKitApplication:com.example.tour" ;;
   launch)
+    # Only an end after this start counts.
+    rm -f "$STAND_IN/ended"
     log=${2#--stderr=}; end='audit: finished, 3 screens, 0 problems'
     case $STAND_IN_DOES in
       'starts nothing') exit 1 ;;

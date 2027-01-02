@@ -18,7 +18,7 @@ pub fn Confirmation.parts(c: Confirmation) -> (str, str, str) { (c.question.clon
 
 /// Something a person can press. Its fields are private, so the constructors' rules always hold.
 @derive(Eq, Show)
-pub struct Button { priv title: str, priv symbol: Option<Symbol>, priv message: Msg, priv confirm: Option<Confirmation>, priv enabled: bool }
+pub struct Button { priv title: str, priv symbol: Option<Symbol>, priv message: Msg, priv confirm: Option<Confirmation>, priv enabled: bool, priv typed: Option<(str, str)> = .None }
 
 pub fn Button.new(title: str, message: Msg) -> Button requires title != "" {
     Button { title: title.clone(), symbol: .None, message, confirm: .None, enabled: true }
@@ -32,6 +32,10 @@ pub fn Button.destructive(title: str, message: Msg, move confirm: Confirmation) 
     Button { title: title.clone(), symbol: .None, message, confirm: .Some(confirm), enabled: true }
 }
 pub fn Button.enabled_if(move b: Button, yes: bool) -> Button { b.enabled = yes; b }
+/// One that can be pressed only while the editor called `editor` holds something else than `was`, such as Save and Discard.
+/// It follows every key, and the page isn't drawn again for it.
+pub fn Button.once_typed(move b: Button, editor: str, was: str) -> Button requires editor != "" { b.typed = .Some((editor.clone(), was.clone())); b }
+pub fn Button.waits_for(b: Button) -> Option<(str, str)> { b.typed.clone() }
 pub fn Button.title(b: Button) -> str { b.title.clone() }
 pub fn Button.symbol(b: Button) -> Option<Symbol> { b.symbol }
 pub fn Button.message(b: Button) -> Msg { b.message }
@@ -86,9 +90,13 @@ pub enum View {
     /// is read by its name when something is pressed. While somebody types, `draft` is sent whenever
     /// there is something new to keep: keep it, and then say so with `autosaved`.
     /// `name` says what is being written: while it stays the same, drawing again keeps what was typed,
-    /// and `value` is only what it began with. Without one, `value` is what it is for any other field.
+    /// and `value` is what it began with; one that nobody typed in since shows a new `value` at once. Without a name,
+    /// `value` is what it is for any other field.
     /// `pictures` are the addresses of pictures in the text and where they are on this device.
-    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
+    /// With `fills`, one that stands on a screen by itself, not in a group, takes all the room that the rest of
+    /// the page leaves. What comes after it, such as a line of buttons, then stays in sight at the bottom, on an iPhone
+    /// above the keyboard. A screen has one of those at most.
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [], fills: bool = false }
     /// Something that is on or off, named beside it. Turning it sends `message` with `arg` 1 for on
     /// and 0 for off.
     Switch { label: str, on: bool, message: Msg }

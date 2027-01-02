@@ -62,6 +62,9 @@ pub fn Shape.fits(s: Shape) -> bool {
 /// The screen's list, if it has one: its last view.
 pub fn Screen.list_at(s: Screen) -> Option<u64> { if s.body.len() > 0 && s.body[s.body.len() - 1] is .List { .. } { .Some(s.body.len() - 1) } else { .None } }
 
+/// The editor that takes the room that is left on the screen, if there is one.
+pub fn Screen.filled_at(s: Screen) -> Option<u64> { for i in 0..s.body.len() { if s.body[i] is .Editor { fills, .. } { if fills { return .Some(i) } } }; .None }
+
 fn gather(items: Vec<View>, mut out: Vec<View>) {
     for v in items {
         match v {

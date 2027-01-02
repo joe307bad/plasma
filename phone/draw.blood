@@ -10,7 +10,7 @@ namespace plasma.phone
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
 /// `screen` is the view controller being filled.
 /// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
-struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj, waits: bool = false }
+struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj, waits: bool = false, whole: bool = false }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -210,6 +210,7 @@ fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
     Kit.set_spoken(v, .Some(str_of(b.title())))
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
     Kit.set_enabled(v, b.is_enabled())
+    if b.is_enabled() { if b.waits_for() is .Some((editor, was)) { wait_for(v, editor, was, p) } }
     // Touch up inside.
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
     v
@@ -731,7 +732,13 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             i
         }
         .Row { items, space } => {
-            let row = line(false, std.num.max(space.points(), 12.0))
+            let buttons: u64 = 0
+            for i in items { if i is .Press { .. } { buttons += 1 } }
+            // At the largest sizes two buttons side by side leave each other no room: words break in
+            // the middle, and on a page with an editor UIKit was seen to go on with the layout forever. Below each other they fit.
+            let stacked = buttons > 1 && is_large()
+            let row = line(stacked, std.num.max(space.points(), 12.0))
+            if stacked { Kit.set_alignment(row, 1) }
             // Two texts side by side don't fit a phone, least of all at large sizes.
             let texts: Option<Obj> = .None
             for i in items {
@@ -739,7 +746,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                     let column = texts ?? { let c = line(true, 2.0); Kit.add_arranged(row, c); c }
                     texts = .Some(column)
                     Kit.add_arranged(column, draw(i, p))
-                } else { Kit.add_arranged(row, draw(i, p)) }
+                } else if !(stacked && i is .Gap) { Kit.add_arranged(row, draw(i, p)) }
             }
             row
         }
@@ -843,7 +850,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             for v in body { Kit.add_arranged(all, draw(v, p)) }
             all
         }
-        .Editor { label, value, name, draft, pictures } => editor(label, name, value, draft, pictures, p)
+        .Editor { label, value, name, draft, pictures, fills } => editor(label, name, value, draft, pictures, fills && p.whole, p)
         .Rich { words: all, style, color: tone } => rich(all, style, tone)
         .Item { level, mark, words: all } => item(level, mark, all)
         .Code { text } => code_block(text)

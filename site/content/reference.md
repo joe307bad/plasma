@@ -62,6 +62,7 @@ A linear value: once made it must be given to exactly one screen.
 | `Button.icon(symbol, title, message)` | A button with a symbol |
 | `Button.destructive(title, message, move confirm)` | A button that asks first |
 | `b.enabled_if(yes: bool)` | The same button, on or off |
+| `b.once_typed(editor: str, was: str)` | The same button, which can be pressed only while that editor holds something else than `was` |
 | `b.title()`, `b.symbol()`, `b.message()`, `b.confirmation()`, `b.is_enabled()` | Its parts |
 
 ### Confirmation
@@ -96,7 +97,7 @@ pub enum View {
     Photos { items: Vec<Photo> }
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
-    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [] }
+    Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [], fills: bool = false }
     Rich { words: Vec<Words>, style: TextStyle, color: Color }
     Item { level: u64, mark: Sign, words: Vec<Words> }
     Code { text: str }
@@ -248,6 +249,7 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `list_view(table)` | The message of the main view whose list it is, in an app where several have places |
 | `typed_in(this, label)`, `typed(this)` | What the field of that name holds, or the screen's one field |
 | `typing(this)` | The `name` of the editor that shows, or nothing |
+| `given(this) -> str` | What the app gave the editor when its screen was drawn last |
 | `autosaved(this)` | Says below the editor that its text is kept, with the time |
 | `soon(this, msg)`, `later(this, msg, seconds)` | Sends a message on the next round, or after a while |
 | `job_of(job)`, `wanted(this, job)`, `tell(this, msg)` | For [slow work](/iphone/#slow-work) |

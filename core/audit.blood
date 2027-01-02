@@ -163,6 +163,42 @@ fn fields(v: View, mut out: Vec<str>) {
         _ => {}
     }
 }
+/// A button that waits for an editor that isn't there could never be pressed. `bar` is what stands above or below them.
+fn waiting(all: [View], bar: [Button], mut out: Vec<Finding>) {
+    let (editors, buttons): (Vec<str>, Vec<Button>) = ([], [])
+    for b in bar { buttons.push(b.clone()) }
+    for v in all { editors_and_buttons(v, mut editors, mut buttons) }
+    for b in buttons { if b.waits_for() is .Some((name, _)) {
+        let there = false
+        for e in editors { if e == name { there = true } }
+        if !there { out.push(Finding { rule: "a button waits only for an editor of its own screen", about: b.title() }) }
+    } }
+}
+/// An editor that fills its page stands on it by itself: in something else there is no height to fill.
+fn filling_inside(v: View, top: bool, mut out: Vec<Finding>) {
+    match v {
+        .Editor { label, fills, .. } => if fills && !top { out.push(Finding { rule: "an editor that fills its page stands on it by itself", about: label.clone() }) }
+        .Row { items, .. } => for i in items { filling_inside(i, false, mut out) }
+        .Column { items, .. } => for i in items { filling_inside(i, false, mut out) }
+        .Group { items, .. } => for i in items { filling_inside(i, false, mut out) }
+        .Fold { items, .. } => for i in items { filling_inside(i, false, mut out) }
+        .Sections { body, .. } => for i in body { filling_inside(i, false, mut out) }
+        _ => {}
+    }
+}
+fn editors_and_buttons(v: View, mut editors: Vec<str>, mut buttons: Vec<Button>) {
+    match v {
+        .Editor { name, .. } => editors.push(name.clone())
+        .Press { button } => buttons.push(button.clone())
+        .Row { items, .. } => for i in items { editors_and_buttons(i, mut editors, mut buttons) }
+        .Column { items, .. } => for i in items { editors_and_buttons(i, mut editors, mut buttons) }
+        .Group { items, .. } => for i in items { editors_and_buttons(i, mut editors, mut buttons) }
+        // What is folded away isn't there.
+        .Fold { items, open, .. } => if open { for i in items { editors_and_buttons(i, mut editors, mut buttons) } }
+        .Sections { body, .. } => for i in body { editors_and_buttons(i, mut editors, mut buttons) }
+        _ => {}
+    }
+}
 /// What is typed in or dated on the page itself, by name, from top to bottom; a sheet's own isn't among them.
 pub fn Screen.typed_names(s: Screen) -> Vec<str> {
     let out: Vec<str> = []
@@ -198,6 +234,14 @@ pub fn audit(s: Screen) -> Vec<Finding> {
         above = p.level
     }
     for t in s.tools { button(t, l, mut out) }
+    let filling: u64 = if s.list_at() is .Some(_) { 1 } else { 0 }
+    for v in s.body { if v is .Editor { fills, .. } { if fills { filling += 1 } } }
+    let bar = s.tools.clone()
+    for b in s.primary { bar.push(b.clone()) }
+    waiting(s.body.view_of(), bar.view_of(), mut out)
+    for v in s.body { filling_inside(v, true, mut out) }
+    if s.sheet is .Some(x) { waiting(x.body.view_of(), [x.confirm.clone()], mut out); for v in x.body { filling_inside(v, true, mut out) } }
+    if filling > 1 { out.push(Finding { rule: "one thing at most fills a page", about: s.title.clone() }) }
     for p in s.primary { button(p, l, mut out) }
     for i in 0..s.body.len() {
         view(s.body[i], 0, l, mut out)
@@ -368,4 +412,37 @@ test "each of two editors with one label, or none, counts on its page" {
     for name in ["plan", "notes"] { s.body.push(.Editor { label: "Text", value: "", name: name.clone() }) }
     s.body.push(.Editor { label: "", value: "", name: "more" })
     assert s.typed_names() == ["Text", "Text", ""]
+}
+
+test "one editor may fill a page, and not beside another or a list" {
+    let s = Screen.new("Plan", Primary.none())
+    s.body = [.Editor { label: "Plan", value: "", name: "plan", fills: true }, .Row { space: .Regular, items: [.Press { button: Button.new("Save", Msg { kind: 1 }) }] }]
+    assert s.filled_at() == .Some(0) && audit(s) == []
+    // Save waits for what is typed there, and for nothing else.
+    s.body = [s.body[0].clone(), .Press { button: Button.new("Save", Msg { kind: 1 }).once_typed("plan", "") }]
+    assert audit(s) == []
+    s.body = [s.body[0].clone(), .Press { button: Button.new("Save", Msg { kind: 1 }).once_typed("other", "") }]
+    assert audit(s) == [Finding { rule: "a button waits only for an editor of its own screen", about: "Save" }]
+    s.body = [s.body[0].clone(), .Editor { label: "Notes", value: "", name: "notes", fills: true }]
+    assert audit(s) == [Finding { rule: "one thing at most fills a page", about: "Plan" }]
+    s.body = [.Text { text: "Nothing", style: .Body, color: .Label }, .Editor { label: "Plan", value: "", name: "plan" }]
+    assert s.filled_at() == .None
+    s.body = [.Group { title: "Ours", items: [.Editor { label: "Plan", value: "", name: "plan", fills: true }] }]
+    assert s.filled_at() == .None && audit(s) == [Finding { rule: "an editor that fills its page stands on it by itself", about: "Plan" }]
+}
+
+test "what waits for an editor is checked in the toolbar, and not met by one that is folded away" {
+    let save = Button.icon(.Check, "Save", Msg { kind: 1 }).once_typed("plan", "")
+    let s = Screen.new("Plan", Primary.action(save))
+    s.body = [.Editor { label: "Plan", value: "", name: "plan" }]
+    assert audit(s) == []
+    let missing = [Finding { rule: "a button waits only for an editor of its own screen", about: "Save" }]
+    s.body = [.Fold { title: "Plan", note: "", open: false, message: Msg { kind: 2 }, items: [.Editor { label: "Plan", value: "", name: "plan" }] }]
+    assert audit(s) == missing
+    s.body = []
+    assert audit(s) == missing
+    // Its item in the menu bar waits with it.
+    let found = false
+    for menu in commands(s) { for c in menu.inside { if c.title == "Save" { found = c.waits == .Some(("plan", "")) } } }
+    assert found
 }
