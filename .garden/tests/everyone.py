@@ -36,6 +36,7 @@ IN_ARABIC = {
     'Waiting': 'انتظار',
     'Files': 'ملفات',
     'Writing': 'كتابة',
+    'Tabs': 'ألسنة',
     'Form': 'استمارة',
     'Table': 'جدول',
     'Task': 'المهمة',
@@ -45,7 +46,7 @@ IN_ARABIC = {
     'At Most': 'على الأكثر',
     'At Most: 12 km': 'على الأكثر: 12 كم',
 }
-PLACES = ['Welcome', 'Controls', 'Table', 'Sections', 'Pictures', 'Drawing', 'Waiting', 'Form', 'Writing', 'Files']
+PLACES = ['Welcome', 'Controls', 'Table', 'Sections', 'Pictures', 'Drawing', 'Waiting', 'Form', 'Writing', 'Files', 'Tabs']
 # What stays as it is in every language: names of things, and what isn't a word.
 NAMES = re.compile(r'Plasma|AppKit|UIKit|iPhone|Mac|VoiceOver|Apple|Markdown|EasyMDE|NSTextView|UITextView|ada@example\.com|https?://\S+|\[x\]')
 
@@ -315,7 +316,7 @@ class everyone:
     @keyword
     def side_by_side_are(self, wide, *counts):
         """With the window as wide as that, the pictures called Step 1.png and so on stand in lines of so many."""
-        assert self.app.does('size %s 560' % wide)
+        assert self.app.does('size %sx560' % wide)
 
         def lines():
             top = [self._box('Step %d.png' % (i + 1))[1] for i in range(sum(map(int, counts)))]
@@ -324,7 +325,7 @@ class everyone:
 
     @keyword
     def the_window_is(self, wide, high):
-        assert self.app.does('size %s %s' % (wide, high))
+        assert self.app.does('size %sx%s' % (wide, high))
         time.sleep(0.5)
 
     @keyword

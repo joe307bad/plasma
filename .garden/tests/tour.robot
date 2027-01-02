@@ -183,6 +183,7 @@ An iPhone check that fails says whether it was the log, the app or the layout
     Should Not Contain    ${out}    stuck
     ${out}=    With A Simulator That    gets stuck    1
     Should Contain    ${out}    extra-small: the audit got stuck after: audit: at screen 2
+    File Should Exist    ${ROOT}/target/stand-in/ended
     Should Not Contain    ${out}    guideline
     File Should Exist    ${ROOT}/target/stand-in/out/audit-extra-small.log
     ${out}=    With A Simulator That    finds a problem    1

@@ -107,8 +107,11 @@ What somebody typed stays while the rest of the screen changes, such as when a s
 
 The editor is a port of [EasyMDE](https://github.com/ionaru/easy-markdown-editor) to Apple's own text views: its toolbar, its keys on a Mac, text that looks like what it says while its signs stay visible, lists that go on by themselves, a preview, side by side, full screen, and a line that counts lines and words. Its rules are plain functions in [`core/edit.blood`](https://github.com/joe307bad/plasma/blob/main/core/edit.blood), such as `plasma.act(written, .Bold)`.
 
-- `name` says what is being written, when that is something the app keeps as it is typed. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is only what it began with. Give each text its own name. Without one the editor is like any other field. In a sheet on a Mac it can't fill the window, and the sheet is wider for it.
+- `name` says what is being written, when that is something the app keeps as it is typed. While it stays the same, drawing the screen again keeps what was typed, the cursor and what can be undone; `value` is what it began with. Give each text its own name. Without one the editor is like any other field. In a sheet on a Mac it can't fill the window, and the sheet is wider for it.
 - `draft` is sent each time there is something new to keep. Read it with `typed()`, store it, and say so with `autosaved()`, which puts the time below the editor. On a Mac the screen isn't drawn again for it.
+- With `fills`, an editor that stands on a screen by itself takes all the room the rest of the page leaves. What comes after it stays in sight at the bottom, on an iPhone above the keyboard. One thing at most fills a screen.
+- `Button.new("Save", m).once_typed("notes", saved)` can be pressed only while the editor called `notes` holds something else than `saved`. It follows every key without drawing the screen again.
+- An editor nobody has typed in shows a new `value` at once. What somebody typed stays.
 
 ```blood
 if msg.kind == tour.DRAFT { m.notes = plasma.mac.typed(); plasma.mac.autosaved(); return }

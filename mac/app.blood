@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, viewer: Option<Viewer>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], sides: bool = true, old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, viewer: Option<Viewer>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], sides: bool = true, old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None, menu_waits: Vec<Waits> = [] }
 /// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
 struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
@@ -204,8 +204,10 @@ fn change_ends(w: Window, b: Bar, s: plasma.Screen, mut p: Pressables) needs { K
 }
 
 fn end_tools(s: plasma.Screen, names: Obj, items: Obj, mut p: Pressables) needs { Kit } {
+    let page = std.mem.replace(mut p.waits, [])
     for b in s.tools { let _ = tool(b, false, names, items, mut p) }
     for b in s.primary() { let _ = tool(b, true, names, items, mut p) }
+    p.bar_waits = std.mem.replace(mut p.waits, move page)
 }
 
 /// A choice as a menu that drops down below its title, which is the chosen pick, with no border:
@@ -295,6 +297,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         w.ends = ends
         p.buttons.clear()
         p.named.clear()
+        p.waits.clear()
         let (names, items) = (make(c"NSMutableArray"), make(c"NSMutableDictionary"))
         let ways: Vec<Obj> = []
         // One bar across the window, the same on every screen: Back and Forward by the window's
@@ -336,6 +339,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         w.fixed = p.buttons.len()
         // The toolbar has a loop of its own for the keyboard.
         p.named.clear()
+        p.waits.clear()
         Kit.attach(w.delegate, Kit.sel(c"plasmaNames"), .Some(names), 1)
         Kit.attach(w.delegate, Kit.sel(c"plasmaItems"), .Some(items), 1)
         // AppKit makes toolbars of one name change together, also with one that was just replaced and has
@@ -521,6 +525,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaOldFields"), p.old, 1)
     p.fields = make(c"NSMutableDictionary")
     p.named.clear()
+    p.waits.clear()
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaFields"), .Some(p.fields), 1)
     // The page before only stops being seen now. Taking it apart is left until this one shows: see `clear_old`.
     clear_old(mut w)
@@ -543,13 +548,16 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     Kit.set_subtitle(w.window, str_of(s.subtitle))
     // A list is last and in sight, so what is above it is there at once.
     let lists = s.list_at() is .Some(_)
-    w.built = if lists { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
+    // So is an editor that fills the page, with what comes after it.
+    p.whole = s.filled_at() is .Some(_)
+    let whole = lists || p.whole
+    w.built = if whole { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
     let first = heading(s)
     for v in s.body.slice(0, w.built) { first.push(v.clone()) }
     let body = stack(first, true, 16.0, 20.0, mut p)
-    // Fill: the list takes the room the rest leaves.
-    if lists { Kit.set_distribution(body, 0) }
-    Kit.set_active(w.full, lists)
+    // Fill: the list or the editor takes the room the rest leaves.
+    if whole { Kit.set_distribution(body, 0) }
+    Kit.set_active(w.full, whole)
     Kit.set_auto(body, false)
     Kit.add_view(w.page, body)
     for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { let c = Kit.pin(pair.0, pair.1, 0.0); Kit.set_active(c, true); w.pins.push(c) }
@@ -559,7 +567,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     // Two editors may have one label, or none, which any field answers to: all have to be there.
     while typed_on(p) < s.typed_names().len() && build_next(mut w, s, body, mut p) {}
     if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
-    if lists { Kit.lay_out(w.page) }
+    if whole { Kit.lay_out(w.page) }
     return_list(mut p, w.window)
     if old is .Some(_) { scroll_to(mut w, s, body, y, mut p) }
     if focus is .Some(f) {
@@ -702,7 +710,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let at = s.selected
     // What the toast on screen sends by itself, and when: a date that is kept until then.
     let pending: Option<(plasma.Msg, u64)> = .None
-    w.toast = show_toast(w.pane, .None, s.toast, p.queue)
+    w.toast = show_toast(w.pane, .None, s.toast, below_editor(w, p), p.queue)
     if after_toast(s.toast) is .Some((m, wait)) { pending = .Some((m, deadline(wait))) }
     let clicks = asked_clicks()
     // Where the pages behind and ahead of this one were left.
@@ -720,7 +728,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
     let working = s.work
     let steps = asked_steps()
     let next_step = deadline(STEP)
-    fill_menus(mut w, s)
+    fill_menus(mut w, s, p, q)
     show_sheet(mut w, .None, s.sheet, mut q)
     ask_if_asked(mut w, s)
     // A date picker that is being typed in, whose page waits to be drawn again until it is left.
@@ -762,7 +770,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         // Waiting for something to happen isn't keeping anybody waiting.
         begin_turn(mut pace, lighting)
         // A key or a menu always meets the page that shows; only another press on it doesn't need its menus.
-        if w.menus_late && !(if event is .Some(e) { is_press(e, w.window) } else { clicks.wait() <= 0.0 }) { late_menus(mut w, s) }
+        if w.menus_late && !(if event is .Some(e) { is_press(e, w.window) } else { clicks.wait() <= 0.0 }) { late_menus(mut w, s, p, q) }
         if event is .Some(e) {
             if told_by(e) is .Some(m) { pace.messages += 1; on(mut state, m); changed = true } else {
                 by_key = Kit.event_kind(e) == KEY_DOWN
@@ -922,8 +930,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
             if s.sheet is .Some(_) { leave_screen(mut w, p) }
             if s.sheet != sheet { show_sheet(mut w, sheet, s.sheet, mut q) }
             if narrowed { if w.sheet is .Some(o) { tell_found(o, q) } else { tell_found(w.window, p) } }
+            if drawn && !toast_changed { if w.toast is .Some(t) { lift_toast(t, w.pane, below_editor(w, p)) } }
             if toast_changed {
-                w.toast = show_toast(w.pane, w.toast, s.toast, p.queue)
+                w.toast = show_toast(w.pane, w.toast, s.toast, below_editor(w, p), p.queue)
                 // On screen before its work begins.
                 Kit.display_now(w.window)
                 pending = if after_toast(s.toast) is .Some((m, wait)) { .Some((m, deadline(wait))) } else { .None }
@@ -948,7 +957,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         // A video further down than the page is built isn't drawn yet, and plays on.
         let waits = w.built < s.body.len() || !p.more.is_empty()
         hush_films(mut p, if waits && idle_films(p) { s.films() } else { [] })
-        if w.menus_late && clicks.wait() > 0.0 && !press_waits(app, w.window, Kit.at(mode, 0)) { late_menus(mut w, s) }
+        if w.menus_late && clicks.wait() > 0.0 && !press_waits(app, w.window, Kit.at(mode, 0)) { late_menus(mut w, s, p, q) }
         clear_old(mut w)
         end_turn(mut pace, w.window, p, s.work is .Some(_))
         Kit.pool_pop(pool)

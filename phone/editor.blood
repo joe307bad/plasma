@@ -6,6 +6,8 @@
 namespace plasma.phone
 
 const EDITOR_HEIGHT: f64 = 420.0
+/// The least of one that fills its page, with its tools: a page that has no room for it scrolls.
+const EDITOR_LEAST: f64 = 160.0
 /// How wide the text and its preview have to be together to stand side by side.
 const TWO: f64 = 560.0
 
@@ -82,7 +84,7 @@ fn tool_button(t: plasma.Tool, n: u64, this: Obj) -> Obj needs { Kit } {
     b
 }
 
-fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, p: Pressables) -> Obj needs { Kit } {
+fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, fills: bool, p: Pressables) -> Obj needs { Kit } {
     let places = make(c"NSMutableArray")
     for x in pictures { Kit.push(places, str_of(x.0)); Kit.push(places, str_of(x.1)) }
     // The screen is drawn again around the same editor: its text, its cursor and what can be undone stay.
@@ -100,6 +102,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
             let read = if Kit.attached(view, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == has } else { false }
             if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) != value || read { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) }
         }
+        // One that nobody has typed in since goes on showing what the app has. What was typed and taken back counts as typed.
+        let same = value == has
+        if name != "" && !same && !is_on(e, "touched") && told(Kit.get(e, str_of("text"))) == has { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)); same = true }
+        if same { turn_on(e, "touched", false) }
+        if is_on(e, "fills") != fills { turn_on(e, "fills", fills); set_height(e, fills) }
         known_as(view, label, value, p)
         return thing(e, "outer")
     }
@@ -165,7 +172,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.set_hug(status, 1000.0, 1)
     Kit.set_resist(status, 1000.0, 1)
     let slot = make(c"UIView")
-    Kit.set_active(Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), true)
+    for x in [("height", Kit.exactly(Kit.height(slot), EDITOR_HEIGHT)), ("most", Kit.exactly(Kit.height(slot), 4000.0)), ("least", Kit.at_least(Kit.height(slot), EDITOR_LEAST))] { put_by(e, x.0, x.1) }
+    // As high as it gets, and weaker than what holds the rest together and the page on its screen.
+    Kit.set_priority(thing(e, "most"), 100.0)
+    turn_on(e, "fills", fills)
+    set_height(e, fills)
     Kit.set_auto(body, false)
     Kit.add_view(slot, body)
     edges(body, slot)
@@ -180,6 +191,8 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     let all = Kit.attached(p.screen, Kit.sel(c"plasmaEditors")) ?? make(c"NSMutableArray")
     Kit.push(all, e)
     Kit.attach(p.screen, Kit.sel(c"plasmaEditors"), .Some(all), 1)
+    // The screen has the editor, and so isn't held by it.
+    Kit.attach(e, Kit.sel(c"plasmaScreen"), .Some(p.screen), 0)
     // From now on every change comes back to the app, as a press does.
     Kit.set_delegate(view, p.target)
     look_after(e)
@@ -303,6 +316,36 @@ fn restyle(view: Obj, text: str) needs { Kit } {
     if text == "" { Kit.set_typing(view, attributes(plasma.Look {})) }
 }
 
+/// A button that can be pressed only while an editor of the screen holds another text than `was`.
+fn wait_for(b: Obj, editor: str, was: str, p: Pressables) needs { Kit } {
+    Kit.set_enabled(b, false)
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaWaits")) ?? return
+    for x in [b, str_of(editor), str_of(was)] { Kit.push(all, x) }
+    for e in editors_of(p.screen) { let_wait(e, told(Kit.text(thing(e, "view")))) }
+}
+fn set_height(e: Obj, fills: bool) needs { Kit } {
+    // The one that has to go first: together they can't be met.
+    if fills { Kit.set_active(thing(e, "height"), false) }
+    for c in ["most", "least"] { Kit.set_active(thing(e, c), fills) }
+    if !fills { Kit.set_active(thing(e, "height"), true) }
+}
+/// How far up a toast has to be to leave what is below an editor that fills its page free: over the end of its text, which scrolls.
+fn below_editor(this: Obj) -> f64 needs { Kit } {
+    let e = editor_here(this) ?? return 12.0
+    if !is_on(e, "fills") || is_on(e, "full") { return 12.0 }
+    let c = Kit.attached(e, Kit.sel(c"plasmaScreen")) ?? return 12.0
+    let (body, slot) = (Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return 12.0, thing(e, "slot"))
+    Kit.lay_out(view_of(c))
+    let at = Kit.in_view(slot, Kit.bounds(slot), .Some(body))
+    // And its own line with the count.
+    std.num.max(Kit.bounds(body).height - at.y - at.height, 0.0) + 36.0
+}
+fn let_wait(e: Obj, text: str) needs { Kit } {
+    let all = Kit.attached(Kit.attached(e, Kit.sel(c"plasmaScreen")) ?? return, Kit.sel(c"plasmaWaits")) ?? return
+    let name = told(Kit.get(e, str_of("name")))
+    for i in 0..Kit.count(all) / 3 { if told(.Some(Kit.at(all, i * 3 + 1))) == name { Kit.set_enabled(Kit.at(all, i * 3), told(.Some(Kit.at(all, i * 3 + 2))) != text) } }
+}
+
 /// Makes the editor look like its text, after anything happened to it. Answers whether the text is
 /// another than before.
 fn look_after(e: Obj) -> bool needs { Kit } {
@@ -320,6 +363,7 @@ fn look_after(e: Obj) -> bool needs { Kit } {
     put_by(e, "at", str_of(at))
     if typed || is_on(e, "fresh") { turn_on(e, "busy", true); restyle(view, now.text); turn_on(e, "busy", false) }
     put_by(e, "text", str_of(now.text))
+    if typed { turn_on(e, "touched", true) }
     turn_on(e, "fresh", false)
     let (on, buttons, previewing) = (plasma.acts_on(now), thing(e, "buttons"), is_on(e, "previewing"))
     let alone = previewing || Kit.is_hidden(view)
@@ -331,6 +375,7 @@ fn look_after(e: Obj) -> bool needs { Kit } {
         Kit.set_enabled(b, !alone || t.act == .Preview || t.act == .Side || t.act == .Full || t.act == .Guide)
     }
     count_out(e, now)
+    let_wait(e, now.text)
     if previewing || is_on(e, "side") { render(e, now.text) }
     typed
 }
@@ -342,6 +387,9 @@ fn count_out(e: Obj, now: plasma.Written) needs { Kit } {
 
 /// The `name` of the editor that shows, which says whose text `typed` answers; empty without one.
 pub fn typing(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.get(e, str_of("name"))) } else { "" } }
+
+/// What the app gave that editor when its page was drawn last: what is typed there began as this.
+pub fn given(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.attached(thing(e, "view"), Kit.sel(c"plasmaGiven"))) } else { "" } }
 
 /// Says that the text is kept, with the time, below the editor.
 pub fn autosaved(this: Obj) needs { Kit } {
