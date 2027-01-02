@@ -1,6 +1,7 @@
 // Puts the keyboard in the first text field of the page that shows, for long.robot, and says where the page's scroll
 // view and the keyboard are then. Loaded into the app in a simulator, as nothing outside it can tap. $TYPE_AFTER is how
-// many seconds after the app's start.
+// many seconds after the app's start. With $TYPE_WORDS the field gets them, with the cursor after the first letter, and
+// a second after the page has another field, or after $TYPE_REPORT seconds without one, it says what has the keyboard then.
 #import <UIKit/UIKit.h>
 
 static UIView *find(UIView *v, Class c) {
@@ -32,5 +33,25 @@ __attribute__((constructor)) static void begin(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, after * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         say(@"without", CGRectMake(0, window().bounds.size.height, 0, 0));
         fprintf(stderr, "typing: %s\n", [find(page(), UITextField.class) becomeFirstResponder] ? "a field has the keyboard" : "no field");
+        if (!getenv("TYPE_WORDS")) return;
+        UITextField *f = (id)find(page(), UITextField.class);
+        [f insertText:@(getenv("TYPE_WORDS"))];
+        UITextPosition *p = [f positionFromPosition:f.beginningOfDocument offset:1];
+        f.selectedTextRange = [f textRangeFromPosition:p toPosition:p];
+        // A second after the page has another field, or once TYPE_REPORT seconds are over: how long an app takes to open differs.
+        NSString *hint = f.placeholder;
+        double end = NSDate.timeIntervalSinceReferenceDate + atof(getenv("TYPE_REPORT") ?: "4");
+        static void (^look)(void);
+        void (^report)(void) = ^{
+            UITextField *g = (id)find(page(), UITextField.class);
+            fprintf(stderr, "typing: %s field, hint %s, words %s, keyboard %s, cursor %ld\n", g == f ? "the same" : "another", g.placeholder.UTF8String, g.text.UTF8String, g.isFirstResponder ? "yes" : "no",
+                    (long)[g offsetFromPosition:g.beginningOfDocument toPosition:g.selectedTextRange.start ?: g.beginningOfDocument]);
+        };
+        look = ^{
+            BOOL new = ![((UITextField *)find(page(), UITextField.class)).placeholder isEqual:hint];
+            if (new || NSDate.timeIntervalSinceReferenceDate > end) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), report); return; }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4), dispatch_get_main_queue(), look);
+        };
+        look();
     });
 }

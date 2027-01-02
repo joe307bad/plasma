@@ -6,7 +6,8 @@ const FOLLOW: f64 = 2.0
 
 /// Not a message of the app: scrolls the page to `arg` points from its top.
 const SCROLL: u32 = 0
-/// Nor this: puts the words of PLASMA_TYPE in the page's field. Written as `type`.
+/// Nor this: puts the words of PLASMA_TYPE in the page's field. Written as `type`, with how many of its letters
+/// are there by then, or 0 for all of them.
 const TYPE: u32 = 0xfffffffb
 /// Clicks what is really at a point of the window: `arg` is how far from its left edge, times 10000, plus how
 /// far from its top. Written as `tap`.
@@ -34,6 +35,19 @@ fn asked_clicks() -> Clicks needs { Kit } {
     if out.all.len() > 0 { out.due = std.perf.now_ns() + out.all[0].pause }
     out
 }
+
+/// The first `n` letters of `text`, or with 0 all of it.
+fn first_letters(text: str, n: u64) -> str {
+    if n == 0 { return text.clone() }
+    let (at, left) = (0u64, n)
+    while at < text.len() {
+        // All but the first byte of a letter are from 128 to 191.
+        if text.byte(at) < 128 || text.byte(at) >= 192 { if left == 0 { break }; left -= 1 }
+        at += 1
+    }
+    text[..at].clone()
+}
+test "a test types letter by letter" { assert first_letters("héllo", 2) == "hé" && first_letters("héllo", 0) == "héllo" && first_letters("hé", 9) == "hé" }
 
 /// Clicks the button at a point of the window without the pointer, or nothing if there is none.
 fn tap(window: Obj, arg: u64) needs { Kit } {

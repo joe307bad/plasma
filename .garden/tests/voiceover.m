@@ -4,8 +4,10 @@
 //   tree                  every element: depth, role, title, description, value, actions, where it is, whether it is enabled, and subrole
 //   press NAME            presses the element with this name, or chooses the row that has it in it
 //   set NAME<tab>VALUE    goes to the field with this name and gives it a value
+//   key TEXT              types it where the keyboard is, a letter at a time; `key escape`, `key left` and `key command-f` press those
 //   more NAME, less NAME  turns a slider or a stepper up or down
 //   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
+// Whatever the app has VoiceOver announce is written as `ANNOUNCED ...`.
 //   scroll                the page, a screen down, as VoiceOver does when it goes on
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
@@ -17,6 +19,13 @@ extern bool _AXInterfaceGetIncreaseContrastEnabled(void);
 extern AXError _AXUIElementGetWindow(AXUIElementRef, CGWindowID *);
 static bool more_contrast(void) { const char *is = getenv("PLASMA_CONTRAST"); return is && !strcmp(is, "more"); }
 __attribute__((used, section("__DATA,__interpose"))) static struct { const void *ours, *theirs; } contrast = { (void *)more_contrast, (void *)_AXInterfaceGetIncreaseContrastEnabled };
+
+// What the app asks VoiceOver to say by itself.
+static void announced(id of, NSString *what, NSDictionary *about) {
+  if ([what isEqual:NSAccessibilityAnnouncementRequestedNotification]) fprintf(stderr, "ANNOUNCED %s\n", [[about[NSAccessibilityAnnouncementKey] description] UTF8String]);
+  NSAccessibilityPostNotificationWithUserInfo(of, what, about);
+}
+__attribute__((used, section("__DATA,__interpose"))) static struct { const void *ours, *theirs; } telling = { (void *)announced, (void *)NSAccessibilityPostNotificationWithUserInfo };
 
 static id get(AXUIElementRef e, CFStringRef k) { CFTypeRef v = NULL; AXUIElementCopyAttributeValue(e, k, &v); return CFBridgingRelease(v); }
 static NSString *line(id s) { return s ? [[[s description] stringByReplacingOccurrencesOfString:@"\n" withString:@"|"] stringByReplacingOccurrencesOfString:@"\t" withString:@" "] : @""; }
@@ -93,6 +102,13 @@ static BOOL drag(NSString *from, NSString *to) {
   }
   return YES;
 }
+// As real keys come, through the app's own queue: to its window, which is behind all others, and not to whoever works here.
+static void key(NSString *letters, unsigned short code, NSEventModifierFlags flags) {
+  NSWindow *w = nil; for (NSWindow *x in NSApp.windows) if (x.toolbar) w = x;
+  for (NSEventType t = NSEventTypeKeyDown; t <= NSEventTypeKeyUp; t++)
+    [NSApp postEvent:[NSEvent keyEventWithType:t location:NSZeroPoint modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil
+                                    characters:letters charactersIgnoringModifiers:letters isARepeat:NO keyCode:code] atStart:NO];
+}
 static BOOL obey(NSString *what, NSString *name, NSString *value) {
   if ([what isEqual:@"tree"]) { tree(); return YES; }
   if ([what isEqual:@"scroll"]) {
@@ -110,6 +126,13 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
     return went == kAXErrorSuccess;
   }
   if ([what isEqual:@"drag"]) return drag(name, value);
+  if ([what isEqual:@"key"]) {
+    if ([name isEqual:@"escape"]) key(@"\x1b", 53, 0);
+    else if ([name isEqual:@"left"]) key([NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey], 123, NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
+    else if ([name isEqual:@"command-f"]) { NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:0 context:nil characters:@"f" charactersIgnoringModifiers:@"f" isARepeat:NO keyCode:3]; return [NSApp.mainMenu performKeyEquivalent:e]; }
+    else for (NSUInteger i = 0; i < name.length; i++) key([name substringWithRange:NSMakeRange(i, 1)], 0, 0);
+    return YES;
+  }
   if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
   if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
   if ([what isEqual:@"more"]) return act(name, @"AXIncrement");

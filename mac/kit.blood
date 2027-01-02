@@ -395,6 +395,8 @@ pub extern service Kit {
     @objc("scrollRowToVisible:") fn scroll_row(t: Obj, row: i64)
     @objc("reflectScrolledClipView:") fn scrolled(s: Obj, clip: Obj)
     @objc("currentEditor") fn editor_of(f: Obj) -> Option<Obj>
+    @objc("setAccessibilityHelp:") fn set_help(v: Obj, text: Obj)
+    fn post_spoken(of: Obj, what: Obj, about: Obj) = "NSAccessibilityPostNotificationWithUserInfo"
     @objc("firstResponder") fn first_responder(w: Obj) -> Option<Obj>
     @objc("makeFirstResponder:") fn focus(w: Obj, v: Obj) -> bool
     @objc("isEqual:") fn same(a: Obj, b: Obj) -> bool

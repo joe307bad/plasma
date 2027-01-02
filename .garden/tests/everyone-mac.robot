@@ -71,6 +71,24 @@ Fields say what they are to VoiceOver on a Mac
     Fields Say What They Are    Name    Email
     Keep A Picture    fields
 
+Keys typed in a line of links' small field narrow what is below it on a Mac
+    [Documentation]    Real keys, a letter at a time, in the window's own queue. Command-F leads to the field, each letter draws the page again, the
+    ...                cursor stays in the middle of a word, and Escape brings everything back. VoiceOver is told how much was found.
+    [Tags]    case:plasma/production/filter
+    Open The Tour
+    VoiceOver Goes To    Table
+    Keys Are Pressed    command-f
+    Keys Are Pressed    draw it on a    left    left    left    left    left
+    VoiceOver Says    draw it on a    Draw it on a Mac    Draw it on an iPhone
+    VoiceOver Does Not Say    Write the screen
+    Keep A Picture    find
+    Keys Are Pressed    x
+    VoiceOver Says    draw itx on a
+    VoiceOver Does Not Say    Draw it on a Mac    Draw it on an iPhone
+    Keys Are Pressed    escape
+    VoiceOver Says    Write the screen    Draw it on a Mac    Draw it on an iPhone
+    VoiceOver Was Told    2 found    0 found
+
 Text is easy to read on a Mac, light and dark
     [Documentation]    Measured in pictures of the window: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast

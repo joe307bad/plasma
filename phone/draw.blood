@@ -325,8 +325,32 @@ fn outline(d: Obj, all: Obj, side: f64, still: bool, form: plasma.Form, tone: Ob
 
 /// One line of words to press, as on a Mac, that slides sideways when it is wider than the screen. Drawn again it stays
 /// where it was slid to: see `slid`.
-fn links(label: str, items: Vec<plasma.Toggle>, p: Pressables) -> Obj needs { Kit } {
+fn links(label: str, items: Vec<plasma.Toggle>, find: Option<plasma.Find>, p: Pressables) -> Obj needs { Kit } {
     let row = line(false, 4.0)
+    if find is .Some(f) {
+        // First, where it is in sight before the line is scrolled.
+        let box = make(c"UISearchTextField")
+        Kit.set_font(box, Kit.font(class(c"UIFont"), style_name(.Callout)))
+        Kit.set_scales(box, true)
+        hint_in(box, f.label)
+        Kit.set_capitals(box, 0)
+        Kit.set_correction(box, 1)
+        // Its button to clear it stays while there is something to clear.
+        Kit.set_clears(box, 3)
+        typable(box, f.label, f.value, p)
+        Kit.set_about(box, str_of(f.reads))
+        Kit.attach(box, Kit.sel(c"plasmaReads"), .Some(str_of(f.reads)), 1)
+        note_press(box, f.message, p)
+        Kit.on_press(box, p.target, Kit.sel(c"plasmaPress:"), 131072)
+        // Return puts the keyboard away. It changes nothing: drawn again meanwhile, the page would bring the keyboard back.
+        Kit.on_press(box, p.target, Kit.sel(c"plasmaClose:"), 524288)
+        Kit.set_active(Kit.at_least(Kit.height(box), SMALLEST_TAP), true)
+        // By itself it is half as wide again, and leaves little of the line in sight. Large text needs its room.
+        Kit.set_active(if is_large() { Kit.at_least(Kit.width(box), FIND) } else { Kit.exactly(Kit.width(box), FIND) }, true)
+        Kit.set_resist(box, 1000.0, 0)
+        Kit.add_arranged(row, box)
+        Kit.set_space_after(row, 8.0, box)
+    }
     let chosen: Option<Obj> = .None
     for i in 0..items.len() {
         let t = items[i]
@@ -378,6 +402,8 @@ fn links(label: str, items: Vec<plasma.Toggle>, p: Pressables) -> Obj needs { Ki
     Kit.push(slides, one)
     scroll
 }
+/// How wide the field in a line of links is.
+const FIND: f64 = 216.0
 /// What the line of a page's parts is called. The one that is open is always in sight there.
 const PARTS: str = "Parts"
 
@@ -813,7 +839,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             // More of them are a line of links, as a sort and filters are.
             let (all, open): (Obj, Vec<plasma.Toggle>) = (line(true, 12.0), [])
             for i in 0..items.len() { open.push(plasma.Toggle { title: items[i].title.clone(), on: i == chosen, message: items[i].message }) }
-            Kit.add_arranged(all, links(own(PARTS), open, p))
+            Kit.add_arranged(all, links(own(PARTS), open, .None, p))
             for v in body { Kit.add_arranged(all, draw(v, p)) }
             all
         }
@@ -871,7 +897,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
             setting(label, s, .None)
         }
-        .Links { label, items } => links(label, items, p)
+        .Links { label, items, find } => links(label, items, find, p)
         .Fold { title, note, open, message, items } => {
             let outer = line(true, 8.0)
             let look = Kit.plain(class(c"UIButtonConfiguration"))

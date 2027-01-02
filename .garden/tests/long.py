@@ -1,14 +1,30 @@
 """Long pages of an iPhone app, in bench/long, for long.robot. The same app is built with Plasma 0.0.16 too, to compare."""
-import os, re, shutil, statistics
+import os, re, shutil, statistics, struct, time
 
 from robot.api.deco import keyword, library
 
-from device import ROOT, TARGET, Phone, helper, run, until
+from device import ROOT, SHOTS, TARGET, Phone, helper, run, until
 
 BEFORE = 'v0.0.16'
-READ, TYPE, TEXT, LIST = 1, 2, 3, 4  # bench/long/main.blood
+READ, TYPE, TEXT, LIST, ASK, AGAIN = 1, 2, 3, 4, 5, 6  # bench/long/main.blood
 TURNS, OPENINGS = 4, 16
 NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
+
+GREY = 50  # of 255
+CLOCK = 170  # as many lines of points at the top of a picture have the time in them
+
+
+def points(picture):
+    """How wide and high a picture is, and each of its lines of points from the top."""
+    flat = picture[:-3] + 'bmp'
+    run('sips', '-s', 'format', 'bmp', picture, '--out', flat)
+    with open(flat, 'rb') as f:
+        b = f.read()
+    os.remove(flat)
+    start, (wide, high), deep = struct.unpack_from('<I', b, 10)[0], struct.unpack_from('<ii', b, 18), struct.unpack_from('<H', b, 28)[0]
+    line = (wide * deep + 31) // 32 * 4
+    rows = [b[start + y * line:start + (y + 1) * line] for y in range(abs(high))]
+    return wide, abs(high), rows if high < 0 else rows[::-1]
 
 
 @library(scope='SUITE')
@@ -30,6 +46,11 @@ class long:
 
     def _build(self, root, bundle):
         run('sh', 'phone/bundle.sh', 'long.phone', 'long_main', 'Long', bundle, '1.0', '1', 'sim', 'target/long', 'examples/tour/icon.png', cwd=root)
+
+    def _needs_before(self):
+        if not self.before:
+            self._build_before()
+            self.before = True
 
     def _build_before(self):
         old = os.path.join(TARGET, 'before')
@@ -55,9 +76,7 @@ class long:
 
     @keyword
     def pages_open_sooner_than_before(self, kind='read'):
-        if not self.before:
-            self._build_before()
-            self.before = True
+        self._needs_before()
         # The first page after a start is slower in both, as UIKit makes what it keeps; it is one of the presses but isn't counted.
         clicks = ', '.join('600 %d %d, 600 0 0' % (TEXT if kind == 'text' else READ, i) for i in range(OPENINGS + 1))
         took = {(b, what): [] for b in (THEN, NOW) for what in ('opens', 'Back')}
@@ -100,7 +119,41 @@ class long:
     @keyword
     def a_card_above_a_list_is_whole(self):
         self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % LIST)
-        self.phone.shows('iphone-long-list', 'Detail 1', 'Detail 8', 'Plant 1')
+        self.phone.shows('iphone-long-list', 'Details', 'Detail 1', 'Detail 8', 'Plant 1')
+
+    @keyword
+    def its_title_is_whole_at_every_size_and_from_the_right(self):
+        """The table's corners once cut off its first letter, and from the right they would cut the last."""
+        try:
+            for size in ('extra-small', 'large', 'accessibility-extra-extra-extra-large'):
+                run('xcrun', 'simctl', 'ui', self.phone.id, 'content_size', size)
+                for way, more in (('left', []), ('right', ['-AppleTextDirection', 'YES', '-NSForceRightToLeftWritingDirection', 'YES'])):
+                    self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % LIST, *more)
+                    name = 'iphone-long-list-%s-%s' % (way, 'largest' if 'accessibility' in size else size)
+                    self.phone.shows(name, 'Details', 'Detail 1')
+                    time.sleep(1)  # the page has slid in by then
+                    self.phone.shows(name, 'Details', 'Detail 1')
+        finally:
+            run('xcrun', 'simctl', 'ui', self.phone.id, 'content_size', 'large')
+
+    @keyword
+    def a_page_without_a_list_is_drawn_as_before(self):
+        """Everything under the clock stands where it stood with the older Plasma. Notes are a darker grey since then, which is less
+        than GREY (and the hint in a field is darker still, so that page isn't here); whatever moved by a point, or is cut off, differs by more."""
+        self._needs_before()
+        for kind, name, sees in ((READ, 'read', 'To Read'), (TEXT, 'text', 'Step 1')):
+            drawn = []
+            for bundle, when in ((THEN, 'before'), (NOW, 'now')):
+                picture = 'iphone-long-same-%s-%s' % (name, when)
+                self.phone.start(bundle, '-PlasmaClicks', '1000 %d 1' % kind)
+                self.phone.shows(picture, sees)
+                time.sleep(1)  # the page has slid in by then
+                self.phone.shows(picture, sees)
+                drawn.append(points(os.path.join(SHOTS, picture + '.png')))
+            (wide, high, then), (w, h, now) = drawn
+            assert (wide, high) == (w, h)
+            other = [y for y in range(CLOCK, high) if then[y] != now[y] and max(abs(a - b) for a, b in zip(then[y], now[y])) > GREY]
+            assert not other, '%s: %d of %d lines of points differ, from %d to %d' % (name, len(other), high, other[0], other[-1])
 
     @keyword
     def what_is_typed_stays_above_the_keyboard(self):
@@ -114,6 +167,16 @@ class long:
             if kind == TYPE:
                 assert ends[1][0] == ends[1][1] < ends[1][2], 'the page goes on under the keyboard: %s' % (ends,)
             self.phone.shows('iphone-long-%s' % ('keyboard' if kind == TYPE else 'whole'), name)
+
+    @keyword
+    def typing_goes_on_above_a_list(self):
+        self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1, 6000 %d 0' % (ASK, AGAIN), helper=helper('typing.m', True), TYPE_AFTER='4', TYPE_WORDS='fern', TYPE_REPORT='20')
+        self.phone.says('cursor')
+        said = [l for l in self.phone.said().splitlines() if 'cursor' in l][-1]
+        print(said)
+        assert 'another field, hint Something else' in said, 'the page was not drawn again: ' + self.phone.said()
+        assert 'words fern, keyboard yes, cursor 1' in said, 'typing ended when the page was drawn again: ' + said
+        self.phone.shows('iphone-long-ask', 'To Ask')
 
     @keyword
     def each_page_appears_once_to_uikit(self):

@@ -194,6 +194,7 @@ pub extern service Kit {
     @objc("showColumn:") fn show_column(s: Obj, column: i64)
     @objc("sidebarCellConfiguration") fn sidebar_content(c: Obj) -> Obj
     @objc("listSidebarCellConfiguration") fn sidebar_backing(c: Obj) -> Obj
+    @objc("clearConfiguration") fn no_backing(c: Obj) -> Obj
     @objc("setBackgroundConfiguration:") fn set_cell_backing(c: Obj, b: Obj)
     @objc("setSeparatorStyle:") fn set_lines_between(t: Obj, style: i64)
     @objc("clearColor") fn color_clear(c: Obj) -> Obj
@@ -439,7 +440,16 @@ pub extern service Kit {
     @objc("setSelectedRange:") fn select_text(t: Obj, move at: Stretch)
     @objc("scrollRangeToVisible:") fn reveal(t: Obj, move at: Stretch)
     @objc("markedTextRange") fn composing(t: Obj) -> Option<Obj>
+    @objc("unmarkText") fn end_composing(t: Obj)
     @objc("beginningOfDocument") fn first_place(t: Obj) -> Obj
+    @objc("offsetFromPosition:toPosition:") fn letters_between(t: Obj, a: Obj, z: Obj) -> i64
+    @objc("selectedTextRange") fn chosen_text(t: Obj) -> Option<Obj>
+    @objc("setSelectedTextRange:") fn choose_text(t: Obj, r: Obj)
+    @objc("start") fn start_of(r: Obj) -> Obj
+    @objc("setClearButtonMode:") fn set_clears(f: Obj, when: i64)
+    @objc("setAccessibilityHint:") fn set_about(v: Obj, text: Obj)
+    @objc("sendActionsForControlEvents:") fn send_actions(c: Obj, which: u64)
+    fn post_spoken(what: u32, about: Obj) = "UIAccessibilityPostNotification"
     @objc("positionFromPosition:offset:") fn place(t: Obj, from: Obj, by: i64) -> Option<Obj>
     @objc("textRangeFromPosition:toPosition:") fn span(t: Obj, a: Obj, z: Obj) -> Option<Obj>
     @objc("replaceRange:withText:") fn replace(t: Obj, r: Obj, with: Obj)
@@ -491,6 +501,7 @@ pub extern service Kit {
 
     @c_symbol("plasma_phone_list_parts") fn list_parts_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
     @c_symbol("plasma_phone_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> i64>
+    @c_symbol("plasma_phone_list_head") fn list_head_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>
     @c_symbol("plasma_phone_list_title") fn list_title_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>
     @c_symbol("plasma_phone_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj) -> Obj>
     @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
@@ -505,7 +516,6 @@ pub extern service Kit {
     @objc("reloadData") fn reload(t: Obj)
     @objc("dataSource") fn source_of(t: Obj) -> Obj
     @objc("setKeyboardDismissMode:") fn set_keyboard_away(s: Obj, how: i64)
-    @objc("setSelectionStyle:") fn set_choosing(c: Obj, style: i64)
     @objc("initWithSearchResultsController:") fn init_search(s: Obj, results: Option<Obj>) -> Obj
     @objc("setObscuresBackgroundDuringPresentation:") fn set_dims(s: Obj, yes: bool)
     @objc("setSearchResultsUpdater:") fn set_hears(s: Obj, who: Obj)

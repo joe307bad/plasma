@@ -10,7 +10,7 @@ const BACK: u32 = 0
 const SCROLL: u32 = 0xfffffffc
 /// The same as a finger does it, with only the lines that are there by then. Written as `drag`.
 const DRAG: u32 = 0xfffffffa
-/// And typing the words of -PlasmaType in the page's field. Written as `type`.
+/// And typing the words of -PlasmaType in the page's field. Written as `type`, with how many of its letters are there by then, or 0 for all.
 const TYPE: u32 = 0xfffffffb
 
 /// Neither is this a message of the app: the video with number `arg` of the page is to play. Written as `play`.
@@ -54,7 +54,7 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
         soon(this, plasma.Msg { kind: CLICKED, arg: m.arg })
         if press.kind == SCROLL { scroll_now(this, press.arg.to_f64()); return .None }
         if press.kind == DRAG { if body_now(this) is .Some(b) { if Kit.is_kind(b, class(c"UIScrollView")) { Kit.lay_out(b); Kit.scroll_to(b, Size { width: 0.0, height: reach(b, press.arg.to_f64()) - Kit.room(b).top }) } }; return .None }
-        if press.kind == TYPE { fill_field(this); return .None }
+        if press.kind == TYPE { fill_field(this, press.arg); return .None }
         if press.kind == PLAY { play_film(this, press.arg); return .None }
         if press.kind != BACK { return .Some(press) }
         let _ = Kit.go_back(Kit.attached(this, Kit.sel(c"plasmaNavigation")) ?? return .None, true)

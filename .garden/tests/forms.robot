@@ -177,6 +177,34 @@ Sheets and alerts ask for what's needed
     ${cleared}=    Use The Tour    form    clear-answered    type Title=Launch party; choose Actions/Clear; answer
     Should Match Regexp    ${cleared}    (?m)^typed Title: $
 
+A small field in a line of links narrows what is below it while somebody types
+    [Documentation]    Letter by letter, as somebody types. The cursor stays in it, where it was, each time the page is drawn again; the
+    ...                other choices in the line count too; and with the field empty everything is back.
+    [Tags]    case:plasma/production/filter
+    ${typing}=    Said File    find-typing
+    ${filtered}=    Said File    find-filtered
+    ${none}=    Said File    find-none
+    ${steps}=    Catenate    SEPARATOR=;${SPACE}
+    ...    choose Actions/Find Tasks    type Find Tasks=DRAW    say ${typing}
+    ...    type Find Tasks=Draw iPh    say ${none}    type Find Tasks=iPh    say ${filtered}
+    ...    choose Actions/Show/Done    type Find Tasks=it    choose Actions/Show/All
+    ${said}=    Use The Tour    table    find-tasks    ${steps}
+    ${typing}=    Get File    ${typing}
+    Should Contain    ${typing}    keyboard: Find Tasks
+    Should Contain    ${typing}    title: Draw it on a Mac
+    Should Contain    ${typing}    title: Draw it on an iPhone
+    Should Not Contain    ${typing}    title: Write the screen
+    Should Contain    ${typing}    reads: 2 found
+    ${none}=    Get File    ${none}
+    Should Contain    ${none}    reads: 0 found
+    ${filtered}=    Get File    ${filtered}
+    Should Contain    ${filtered}    keyboard: Find Tasks
+    Should Contain    ${filtered}    title: Draw it on an iPhone
+    Should Not Contain    ${filtered}    title: Draw it on a Mac
+    # "Write the screen" has it too.
+    Should Contain    ${said}    reads: 3 found
+    Should Contain    ${said}    typed Find Tasks: it
+
 Everything on a Mac has a menu item or a key
     [Documentation]    Plasma's tests check that every kind of control has a menu item. Here the menu bar of
     ...                each screen has one for its controls, and choosing them does what the controls do. Two of Plasma's own

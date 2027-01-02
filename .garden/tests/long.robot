@@ -30,10 +30,23 @@ A card with many lines above a list shows all of them
     [Tags]    case:plasma/production/pages-phone
     A Card Above A List Is Whole
 
+The title of a card above a list is whole, at every text size and from the right
+    [Tags]    case:plasma/production/title-above-list    AC-1
+    Its Title Is Whole At Every Size And From The Right
+
+On pages without a list, everything stands where it did with Plasma 0.0.16
+    [Tags]    case:plasma/production/title-above-list    AC-2
+    A Page Without A List Is Drawn As Before
+
 A page with something to type in ends where the keyboard begins
     [Documentation]    One without fills the screen.
     [Tags]    case:plasma/production/pages-phone
     What Is Typed Stays Above The Keyboard
+
+Somebody types on in a field above a list while the page is drawn again
+    [Documentation]    The keyboard, the words and the cursor stay, as on a page without a list.
+    [Tags]    case:plasma/production/filter
+    Typing Goes On Above A List
 
 UIKit takes each page to appear once
     [Documentation]    A page is laid out before UIKit shows it. If that counts as appearing, UIKit says that its calls are

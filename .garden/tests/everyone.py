@@ -7,7 +7,7 @@ from collections import namedtuple
 from robot.api import logger
 from robot.api.deco import keyword, library
 
-from device import HERE, SHOTS, TARGET, Mac, Phone, run, until
+from device import HERE, SHOTS, TARGET, Mac, Phone, helper, run, until
 
 BUNDLE = 'com.joebad.plasmatour'
 ARABIC = ['-AppleLanguages', '(ar)', '-AppleTextDirection', 'YES']  # as System Settings has it once Arabic is chosen
@@ -73,7 +73,8 @@ class OnMac:
         self.app.p.stdin.flush()
         until('an answer to ' + what, lambda: self.app.said().count('\nEND ') > n, 20)
         said = self.app.said()
-        return said[said.rindex('BEGIN '):]
+        # Without what the app says by itself right after it.
+        return re.match(r'(?s).*?\nEND[^\n]*', said[said.rindex('BEGIN '):]).group(0)
 
     def tree(self):
         out = []
@@ -135,7 +136,9 @@ class OnIPhone:
 
     def tree(self):
         out = []
-        for l in self.reader.ask('tree').split('\n'):
+        said = self.reader.ask('tree')
+        assert said != 'no', 'the app is gone, or shows nothing: %s' % self.phone.said()[-600:]
+        for l in said.split('\n'):
             depth, kind, name, value, hint, chosen, at, on = l.split('\t')
             out.append(One(int(depth), kind, name, value, hint, box(at), on == '1', chosen))
         return out
@@ -422,6 +425,17 @@ class everyone:
         time.sleep(0.2)
 
     @keyword
+    def a_press_while_a_letter_is_put_together_keeps_both(self, letter, button, shows, without):
+        """Half a letter in the filter field of the tour's tasks, then `button`: the page is drawn again for it, the letter stays
+        as it stood, and the tasks are narrowed by it."""
+        self.phone.start(BUNDLE, '-PlasmaOpen', 'table', helper=helper('letter.m', True), LETTER=letter, PRESS=button)
+        self.phone.says('letter: after')
+        said = [l for l in self.phone.said().splitlines() if l.startswith('letter: ')]
+        print(said)
+        assert said == ['letter: before, words %s, put together yes, keyboard yes' % letter, 'letter: after, words %s, put together no, keyboard yes' % letter], said
+        self.phone.shows('everyone-iphone-letter', shows, without=[without])
+
+    @keyword
     def voiceover_says(self, *all):
         all, seen = self._called(all), []
 
@@ -432,6 +446,24 @@ class everyone:
             until('words', there, 10)
         except AssertionError:
             raise AssertionError('VoiceOver never says all of %s. It says %s' % (all, seen))
+
+    @keyword
+    def keys_are_pressed(self, *keys):
+        """On a Mac: each is typed, or is the name of a key."""
+        for k in keys:
+            assert self.app.ask('key ' + k).rstrip().endswith('yes'), 'no %s' % k
+
+    @keyword
+    def voiceover_was_told(self, *all):
+        """What the app had VoiceOver say by itself."""
+        said = re.findall(r'^ANNOUNCED (.*)$', self.app.app.said(), re.M)
+        assert all and not set(all) - set(said), 'VoiceOver was told %s' % said
+
+    @keyword
+    def voiceover_does_not_say(self, *all):
+        said = [t for e in self.app.tree() for t in (e.name, e.value) if t]
+        found = [w for w in self._called(all) if any(w in t for t in said)]
+        assert not found, 'VoiceOver says %s' % found
 
     @keyword
     def fields_say_what_they_are(self, *names):

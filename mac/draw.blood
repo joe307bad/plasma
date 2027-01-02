@@ -6,7 +6,9 @@ namespace plasma.mac
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
 /// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false }
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false, finds: Vec<Finder> = [], found: Vec<Finder> = [] }
+/// A field that narrows the page while somebody types: what it held when the app last heard of it.
+struct Finder { label: str, box: Obj, had: str, message: plasma.Msg, reads: str }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -130,6 +132,33 @@ fn known_as(box: Obj, label: str, value: str, mut p: Pressables) needs { Kit } {
     // Under no name, the last one: what `typed` reads.
     Kit.put(p.fields, box, str_of(""))
     p.named.push(Named { name: label.clone(), control: box })
+}
+
+/// The message of a field in a line of links that holds other words now. Not while a letter is still being put
+/// together, as in Japanese or after an accent: drawn again, the page would end that.
+fn watch_finds(mut p: Pressables) -> Option<plasma.Msg> needs { Kit } {
+    for i in 0..p.finds.len() {
+        let box = p.finds[i].box
+        let text = text_in(box)
+        if text == p.finds[i].had { continue }
+        if Kit.editor_of(box) is .Some(e) { if Kit.composing(e) { continue } }
+        p.finds[i].had = text
+        return .Some(p.finds[i].message)
+    }
+    .None
+}
+/// Whether a letter is being put together in one of them, as in Japanese. Drawn again, the page would end it.
+fn composes(p: Pressables) -> bool needs { Kit } {
+    for f in p.finds { if Kit.editor_of(f.box) is .Some(e) { if Kit.composing(e) { return true } } }
+    false
+}
+/// VoiceOver says how much was found.
+fn tell_found(window: Obj, p: Pressables) needs { Kit } {
+    for f in p.finds { if f.reads != "" {
+        let about = make(c"NSMutableDictionary")
+        Kit.put(about, str_of(f.reads), str_of("AXAnnouncementKey"))
+        Kit.post_spoken(window, str_of("AXAnnouncementRequested"), about)
+    } }
 }
 
 /// A day as AppKit has it: the start of it in universal time, which the date picker is set to.
@@ -354,6 +383,9 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     s
 }
 
+/// How wide the field in a line of links is, and how narrow it gets where the window leaves it no more.
+const FIND: f64 = 190.0
+const LEAST_FIND: f64 = 90.0
 /// How high a chosen link's pill is.
 const PILL: f64 = 24.0
 
@@ -599,7 +631,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.put(p.fields, d, str_of(label))
             setting(label, d, .None)
         }
-        .Links { label, items } => {
+        .Links { label, items, find } => {
             let row = make(c"NSStackView")
             Kit.set_way(row, 0)
             Kit.set_alignment(row, 10)
@@ -638,6 +670,23 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             let gap = make(c"NSView")
             Kit.set_hug(gap, 1.0, 0)
             Kit.add_arranged(row, gap)
+            if find is .Some(f) {
+                let box = make(c"NSSearchField")
+                hint_in(box, f.label)
+                typable(box, f.label, f.value, mut p)
+                if f.reads != "" { Kit.set_help(box, str_of(f.reads)) }
+                // Less than the window's own size weighs, so the line never makes a window wider.
+                let wide = Kit.exactly(Kit.width(box), FIND)
+                Kit.set_priority(wide, 490.0)
+                Kit.set_active(wide, true)
+                Kit.set_active(Kit.at_least(Kit.width(box), LEAST_FIND), true)
+                Kit.set_resist(box, 1.0, 0)
+                // What the app last heard of, which a letter that was being put together when the page was drawn again isn't yet.
+                let had = text_in(box)
+                if p.old is .Some(_) { for o in p.found { if o.label == f.label { had = o.had.clone(); break } } }
+                p.finds.push(Finder { label: f.label.clone(), box, had, message: f.message, reads: f.reads.clone() })
+                Kit.add_arranged(row, box)
+            }
             row
         }
         .Fold { title, note, open, message, items } => {

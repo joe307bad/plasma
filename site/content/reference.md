@@ -107,7 +107,7 @@ pub enum View {
     Date { label: str, value: Day, message: Msg, least: Option<Day> = .None, most: Option<Day> = .None }
     Slider { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
     Stepper { label: str, value: u64, least: u64, most: u64, reads: str, message: Msg }
-    Links { label: str, items: Vec<Toggle> }
+    Links { label: str, items: Vec<Toggle>, find: Option<Find> = .None }
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
     List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
     Drawing { shapes: Vec<Shape>, spoken: Spoken, limits: Vec<Limit> = [] }

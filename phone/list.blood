@@ -6,7 +6,7 @@ namespace plasma.phone
 const NOTED: i64 = 3
 
 /// Shows a screen that ends in a list: the table is the page, so only the lines in sight exist, and
-/// what is above the list is its first cell. The same table stays while the screen is drawn again, so
+/// what is above the list is its first part's header. The same table stays while the screen is drawn again, so
 /// it stays where it was scrolled to, with what was searched for.
 fn fill_list(this: Obj, c: Obj, s: plasma.Screen, at: u64, p: Pressables) needs { Kit } {
     let .List { label, hint, items, chosen } = s.body[at] else { return }
@@ -25,6 +25,9 @@ fn fill_list(this: Obj, c: Obj, s: plasma.Screen, at: u64, p: Pressables) needs 
     let around = own_with("%1 of %2", "%1", all).split("%1")
     let texts: Vec<(std.ffi.CStr, Obj)> = [(c"plasmaTitles", titles), (c"plasmaNotes", notes), (c"plasmaLines", messages), (c"plasmaAll", str_of(all)), (c"plasmaFrom", str_of(around[0])), (c"plasmaOf", str_of(if around.len() > 1 { around[1] } else { "" }))]
     for (key, value) in texts { Kit.attach(table, Kit.sel(key), .Some(value), 1) }
+    // A table that is loaded again keeps the header in which somebody types, whatever it is given. Without what is in it,
+    // that one lets go of the keyboard, which the new field takes: see `type_on`.
+    if Kit.attached(table, Kit.sel(c"plasmaHead")) is .Some(old) { if Kit.attached(old, Kit.sel(c"plasmaColumn")) is .Some(column) { Kit.remove_view(column) } }
     Kit.attach(table, Kit.sel(c"plasmaHead"), head, 1)
     // `this` hears what is chosen. It outlives the table, so it isn't kept.
     Kit.attach(table, Kit.sel(c"plasmaTarget"), .Some(this), 0)
@@ -45,19 +48,22 @@ fn find_all(table: Obj, n: u64) needs { Kit } {
     Kit.reload(table)
 }
 
-/// What is above the list, in a cell of its own without a card behind it.
+/// What is above the list: the header of a part without rows. A cell would have a card's round corners here, which cut off
+/// the first letter of a title.
 fn above(views: Vec<plasma.View>, p: Pressables) -> Obj needs { Kit } {
-    let cell = make(c"UITableViewCell")
-    Kit.set_background(cell, Kit.color_clear(class(c"UIColor")))
-    // It isn't pressed; what is in it is.
-    Kit.set_choosing(cell, 0)
+    let head = make(c"UITableViewHeaderFooterView")
+    Kit.set_cell_backing(head, Kit.no_backing(class(c"UIBackgroundConfiguration")))
     let column = line(true, 20.0)
+    // As far from the bar as on a page without a list.
+    Kit.set_margins(column, Insets { top: 16.0, leading: 0.0, bottom: 0.0, trailing: 0.0 })
+    Kit.use_margins(column, true)
     for v in views { Kit.add_arranged(column, draw(v, p)) }
     Kit.set_auto(column, false)
-    let inside = Kit.cell_view(cell)
+    let inside = Kit.cell_view(head)
     Kit.add_view(inside, column)
     edges(column, inside)
-    cell
+    Kit.attach(head, Kit.sel(c"plasmaColumn"), .Some(column), 1)
+    head
 }
 
 fn new_list(c: Obj, page: Obj, label: str, hint: str) -> Obj needs { Kit } {
@@ -105,12 +111,16 @@ fn search_for(this: Obj, text: Obj) needs { Kit } {
 fn lines_part(table: Obj) -> i64 needs { Calls } { if Calls.attached(table, Calls.sel(c"plasmaHead")) is .Some(_) { 1 } else { 0 } }
 @c_fn("plasma_phone_list_parts") pub fn list_parts(_this: Obj, _cmd: Sel, table: Obj) -> i64 needs { Calls } { lines_part(table) + 1 }
 @c_fn("plasma_phone_list_count") pub fn list_count(_this: Obj, _cmd: Sel, table: Obj, part: i64) -> i64 needs { Calls } {
-    if part != lines_part(table) { return 1 }
+    if part != lines_part(table) { return 0 }
     match Calls.attached(table, Calls.sel(c"plasmaFound")) { .Some(f) => Calls.count(f).to_i64(), .None => 0 }
 }
 /// How many lines there are, over them.
 @c_fn("plasma_phone_list_title") pub fn list_title(_this: Obj, _cmd: Sel, table: Obj, part: i64) -> Option<Obj> needs { Calls } {
     if part == lines_part(table) { Calls.attached(table, Calls.sel(c"plasmaCount")) } else { .None }
+}
+/// What is above the list, over its own part. The other part has its title.
+@c_fn("plasma_phone_list_head") pub fn list_head(_this: Obj, _cmd: Sel, table: Obj, part: i64) -> Option<Obj> needs { Calls } {
+    if part == lines_part(table) { .None } else { Calls.attached(table, Calls.sel(c"plasmaHead")) }
 }
 /// Which line a row is.
 fn line_of(table: Obj, path: Obj) -> Option<u64> needs { Calls } {
@@ -120,7 +130,7 @@ fn line_of(table: Obj, path: Obj) -> Option<u64> needs { Calls } {
     .Some(Calls.value(Calls.at(found, row.to_u64())))
 }
 @c_fn("plasma_phone_list_cell") pub fn list_cell(_this: Obj, _cmd: Sel, table: Obj, path: Obj) -> Obj needs { Calls } {
-    let i = line_of(table, path) ?? return Calls.attached(table, Calls.sel(c"plasmaHead")) ?? blank_cell()
+    let i = line_of(table, path) ?? return blank_cell()
     let titles = Calls.attached(table, Calls.sel(c"plasmaTitles")) ?? return blank_cell()
     let notes = Calls.attached(table, Calls.sel(c"plasmaNotes")) ?? return blank_cell()
     if i >= Calls.count(titles) { return blank_cell() }
@@ -170,6 +180,7 @@ fn define_list() needs { Kit } {
         let _ = Kit.add_parts(l, Kit.sel(c"numberOfSectionsInTableView:"), Kit.list_parts_cb(), c"q@:@")
         let _ = Kit.add_count(l, Kit.sel(c"tableView:numberOfRowsInSection:"), Kit.list_count_cb(), c"q@:@q")
         let _ = Kit.add_title(l, Kit.sel(c"tableView:titleForHeaderInSection:"), Kit.list_title_cb(), c"@@:@q")
+        let _ = Kit.add_title(l, Kit.sel(c"tableView:viewForHeaderInSection:"), Kit.list_head_cb(), c"@@:@q")
         let _ = Kit.add_cell(l, Kit.sel(c"tableView:cellForRowAtIndexPath:"), Kit.list_cell_cb(), c"@@:@@")
         let _ = Kit.add_choose(l, Kit.sel(c"tableView:didSelectRowAtIndexPath:"), Kit.list_chosen_cb(), c"v@:@@")
         let _ = Kit.add_press(l, Kit.sel(c"updateSearchResultsForSearchController:"), Kit.list_search_cb(), c"v@:@")
