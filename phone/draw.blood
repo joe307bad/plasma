@@ -3,12 +3,14 @@
 namespace plasma.phone
 
 /// Where presses go: `tag - 1` indexes the message list kept beside the screen.
-/// `later` holds the lines of tables that aren't made yet: see `grow`.
+/// `later` holds the lines of tables that aren't made yet, and what stands far down a card: see `grow`. `waits` says whether
+/// anything may wait there. Not on a page with something to type in, which is kept from one drawing to the next, nor above a
+/// list, whose table asks for its cells itself.
 /// `moving` holds three views for each `Progress` on the screen: see `move_progress`.
 /// `fields` holds what can be typed in by its name, and `old` what was there before.
 /// `screen` is the view controller being filled.
 /// `asks` holds menus and the buttons that ask first, by their names, where tests find them.
-struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj }
+struct Pressables { target: Obj, messages: Obj, moving: Obj, later: Obj, fields: Obj, old: Option<Obj>, asks: Obj, screen: Obj, waits: bool = false }
 
 /// Moves the screen's progress to where `s` says it is: `moving` is what was drawn for it.
 fn move_progress(s: plasma.Screen, moving: Obj) needs { Kit } {
@@ -477,8 +479,25 @@ fn unpacked_acts(all: Obj) -> Vec<plasma.Act> needs { Kit } {
 /// screen of hundreds shows at once, and each addition is too short to be noticed.
 const FIRST_PARTS: u64 = 2
 const MORE_LINES: u64 = 6
+/// A card or a column with more than so many items shows with the first few. The others wait, as a table's lines do: laying
+/// out a long text takes much longer than making it, and most of it is out of sight when the page shows.
+const SHORT: u64 = 5
+const FIRST_ITEMS: u64 = 3
+
+fn put_items(all: Obj, items: Vec<plasma.View>, p: Pressables) needs { Kit } {
+    for n in 0..items.len() {
+        if !p.waits || items.len() <= SHORT || n < FIRST_ITEMS { Kit.add_arranged(all, draw(items[n], p)); continue }
+        // In line before what waits inside it.
+        let one = make(c"NSMutableArray")
+        Kit.push(one, all)
+        Kit.push(p.later, one)
+        Kit.push(one, draw(items[n], p))
+    }
+}
 
 fn add_line(parts: Obj, p: Pressables) needs { Kit } {
+    // Drawn already, and only laid out now.
+    if Kit.count(parts) == 2 { Kit.add_arranged(Kit.at(parts, 0), Kit.at(parts, 1)); return }
     let card = bunch_for(p.screen, Kit.at(parts, 0))
     if unpacked(Kit.at(parts, 6)).kind == 0 { Kit.add_arranged(card, draw(.Divider, p)) }
     let (v, all) = if Kit.count(Kit.at(parts, 4)) > 0 { dotted(parts, p) } else { let v = plain_line(parts); (v, v) }
@@ -691,7 +710,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             }
             row
         }
-        .Column { items, space } => { let s = line(true, space.points()); for i in items { Kit.add_arranged(s, draw(i, p)) }; s }
+        .Column { items, space } => { let s = line(true, space.points()); put_items(s, items, p); s }
         .Group { title, items } => {
             let outer = line(true, 8.0)
             if title != "" {
@@ -701,7 +720,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
                 Kit.add_arranged(outer, t)
             }
             let card = card(14.0, 16.0)
-            for i in items { Kit.add_arranged(card, draw(i, p)) }
+            put_items(card, items, p)
             Kit.add_arranged(outer, card)
             outer
         }

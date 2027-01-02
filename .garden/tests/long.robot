@@ -1,6 +1,6 @@
 *** Settings ***
 Documentation     A page of an iPhone app shows soon, and is whole, wherever it is scrolled and whatever is typed in it. Proved
-...               with two long pages in bench/long, on a simulated iPhone.
+...               with long pages in bench/long, on a simulated iPhone.
 Library           long.py
 Suite Setup       Long Pages Are On An iPhone
 Suite Teardown    The iPhone Goes
@@ -16,6 +16,19 @@ A long page that is scrolled as soon as it opened has no empty lines
     [Documentation]    By a little, far, and to its end. Back shows the page before where it was left.
     [Tags]    case:plasma/production/pages-phone
     A Page That Is Scrolled At Once Is Whole
+
+A long text on one card opens sooner than with Plasma 0.0.16, and so does the page before it
+    [Documentation]    Its words wait until they are nearly in sight, as the lines of a table do.
+    [Tags]    case:plasma/production/pages-phone
+    Pages Open Sooner Than Before    text
+
+A long text that is scrolled as soon as it opened is whole, to its last words
+    [Tags]    case:plasma/production/pages-phone
+    A Long Text Is Whole Wherever It Is Scrolled
+
+A card with many lines above a list shows all of them
+    [Tags]    case:plasma/production/pages-phone
+    A Card Above A List Is Whole
 
 A page with something to type in ends where the keyboard begins
     [Documentation]    One without fills the screen.
