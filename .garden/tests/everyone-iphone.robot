@@ -87,16 +87,18 @@ Something pressed while a letter is being put together counts, and so does the l
     [Tags]    case:plasma/production/filter
     A Press While A Letter Is Put Together Keeps Both    iph    Number    Draw it on an iPhone    Write the screen
 
-What goes on below a picture that fills an iPhone's screen is said, and leads back to the page
-    [Documentation]    A sync begins and ends meanwhile: its toast hangs from the tab bar of the page below.
+A message shows over a picture that fills an iPhone's screen, and both lead back to the page
+    [Documentation]    Two syncs begin and end below the picture. The second one fails, which is said until somebody dismisses it.
     [Tags]    case:plasma/production/viewer-phone
     Open The Tour
-    # SHOW, a moment later the tour's Sync.
-    The Tour Does By Itself    pictures    message 4294967288    wait    wait    wait    wait    wait    wait    wait    wait    message 15
+    # SHOW, a moment later the tour's Sync, and another once the first one's toast is gone by itself.
+    The Tour Does By Itself    pictures    message 4294967288    @{{['wait'] * 8}}    message 15    @{{['wait'] * 26}}    message 15
     Fills The Screen    A lake, 1 of 2
-    Sleep    4s
+    VoiceOver Says    Couldn't sync: the server didn't answer
     Fills The Screen    A lake, 1 of 2
     Keep A Picture    large-toast
+    VoiceOver Presses    Dismiss
+    Fills The Screen    A lake, 1 of 2
     VoiceOver Presses    Close
     VoiceOver Says    Side by Side
 
