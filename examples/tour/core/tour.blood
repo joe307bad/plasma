@@ -146,7 +146,7 @@ const PLACES: [str; 11] = ["Welcome", "Controls", "Table", "Sections", "List", "
 const FORM: u64 = 8
 const FILES: u64 = 10
 const REPEATS: [str; 5] = ["Never", "Every Day", "Every Week", "Every Month", "Every Year"]
-const ROLES: [str; 3] = ["Guest", "Speaker", "Host"]
+const ROLES: [str; 4] = ["Guest", "Speaker", "Host", "Guest of Honour"]
 const TASKS: [str; 3] = ["Write the screen", "Draw it on a Mac", "Draw it on an iPhone"]
 const STEPS: [str; 2] = ["Written", "Checked"]
 const FILTERS: [str; 3] = ["All", "Left", "Done"]
@@ -159,6 +159,8 @@ pub fn everywhere() -> Vec<plasma.Msg> {
     // The form with its sheet, which has to be last: it stays over what follows.
     out.push(plasma.Msg { kind: GO, arg: FORM })
     out.push(plasma.Msg { kind: INVITE })
+    // A long choice, which leaves its menu's name the least room.
+    out.push(plasma.Msg { kind: ROLE, arg: 3 })
     out
 }
 
