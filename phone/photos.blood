@@ -2,7 +2,7 @@
 namespace plasma.phone
 
 /// How high a small picture is, without the words below it.
-const THUMB: f64 = 120.0
+const SMALL: f64 = 120.0
 /// More than a group ever has.
 const MOST: u64 = 65536
 
@@ -53,7 +53,7 @@ fn small(one: plasma.Photo, g: u64, group: Obj, p: Pressables) -> Obj needs { Ki
         Kit.set_active(Kit.pin(Kit.leading(v), Kit.leading(b), 0.0), true)
         Kit.set_active(Kit.pin(Kit.trailing(v), Kit.trailing(b), 0.0), true)
     }
-    Kit.set_active(Kit.exactly(Kit.height(view), THUMB), true)
+    Kit.set_active(Kit.exactly(Kit.height(view), SMALL), true)
     for pair in [(Kit.top(view), Kit.top(b), 0.0f64), (Kit.top(says), Kit.bottom(view), 4.0), (Kit.bottom(b), Kit.bottom(says), 0.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
     b
 }
