@@ -2,7 +2,10 @@
 # Wraps a Mac program in a sandboxed app bundle. Run on a Mac with Xcode 26.
 # usage: bundle.sh PROGRAM NAME IDENTIFIER VERSION BUILD FOLDER OUT_DIR ICON.png [FILE...]
 # PLASMA_LANGUAGES in the environment is every language the app has beside English, such as "ar de".
-# FOLDER is the one folder in the person's home that the app may use, such as .myapp.
+# FOLDER is the one folder in the person's home that the app may use, such as .myapp. With - it has none, and keeps its
+# files in its own container: App Store review may not accept the exception that a folder needs.
+# PLASMA_CATEGORY in the environment is the app's category, such as public.app-category.utilities.
+# PLASMA_OFFLINE=1 leaves out the right to use the network.
 set -eu
 program=$1 name=$2 id=$3 version=$4 build=$5 folder=$6 out=$7 icon=$8; shift 8
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +34,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleShortVersionString</key><string>$version</string><key>CFBundleVersion</key><string>$build</string>
 <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array><key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$id</string><key>CFBundleURLSchemes</key><array><string>${id##*.}</string></array></dict></array>
-<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+<key>LSApplicationCategoryType</key><string>${PLASMA_CATEGORY:-public.app-category.developer-tools}</string>
 <key>NSHighResolutionCapable</key><true/><key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>DTPlatformName</key><string>macosx</string><key>DTPlatformVersion</key><string>$sdk</string><key>DTPlatformBuild</key><string>$sdk_build</string>
 <key>DTSDKName</key><string>macosx$sdk</string><key>DTSDKBuild</key><string>$sdk_build</string>
@@ -43,5 +46,7 @@ merge=$(mktemp); cp "$work/icon.plist" "$merge"; /usr/libexec/PlistBuddy -c "Mer
 cp "$here/../phone/PrivacyInfo.xcprivacy" "$app/Contents/Resources/"
 for f in "$@"; do cp "$f" "$app/Contents/Resources/records/"; done
 sed "s/@FOLDER@/$folder/" "$here/sandbox.entitlements" > "$work/sandbox.entitlements"
+[ "$folder" != - ] || sed -i '' '/temporary-exception/d' "$work/sandbox.entitlements"
+[ -z "${PLASMA_OFFLINE:-}" ] || sed -i '' '/network.client/d' "$work/sandbox.entitlements"
 codesign -s - --force --options runtime --entitlements "$work/sandbox.entitlements" --generate-entitlement-der "$app"
 codesign --verify --verbose "$app"; echo "$app"

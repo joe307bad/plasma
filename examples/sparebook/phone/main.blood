@@ -1,0 +1,135 @@
+/// Sparebook on an iPhone and an iPad. UIKit owns the main loop and calls the functions below; the app keeps nothing
+/// between calls, so each reads the book and where the person is from files, changes them and draws.
+///
+/// For tests, which can't tap: `-PlasmaOpen PLACE` opens at a place, such as `shopping`, `-PlasmaAudit 1` checks every
+/// screen's layout, and `-PlasmaOpen sample/PLACE` begins with a book to show in place of one that is kept.
+namespace sparebook.phone
+
+@target(os: "macos")
+priv extern service Hooks {
+    @c_symbol("sparebook_opened") fn opened_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("sparebook_linked") fn linked_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+    @c_symbol("sparebook_pressed") fn pressed_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj)>
+    @c_symbol("sparebook_chosen") fn chosen_cb() -> std.ffi.CFn<fn(plasma.phone.Obj, plasma.phone.Sel, plasma.phone.Obj, plasma.phone.Obj)>
+}
+
+/// Checks one screen at a time: iOS ends an app that takes long to start.
+const AUDIT: u32 = 100
+/// Before a place, for a book to show in place of one that is kept.
+const SAMPLE: str = "sample/"
+
+fn support() -> str needs { std.sys.Env } { "${std.os.env("HOME") ?? "."}/Library/Application Support" }
+/// Whether it shows a sample, as an audit does. A sample has a folder of its own, and so never takes the place of
+/// somebody's book.
+fn showing() -> bool needs { plasma.phone.Kit } { plasma.phone.auditing() || (plasma.phone.asked_for() ?? "").starts_with(SAMPLE) }
+fn folder() -> str needs { std.sys.Env, plasma.phone.Kit } { "${support()}/${if showing() { "Sample" } else { "Sparebook" }}" }
+
+fn load() -> sparebook.Model needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
+    let (book, trouble) = sparebook.load(folder())
+    let m = sparebook.Model { book, today: plasma.phone.today().number(), folder: "${folder()}/photos" }
+    m.at = std.json.decode<sparebook.Place>(std.sys.Fs.read_text("${folder()}/place.json") ?? "{}") ?? sparebook.Place {}
+    if trouble != "" { m.at.trouble = trouble }
+    m
+}
+/// Keeps what changed since `before`.
+fn keep(before: sparebook.Book, mut m: sparebook.Model) needs { std.sys.Env, std.sys.Fs, plasma.phone.Kit } {
+    if before != m.book { let trouble = sparebook.keep(folder(), before, m.book); if trouble != "" { m.at.trouble = trouble } }
+    std.sys.Fs.make_dir_all(folder()) ?? ()
+    std.sys.write_text("${folder()}/place.json", std.json.encode<sparebook.Place>(m.at)) ?? ()
+}
+
+/// The first screen of a main view.
+fn first(m: sparebook.Model, tab: u64) -> plasma.Screen { let t = m.clone(); t.at.tab = tab; t.at.open = 0; t.at.ideas = false; sparebook.draw(t) }
+/// The screen that `m` leads to, from whichever main view.
+fn deeper(m: sparebook.Model, to: plasma.Msg) -> plasma.Screen { let t = m.clone(); t.at.tab = 0; sparebook.on(mut t, to); sparebook.draw(t) }
+fn is_page(m: plasma.Msg) -> bool { m.kind == sparebook.GO || m.kind == sparebook.IDEAS_PAGE }
+
+/// Draws all there is again: the three main views, and the pages open in them, whether they show or not.
+fn renew(this: plasma.phone.Obj, m: sparebook.Model) needs { plasma.phone.Kit } {
+    for i in 0..3 { plasma.phone.renew(this, i, sparebook.NAME, first(m, i)) }
+    for i in 0..3 {
+        if plasma.phone.open_in(this, i) is .Some(h) {
+            // What it showed may be deleted.
+            let there = h.kind != sparebook.GO || m.book.at(h.arg) is .Some(_)
+            if is_page(h) { plasma.phone.renew_page(this, i, if there { .Some(deeper(m, h)) } else { .None }) }
+        }
+    }
+}
+
+@c_fn("sparebook_opened") pub fn opened(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, scene: plasma.phone.Obj, _session: plasma.phone.Obj, _options: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        if showing() { let _ = sparebook.keep(folder(), sparebook.Book {}, sparebook.sample(plasma.phone.today().number())) }
+        let m = load()
+        // It opens at Things, without what was asked before.
+        m.at = sparebook.Place { trouble: m.at.trouble.clone() }
+        let path = (plasma.phone.asked_for() ?? "").replace(SAMPLE, "")
+        if path != "" { m.go(path) }
+        keep(m.book.clone(), mut m)
+        plasma.phone.open(this, scene, sparebook.NAME, [first(m, 0), first(m, 1), first(m, 2)])
+        if m.at.tab > 0 { plasma.phone.turn(this, m.at.tab) }
+        if m.at.open > 0 { let to = plasma.Msg { kind: sparebook.GO, arg: m.at.open }; plasma.phone.enter(this, to, deeper(m, to), false) }
+        if m.at.ideas { let to = plasma.Msg { kind: sparebook.IDEAS_PAGE }; plasma.phone.enter(this, to, deeper(m, to), false) }
+        // Another day may have begun by the time somebody comes back to it.
+        plasma.phone.keep_fresh(this, plasma.Msg { kind: sparebook.NOW })
+        if plasma.phone.auditing() { plasma.phone.soon(this, plasma.Msg { kind: AUDIT }) }
+        plasma.phone.act_as_asked(this)
+    }
+}
+
+/// Only an app with places in a list is told of this, and Sparebook has none.
+@c_fn("sparebook_chosen") pub fn chosen(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _table: plasma.phone.Obj, _path: plasma.phone.Obj) {}
+@c_fn("sparebook_linked") pub fn linked(_this: plasma.phone.Obj, _cmd: plasma.phone.Sel, _scene: plasma.phone.Obj, _contexts: plasma.phone.Obj) {}
+
+@c_fn("sparebook_pressed") pub fn pressed(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, control: plasma.phone.Obj) {
+    provide { std.sys.Host, plasma.phone.Kit } {
+        let msg = plasma.phone.message_of(this, control) ?? return
+        if msg.kind == AUDIT { audit(this, msg.arg); return }
+        let m = load()
+        let before = m.book.clone()
+        // The system's own sheets, which leave the page as it is until something was chosen in them.
+        if msg.kind == sparebook.PHOTO {
+            plasma.phone.ask_which(this, "Add Photo", [("Photos", plasma.Msg { kind: sparebook.PHOTOS, arg: msg.arg }), ("Files", plasma.Msg { kind: sparebook.BROWSE, arg: msg.arg })])
+            return
+        }
+        if msg.kind == sparebook.PHOTOS || msg.kind == sparebook.BROWSE { plasma.phone.choose_files(this, plasma.Msg { kind: sparebook.GIVEN, arg: msg.arg }, msg.kind == sparebook.PHOTOS, ["public.image"]); return }
+        for name in sparebook.reads(msg) { sparebook.give(mut m, name, plasma.phone.typed_in(this, name)) }
+        if sparebook.copies(m, msg) is .Some(words) { plasma.phone.copy(words) }
+        if msg.kind == sparebook.GIVEN {
+            // Whose it is came with it: copying can take a while, and the person may be elsewhere by now.
+            // Without a path, Photos couldn't fetch it: it may be in iCloud only, and the phone offline.
+            let path = plasma.phone.words_with(control).split("\n")[0]
+            if path == "" { m.at.trouble = "That photo couldn't be copied. Is it in iCloud, and the device offline?" } else { sparebook.take_photo(mut m, folder(), msg.arg, path) }
+        } else { sparebook.on(mut m, msg) }
+        keep(before, mut m)
+        if is_page(msg) { plasma.phone.enter(this, msg, deeper(m, msg), true) } else { renew(this, m) }
+    }
+}
+
+/// Opens screen `i` of every screen there is, says what is wrong with its layout, and asks to be told to check the next.
+/// The count of problems rides above the screen's number.
+fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, plasma.phone.Kit } {
+    let (i, found) = (arg & 0xffff, arg >> 16)
+    let m = load()
+    let all = sparebook.everywhere(m.book)
+    if i == 0 { std.sys.Stdio.eprintln("audit: begins") }
+    if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
+    std.sys.Stdio.eprintln("audit: at screen $i")
+    plasma.phone.home(this)
+    m.at = sparebook.Place {}
+    m.go(all[i])
+    keep(m.book.clone(), mut m)
+    plasma.phone.turn(this, m.at.tab)
+    renew(this, m)
+    let to: Option<plasma.Msg> = if m.at.open > 0 { .Some(plasma.Msg { kind: sparebook.GO, arg: m.at.open }) } else if m.at.ideas { .Some(plasma.Msg { kind: sparebook.IDEAS_PAGE }) } else { .None }
+    if to is .Some(t) { plasma.phone.enter(this, t, deeper(m, t), false) }
+    let problems = plasma.phone.audit(this)
+    for p in problems { std.sys.Stdio.eprintln("audit: ${all[i]}: $p") }
+    plasma.phone.soon(this, plasma.Msg { kind: AUDIT, arg: (found + problems.len()) << 16 | i + 1 })
+}
+
+/// Where the app begins: the linker is told so with `-e`.
+@export("sparebook_main") pub fn begin(_count: i32, _words: u64) -> i32 {
+    provide { plasma.phone.Kit, Hooks } {
+        plasma.phone.start(plasma.phone.Callbacks { opened: Hooks.opened_cb(), linked: Hooks.linked_cb(), pressed: Hooks.pressed_cb(), chosen: Hooks.chosen_cb() })
+    }
+}

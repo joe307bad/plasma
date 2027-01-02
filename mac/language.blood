@@ -25,3 +25,10 @@ pub fn wanted_language() -> str needs { Kit } { (Kit.utf8(Kit.first(Kit.localiza
 fn is_mirrored() -> bool needs { Kit } { Kit.direction(Kit.app(class(c"NSApplication"))) == 1 }
 /// Room at the sides, for what starts and ends where the language does: AppKit's own are left and right.
 fn sides(top: f64, start: f64, bottom: f64, end: f64) -> Insets needs { Kit } { if is_mirrored() { Insets { top, left: end, bottom, right: start } } else { Insets { top, left: start, bottom, right: end } } }
+
+/// What day it is where this device is, by its calendar and its time zone. Ask again rather than keep it: an app may
+/// stay open past midnight, or travel.
+pub fn today() -> plasma.Day needs { Kit } {
+    let ahead = Kit.ahead_of_gmt(Kit.local_zone(class(c"NSTimeZone")))
+    plasma.Day.of_moment(Kit.seconds_of(Kit.now(class(c"NSDate"))) + ahead.to_f64())
+}

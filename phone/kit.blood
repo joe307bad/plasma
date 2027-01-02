@@ -510,6 +510,8 @@ pub extern service Kit {
     @objc("setDatePickerMode:") fn set_picker_mode(d: Obj, mode: i64)
     @objc("setPreferredDatePickerStyle:") fn set_picker_style(d: Obj, style: i64)
     @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("localTimeZone") fn local_zone(c: Obj) -> Obj
+    @objc("secondsFromGMT") fn ahead_of_gmt(zone: Obj) -> i64
     @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
     @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
     @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)

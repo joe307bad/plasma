@@ -735,7 +735,8 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         let pressed = false
         let way = plasma.Way.Pressed
         let (clicked, drawn) = (false, false)
-        let wait = if s.follow is .Some(_) { seconds_until(follow_at) } else { 1.0e9 }
+        // While a test measures, it isn't told, and so isn't waited for either.
+        let wait = if s.follow is .Some(_) && !pace.on { seconds_until(follow_at) } else { 1.0e9 }
         if pending is .Some((_, when)) { wait = std.num.min(wait, seconds_until(when)) }
         wait = std.num.min(wait, clicks.wait())
         if edit < edits.len() { wait = std.num.min(wait, 0.05) }

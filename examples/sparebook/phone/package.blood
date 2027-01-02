@@ -1,0 +1,8 @@
+/// Sparebook for iPhone and iPad: the same screens as on a Mac, drawn with UIKit.
+Package {
+    name: "sparebook.phone"
+    src: "."
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi { symbols: ["sparebook_*"] }
+    deps: [Dep { name: "sparebook", caps: [.Fs] }, Dep { name: "plasma" }, Dep { name: "plasma.phone", allow_ffi: true }]
+}

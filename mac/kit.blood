@@ -405,6 +405,8 @@ pub extern service Kit {
     @objc("setDatePickerElements:") fn set_picker_parts(d: Obj, parts: u64)
     @objc("setPresentsCalendarOverlay:") fn set_picker_calendar(d: Obj, yes: bool)
     @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("localTimeZone") fn local_zone(c: Obj) -> Obj
+    @objc("secondsFromGMT") fn ahead_of_gmt(zone: Obj) -> i64
     @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
     @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)
     @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
