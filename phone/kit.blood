@@ -366,6 +366,15 @@ pub extern service Kit {
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
     fn ellipse(move r: Rect, change: Option<Obj>) -> Obj = "CGPathCreateWithEllipseInRect"
     fn free_path(p: Obj) = "CGPathRelease"
+    fn blank_path() -> Obj = "CGPathCreateMutable"
+    fn path_from(p: Obj, change: Option<Obj>, x: f64, y: f64) = "CGPathMoveToPoint"
+    fn path_to(p: Obj, change: Option<Obj>, x: f64, y: f64) = "CGPathAddLineToPoint"
+    fn path_end(p: Obj) = "CGPathCloseSubpath"
+    @objc("setLineDashPattern:") fn set_dashes(l: Obj, lengths: Obj)
+    @objc("bezierPath") fn empty_path(c: Obj) -> Obj
+    @objc("moveToPoint:") fn start_at(p: Obj, move to: Size)
+    @objc("addLineToPoint:") fn on_to(p: Obj, move to: Size)
+    @objc("setUsesEvenOddFillRule:") fn set_holes(p: Obj, yes: bool)
     @objc("setPath:") fn set_path(l: Obj, p: Obj)
     @objc("setLineWidth:") fn set_stroke(l: Obj, points: f64)
     @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)

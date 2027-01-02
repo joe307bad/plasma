@@ -160,8 +160,10 @@ pub struct Column { pub title: str, pub about: str = "" }
 /// away from it, and stands still for people who reduce motion. `spoken` must say so too.
 /// An iPhone presses a line as a whole, except for an `own` dot, which is pressed by itself there
 /// too. That takes the room of a finger, so it is for the few that lead elsewhere than their line.
+/// `form` and `fill` tell dots apart without their colour, and `around` is the form of a `busy` dot's outline. What they
+/// stand for is the app's to say, in `spoken` too.
 @derive(Eq, Show)
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false, own: bool = false }, Words { text: str } }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false, own: bool = false, form: Form = Form.Round, fill: Fill = Fill.Full, around: Form = Form.Round }, Words { text: str } }
 
 /// One line of a table: its title, a short note under it, a cell for each column, and where
 /// pressing its title leads. `acts` are what else can be done with it.

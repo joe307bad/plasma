@@ -95,13 +95,14 @@ fn table_line(l: plasma.Line, columns: Vec<plasma.Column>, width: f64, mut p: Pr
     // The whole line leads where its title does. The title is what the keyboard and VoiceOver use.
     p.covers.push(Cover { row, over: row, frame: .Some(Rect { x: 0.0, y: 1.0, width, height: LINE_HEIGHT - 1.0 }), how: GROWS, button: b, tip: l.title.clone(), menu })
     // Over that, the dots, which can lead elsewhere.
-    for i in 0..n { if l.cells[i] is .Dot { color: tone, spoken, message, busy, .. } {
+    for i in 0..n { if l.cells[i] is .Dot { color: tone, spoken, message, busy, form, fill, around, .. } {
         let about = if i < columns.len() { if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() } } else { "" }
         let said = "$about: $spoken"
         let at = Rect { x: column_at(i, n, width), y: 1.0, width: CELL_WIDTH, height: LINE_HEIGHT - 1.0 }
         // What says it is the button over it, if there is one.
         let dot = draw(plasma.View.Image { symbol: .Dot, color: tone, spoken: if message is .Some(_) { .Decorative } else { .Says { text: said.clone() } } }, mut p)
-        if busy { put_outline(row, at, AT_END) }
+        if form != .Round || fill != .Full { Kit.set_image(dot, .Some(drawn(form, fill))) }
+        if busy { put_outline(row, at, AT_END, around) }
         put(row, dot, at, AT_END)
         if message is .Some(m) { p.covers.push(Cover { row, over: row, frame: .Some(at), how: AT_END, button: plasma.Button.icon(.Dot, said, m), tip: said.clone(), spoken: said.clone(), menu }) } else { Kit.set_tip(dot, str_of(said)) }
     } }
