@@ -62,6 +62,21 @@ static NSString *sidebar(void) {
     return !t || t.isHiddenOrHasHiddenAncestor ? @"away" : [NSString stringWithFormat:@"%ld rows, %s", (long)((NSTableView *)t).numberOfRows, NSWidth(t.visibleRect) > 200 ? "wide" : "narrow"];
 }
 
+// Every word in the table's columns against the room it has: cut off without a word about it, or with a tip that says it whole.
+static NSString *words(void) {
+    int all = 0, cut = 0, tips = 0; double first = 1e9;
+    for (NSView *r in table().subviews) for (NSView *v in [r isKindOfClass:NSTextField.class] ? @[r] : r.subviews) {
+        if (![v isKindOfClass:NSTextField.class]) { if ([v isKindOfClass:NSButton.class] && ((NSButton *)v).title.length) first = MIN(first, NSWidth(v.frame)); continue; }
+        all++;
+        if (v.fittingSize.width <= NSWidth(v.frame) + 0.5) continue;
+        // What lies on top is what the pointer finds.
+        NSView *top = [window().contentView.superview hitTest:[window().contentView.superview convertPoint:NSMakePoint(NSMidX(v.bounds), NSMidY(v.bounds)) fromView:v]];
+        if ([top.toolTip isEqual:((NSTextField *)v).stringValue] && ((NSTextField *)v).lineBreakMode == NSLineBreakByTruncatingTail) tips++; else cut++;
+        if (getenv("PAGES_TELL")) say([NSString stringWithFormat:@"%@ needs %.1f of %.1f", ((NSTextField *)v).stringValue, v.fittingSize.width, NSWidth(v.frame)]);
+    }
+    return [NSString stringWithFormat:@"%s words, %d cut off, %d too long for any column and with a tip, %s for the first column", all > 20 ? "many" : "few", cut, tips, first >= 300 && first < 1e9 ? "room" : "no room"];
+}
+
 static void go(void) {
     if ([scene isEqual:@"menus"]) { // nothing at all happens after the page has changed
         shown = ^{ later(0.5, ^{ say([NSString stringWithFormat:@"%@ has %@", window().title, menus()]); say(@"done"); }); };
@@ -114,6 +129,9 @@ static void go(void) {
                 press(1);
             });
         };
+        press(2);
+    } else if ([scene isEqual:@"words"]) {
+        shown = ^{ later(0.4, ^{ say(words()); say(@"done"); }); };
         press(2);
     } else say(@"no such scene");
 }

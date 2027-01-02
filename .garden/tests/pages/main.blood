@@ -1,4 +1,5 @@
-/// Three long pages, each with a command of its own under the same key, for pages.robot. The last has no sidebar.
+/// Three long pages, each with a command of its own under the same key, for pages.robot. The last has no sidebar,
+/// and a table whose columns have long words.
 namespace pages
 
 const NAMES: [str; 3] = ["Alpha", "Beta", "Gamma"]
@@ -20,7 +21,16 @@ fn draw(m: Model) -> plasma.Screen {
     if m.past.len() > 0 { s.back = .Some(plasma.Msg { kind: BACK }) }
     let lines: Vec<plasma.Line> = []
     for i in 0..60 { lines.push(plasma.Line { title: "$name $i", note: "A line", cells: [.Words { text: "$i" }], message: plasma.Msg { kind: DO, arg: i }, acts: [plasma.Act { title: "Do $name", message: plasma.Msg { kind: DO, arg: i } }] }) }
-    s.body.push(.Table { first: "Line", columns: [plasma.Column { title: "N", about: "Number" }], lines })
+    let columns: Vec<plasma.Column> = [plasma.Column { title: "N", about: "Number" }]
+    if m.at == 2 {
+        columns.push(plasma.Column { title: "Comes Around" })
+        columns.push(plasma.Column { title: "Where" })
+        for i in 0..lines.len() {
+            lines[i].cells.push(.Words { text: if i % 2 == 0 { "tomorrow" } else { "in 11 months" } })
+            lines[i].cells.push(.Words { text: if i == 1 { "on the shelf over the door to the cellar" } else { "behind the stairs" } })
+        }
+    }
+    s.body.push(.Table { first: "Line", columns, lines })
     for i in 0..12 { s.body.push(.Group { title: "$name part $i", items: [plasma.text("Words in $name", .Body)] }) }
     s
 }
