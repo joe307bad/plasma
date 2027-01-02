@@ -52,8 +52,14 @@ fn composes(fields: Obj) -> bool needs { Kit } {
 
 /// What a new question or sheet is shown over.
 fn under(this: Obj) -> Option<Obj> needs { Kit } {
-    if Kit.attached(this, Kit.sel(c"plasmaSheetBar")) is .Some(n) { return .Some(n) }
-    .Some(Kit.root(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return .None))
+    // Whatever is on top: a sheet may have come over a large picture. UIKit shows nothing over what already has something over it.
+    let c = Kit.root(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return .None)
+    while Kit.over_it(c) is .Some(n) {
+        // A question goes by itself once it is answered, and would take along what is over it.
+        if Kit.is_leaving(n) || Kit.is_kind(n, class(c"UIAlertController")) { break }
+        c = n
+    }
+    .Some(c)
 }
 
 /// Shows a question as UIKit's own alert. Without `cancel`'s button there is only one answer.
@@ -110,6 +116,7 @@ fn show_sheet(this: Obj, sheet: Option<plasma.Sheet>, animated: bool) needs { Ki
     for v in s.body() { body.body.push(v.clone()) }
     let up = Kit.attached(this, Kit.sel(c"plasmaSheet"))
     let c = up ?? make(c"UIViewController")
+    Kit.attach(c, Kit.sel(c"plasmaIsSheet"), .Some(c), 0)
     fill(this, c, body)
     let messages = Kit.attached(c, Kit.sel(c"plasmaMessages")) ?? return
     let no = ours(Kit.init_bar_title(Kit.alloc(class(c"UIBarButtonItem")), str_of(own("Cancel")), 0, this, Kit.sel(c"plasmaPress:")))

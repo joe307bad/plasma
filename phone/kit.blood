@@ -283,6 +283,8 @@ pub extern service Kit {
 
     @objc("setFont:") fn set_font(o: Obj, f: Obj)
     @objc("setAdjustsFontForContentSizeCategory:") fn set_scales(o: Obj, yes: bool)
+    @objc("setPagingEnabled:") fn set_paging(s: Obj, yes: bool)
+    @objc("setModalPresentationStyle:") fn set_over(c: Obj, how: i64)
     @objc("setNumberOfLines:") fn set_lines(o: Obj, n: i64)
     @objc("set") fn set_fill(c: Obj)
     @objc("colorWithAlphaComponent:") fn fainter(c: Obj, a: f64) -> Obj
@@ -309,6 +311,12 @@ pub extern service Kit {
     @objc("systemGroupedBackgroundColor") fn color_page(c: Obj) -> Obj
     @objc("secondarySystemGroupedBackgroundColor") fn color_card(c: Obj) -> Obj
     @objc("size") fn image_size(i: Obj) -> Size
+    @objc("imageByPreparingThumbnailOfSize:") fn smaller(i: Obj, move to: Size) -> Option<Obj>
+    @objc("presentedViewController") fn over_it(c: Obj) -> Option<Obj>
+    @objc("isBeingDismissed") fn is_leaving(c: Obj) -> bool
+    @objc("defaultManager") fn file_manager(c: Obj) -> Obj
+    @objc("attributesOfItemAtPath:error:") fn about_file(m: Obj, path: Obj, why: Option<Obj>) -> Option<Obj>
+    @objc("description") fn described(o: Obj) -> Obj
     @objc("drawInRect:") fn draw_image(i: Obj, move at: Rect)
     @objc("imageWithRenderingMode:") fn as_template(i: Obj, mode: i64) -> Obj
     fn begin_picture(move size: Size, solid: bool, scale: f64) = "UIGraphicsBeginImageContextWithOptions"
@@ -355,6 +363,7 @@ pub extern service Kit {
     fn pool_push() -> Pool = "objc_autoreleasePoolPush"
     fn pool_pop(p: Pool) = "objc_autoreleasePoolPop"
     @objc("layoutIfNeeded") fn lay_out(v: Obj)
+    @objc("setFrame:") fn set_frame(v: Obj, move r: Rect)
     @objc("isDescendantOfView:") fn is_within(v: Obj, all: Obj) -> bool
     @objc("convertRect:toView:") fn in_view(v: Obj, move r: Rect, to: Option<Obj>) -> Rect
     @objc("subviews") fn subviews(v: Obj) -> Obj

@@ -1,0 +1,214 @@
+/// Small pictures side by side, and one of them over the whole screen, with the others a swipe away: see `Photos` in `plasma.View`.
+namespace plasma.phone
+
+/// How high a small picture is, without the words below it.
+const SMALL: f64 = 120.0
+/// More than a group ever has.
+const MOST: u64 = 65536
+
+fn small_photos(items: Vec<plasma.Photo>, p: Pressables) -> Obj needs { Kit } {
+    // None opens in a sheet, as on a Mac: the app may take the sheet away from under it.
+    if Kit.attached(p.screen, Kit.sel(c"plasmaIsSheet")) is .Some(_) {
+        let all = line(true, 12.0)
+        for i in items { Kit.add_arranged(all, draw(.Picture { file: i.file.clone(), spoken: .Says { text: i.says.clone() } }, p)) }
+        return all
+    }
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaPhotos")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaPhotos"), .Some(new), 1); new }
+    let group = make(c"NSMutableArray")
+    let g = Kit.count(all)
+    Kit.push(all, group)
+    // With large text there is room for the words of only one or two.
+    let across: u64 = if on_pad() { 5 } else if is_large() { 2 } else { 3 }
+    let out = line(true, 12.0)
+    let at: u64 = 0
+    while at < items.len() {
+        let row = line(false, 10.0)
+        Kit.set_distribution(row, 1)
+        // Their tops in line, whatever the words need.
+        Kit.set_alignment(row, 1)
+        for i in at..at + across {
+            if i >= items.len() { Kit.add_arranged(row, make(c"UIView")); continue }
+            Kit.add_arranged(row, small(items[i], g, group, p))
+        }
+        Kit.add_arranged(out, row)
+        at += across
+    }
+    out
+}
+
+/// The picture as small as it is shown, and sharp. A photo of a camera takes 48 MB as it is, and a page may have many. UIKit lets go of
+/// those that aren't used when memory is short. Another file of the same name has another date or length.
+fn small_image(file: str, target: Obj) -> Option<Obj> needs { Kit } {
+    let kept = Kit.attached(target, Kit.sel(c"plasmaSmall")) ?? { let new = make(c"NSCache"); Kit.attach(target, Kit.sel(c"plasmaSmall"), .Some(new), 1); new }
+    let about = Kit.about_file(Kit.file_manager(class(c"NSFileManager")), str_of(file), .None) ?? return .None
+    let key = str_of("$file ${told(.Some(Kit.described(about)))}")
+    if Kit.get(kept, key) is .Some(i) { return .Some(i) }
+    let whole = Kit.image_file(class(c"UIImage"), str_of(file)) ?? return .None
+    let is = Kit.image_size(whole)
+    // Three of its dots for each point, on the widest and the highest place that it gets.
+    let part = std.num.min(SMALL * 3.0 / std.num.max(is.height, 1.0), 900.0 / std.num.max(is.width, 1.0))
+    if part >= 1.0 { return .Some(whole) }
+    let i = Kit.smaller(whole, Size { width: std.num.max(is.width * part, 1.0), height: std.num.max(is.height * part, 1.0) }) ?? whole
+    Kit.put(kept, i, key)
+    .Some(i)
+}
+
+/// One of them, which is a button. What isn't there yet says so and can't be pressed.
+fn small(one: plasma.Photo, g: u64, group: Obj, p: Pressables) -> Obj needs { Kit } {
+    let image: Option<Obj> = if one.file == "" { .None } else { small_image(one.file, p.target) }
+    let i = image ?? return words(if one.says == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", one.says) }, .Footnote, .Secondary)
+    let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
+    Kit.set_spoken(b, .Some(str_of(one.says)))
+    let m = plasma.Msg { kind: SHOW, arg: g * MOST + Kit.count(group) / 2 }
+    Kit.push(group, str_of(one.file))
+    Kit.push(group, str_of(one.says))
+    Kit.attach(b, Kit.sel(c"plasmaAct"), .Some(packed(m)), 1)
+    Kit.on_press(b, p.target, Kit.sel(c"plasmaPress:"), 64)
+    let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(i)))
+    Kit.set_content_mode(view, 1)
+    let says = words(one.says, .Footnote, .Secondary)
+    Kit.set_lines(says, if is_large() { 0 } else { 2 })
+    Kit.set_text_side(says, 1)
+    for v in [view, says] {
+        Kit.set_auto(v, false)
+        Kit.set_is_spoken(v, false)
+        Kit.add_view(b, v)
+        Kit.set_active(Kit.pin(Kit.leading(v), Kit.leading(b), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.trailing(v), Kit.trailing(b), 0.0), true)
+    }
+    Kit.set_active(Kit.exactly(Kit.height(view), SMALL), true)
+    for pair in [(Kit.top(view), Kit.top(b), 0.0f64), (Kit.top(says), Kit.bottom(view), 4.0), (Kit.bottom(b), Kit.bottom(says), 0.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+    b
+}
+
+/// Shows picture `n % MOST` of the page's group `n / MOST` over the whole screen.
+fn show_photo(this: Obj, n: u64) needs { Kit } {
+    let over = under(this) ?? return
+    let c = on_top(this) ?? return
+    let all = Kit.attached(c, Kit.sel(c"plasmaPhotos")) ?? return
+    if n / MOST >= Kit.count(all) || Kit.attached(this, Kit.sel(c"plasmaViewer")) is .Some(_) { return }
+    let (group, at) = (Kit.at(all, n / MOST), n % MOST)
+    let many = Kit.count(group) / 2
+    if at >= many { return }
+    let screen = make(c"UIViewController")
+    let back = make(c"UIView")
+    // As large as the screen from the start: it opens at the picture that was pressed, which is so many widths along.
+    Kit.set_frame(back, Kit.bounds(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return))
+    Kit.set_background(back, Kit.color_page(class(c"UIColor")))
+    Kit.set_view(screen, back)
+    // Over everything, also where a sheet would leave a strip of the page. The page stays in the window below it: a toast hangs
+    // from its tab bar. VoiceOver finds only what is on top.
+    Kit.set_over(screen, 5)
+    Kit.set_modal(back, true)
+    let scroll = make(c"UIScrollView")
+    Kit.set_paging(scroll, true)
+    Kit.set_side_bar(scroll, false)
+    let row = line(false, 0.0)
+    // As high as the screen.
+    Kit.set_alignment(row, 0)
+    let views = make(c"NSMutableArray")
+    // In the scroll view before its pictures are made as wide as it: UIKit ends an app that ties two views which aren't in one another yet.
+    Kit.set_auto(row, false)
+    Kit.add_view(scroll, row)
+    for i in 0..many {
+        let page = large(Kit.at(group, i * 2), told(.Some(Kit.at(group, i * 2 + 1))), i, many, views)
+        Kit.add_arranged(row, page)
+        Kit.set_active(Kit.pin(Kit.width(page), Kit.width(Kit.frame(scroll)), 0.0), true)
+    }
+    Kit.attach(scroll, Kit.sel(c"plasmaLarge"), .Some(views), 1)
+    edges(row, Kit.content(scroll))
+    Kit.set_active(Kit.pin(Kit.height(row), Kit.height(Kit.frame(scroll)), 0.0), true)
+    let look = Kit.glass(class(c"UIButtonConfiguration"))
+    Kit.set_title(look, str_of(own("Close")))
+    let close = Kit.button(class(c"UIButton"), look, .None)
+    Kit.attach(close, Kit.sel(c"plasmaAct"), .Some(packed(plasma.Msg { kind: SHUT, arg: 0 })), 1)
+    Kit.on_press(close, this, Kit.sel(c"plasmaPress:"), 64)
+    let safe = Kit.safe_area(back)
+    for v in [close, scroll] { Kit.set_auto(v, false); Kit.add_view(back, v) }
+    for pair in [(Kit.top(close), Kit.top(safe), 8.0f64), (Kit.trailing(close), Kit.trailing(safe), -16.0), (Kit.top(scroll), Kit.bottom(close), 8.0), (Kit.leading(scroll), Kit.leading(safe), 0.0), (Kit.trailing(scroll), Kit.trailing(safe), 0.0), (Kit.bottom(scroll), Kit.bottom(safe), 0.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+    Kit.set_active(Kit.at_least(Kit.height(close), SMALLEST_TAP), true)
+    Kit.attach(this, Kit.sel(c"plasmaViewer"), .Some(screen), 1)
+    Kit.attach(screen, Kit.sel(c"plasmaScroll"), .Some(scroll), 0)
+    Kit.lay_out(back)
+    go_to_photo(scroll, at)
+    Kit.present(over, screen, true, .None)
+    // The bars of this screen may leave it another width than it had before.
+    Kit.lay_out(back)
+    go_to_photo(scroll, at)
+    Kit.set_delegate(scroll, this)
+    place_toast(this)
+}
+
+/// Picture `at` fills the screen, and only that one and its neighbours are in memory.
+fn go_to_photo(scroll: Obj, at: u64) needs { Kit } {
+    let views = Kit.attached(scroll, Kit.sel(c"plasmaLarge")) ?? return
+    Kit.attach(scroll, Kit.sel(c"plasmaAt"), .Some(Kit.number(class(c"NSNumber"), at)), 1)
+    let many = Kit.count(views)
+    Kit.scroll_to(scroll, Size { width: Kit.bounds(scroll).width * (if is_mirrored() { many - 1 - at } else { at }).to_f64(), height: 0.0 })
+    near_photos(views, at)
+}
+fn near_photos(views: Obj, at: u64) needs { Kit } {
+    for i in 0..Kit.count(views) {
+        let view = Kit.at(views, i)
+        let there = Kit.attached(view, Kit.sel(c"plasmaThere")) is .Some(_)
+        let near = i + 1 >= at && i <= at + 1
+        if near == there { continue }
+        Kit.set_image(view, if near { Kit.image_file(class(c"UIImage"), Kit.attached(view, Kit.sel(c"plasmaFile")) ?? continue) } else { .None })
+        Kit.attach(view, Kit.sel(c"plasmaThere"), if near { .Some(view) } else { .None }, 0)
+    }
+}
+/// The pictures were swiped. Says whether `scroll` is theirs.
+fn swiped(this: Obj, scroll: Obj) -> bool needs { Kit } {
+    let views = Kit.attached(scroll, Kit.sel(c"plasmaLarge")) ?? return false
+    let wide = Kit.bounds(scroll).width
+    // While the screen turns its width is new and the place is not: `turned` puts that right.
+    if wide <= 0.0 || Kit.attached(scroll, Kit.sel(c"plasmaTurns")) is .Some(_) || Kit.attached(this, Kit.sel(c"plasmaViewer")) is .None { return true }
+    if Kit.content_size(scroll).width < wide * (Kit.count(views).to_f64() - 0.5) || Kit.content_size(scroll).width > wide * (Kit.count(views).to_f64() + 0.5) { return true }
+    let many = Kit.count(views)
+    let n = std.num.min(std.num.max(Kit.scrolled(scroll).width / wide + 0.5, 0.0).to_u64(), many - 1)
+    let at = if is_mirrored() { many - 1 - n } else { n }
+    Kit.attach(scroll, Kit.sel(c"plasmaAt"), .Some(Kit.number(class(c"NSNumber"), at)), 1)
+    near_photos(views, at)
+    true
+}
+/// The screen has another width: the same picture fills it.
+fn turned(this: Obj) needs { Kit } {
+    let screen = Kit.attached(this, Kit.sel(c"plasmaViewer")) ?? return
+    let scroll = Kit.attached(screen, Kit.sel(c"plasmaScroll")) ?? return
+    let at = Kit.value(Kit.attached(scroll, Kit.sel(c"plasmaAt")) ?? return)
+    // What it scrolls to by itself meanwhile isn't a swipe.
+    Kit.attach(scroll, Kit.sel(c"plasmaTurns"), .Some(scroll), 0)
+    Kit.lay_out(Kit.view(screen))
+    go_to_photo(scroll, at)
+    Kit.attach(scroll, Kit.sel(c"plasmaTurns"), .None, 0)
+}
+
+/// One picture as large as the screen has room for, with what it shows and which one it is.
+fn large(file: Obj, says: str, i: u64, many: u64, views: Obj) -> Obj needs { Kit } {
+    let count = own_with("%1 of %2", "${i + 1}", "$many")
+    let page = make(c"UIView")
+    let view = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .None))
+    Kit.attach(view, Kit.sel(c"plasmaFile"), .Some(file), 1)
+    Kit.push(views, view)
+    Kit.set_content_mode(view, 1)
+    Kit.set_is_spoken(view, true)
+    Kit.set_spoken(view, .Some(str_of(own_with("%1, %2", says, count))))
+    for way in [0i64, 1i64] { Kit.set_resist(view, 1.0, way); Kit.set_hug(view, 1.0, way) }
+    let (what, which) = (words(says, .Body, .Label), words(count, .Footnote, .Secondary))
+    for v in [what, which] { Kit.set_text_side(v, 1); Kit.set_is_spoken(v, false) }
+    for v in [view, what, which] {
+        Kit.set_auto(v, false)
+        Kit.add_view(page, v)
+        Kit.set_active(Kit.pin(Kit.leading(v), Kit.leading(page), 16.0), true)
+        Kit.set_active(Kit.pin(Kit.trailing(v), Kit.trailing(page), -16.0), true)
+    }
+    for pair in [(Kit.top(view), Kit.top(page), 0.0f64), (Kit.top(what), Kit.bottom(view), 10.0), (Kit.top(which), Kit.bottom(what), 2.0), (Kit.bottom(which), Kit.bottom(page), -8.0)] { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
+    page
+}
+
+/// Puts the pictures away. The page is where it was.
+fn shut_photos(this: Obj) needs { Kit } {
+    if Kit.attached(this, Kit.sel(c"plasmaViewer")) is .Some(s) { Kit.dismiss(s, true, .None) }
+    Kit.attach(this, Kit.sel(c"plasmaViewer"), .None, 1)
+    place_toast(this)
+}

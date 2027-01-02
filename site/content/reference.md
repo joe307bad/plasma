@@ -94,6 +94,7 @@ pub enum View {
     Steps { items: Vec<Step> }
     Picture { file: str, spoken: Spoken }
     Video { file: str, spoken: Spoken }
+    Photos { items: Vec<Photo> }
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     Editor { label: str, value: str, name: str = "", draft: Option<Msg> = .None, pictures: Vec<(str, str)> = [], fills: bool = false }

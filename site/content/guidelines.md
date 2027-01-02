@@ -52,7 +52,7 @@ fn bad() -> plasma.Button { plasma.Button.destructive("Delete", plasma.Msg { kin
 | Places nest one level at a time, three at most | places |
 | A choice has a name, options, and one of them chosen | choices and the sort order |
 | No empty text and no empty groups | text, groups |
-| Pictures and videos say what they show | images, pictures, video, links |
+| Pictures and videos say what they show | images, pictures, photos, video, links |
 | Bars are never colour and length alone, and stay inside their scale | meters |
 | Every field and control has a name | fields, editors, switches, menus, dates, segments, sliders, steppers |
 | Fields on one screen or sheet have different names | fields, editors, dates |

@@ -6,6 +6,9 @@ Suite Setup       The Tour Is Ready On An iPhone
 Suite Teardown    Close Everything
 Test Teardown     Close The Tour
 
+*** Variables ***
+${FAILED}         Couldn't sync: the server didn't answer
+
 *** Test Cases ***
 VoiceOver has a name for everything on an iPhone
     [Documentation]    On every page each control, field and picture has a name, each page says where it is, and what only
@@ -86,6 +89,61 @@ Something pressed while a letter is being put together counts, and so does the l
     [Documentation]    As a Japanese keyboard does it. The page waits for the letter when nothing was pressed, and no longer than that.
     [Tags]    case:plasma/production/filter
     A Press While A Letter Is Put Together Keeps Both    iph    Number    Draw it on an iPhone    Write the screen
+
+A message shows over a picture that fills an iPhone's screen, and both lead back to the page
+    [Documentation]    Every second sync of the tour fails, which is said until somebody dismisses it: while a picture is over the page,
+    ...                and then one that was there before the picture and is still there after it.
+    [Tags]    case:plasma/production/viewer-phone
+    Open The Tour
+    # SHOW, a moment later the tour's Sync, and another once the first one's toast is gone by itself.
+    The Tour Does By Itself    pictures    message 4294967288    @{{['wait'] * 8}}    message 15    @{{['wait'] * 26}}    message 15
+    Fills The Screen    A lake, 1 of 2
+    Sleep    6s
+    Keep A Picture    large-toast
+    VoiceOver Says    ${FAILED}
+    # The page below isn't there for VoiceOver meanwhile.
+    VoiceOver Does Not Say    Side by Side
+    VoiceOver Presses    Dismiss
+    Fills The Screen    A lake, 1 of 2
+    VoiceOver Does Not Say    ${FAILED}
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side
+    The Tour Does By Itself    pictures    message 15    @{{['wait'] * 26}}    message 15    @{{['wait'] * 8}}    message 4294967288
+    Sleep    8s
+    Fills The Screen    A lake, 1 of 2
+    VoiceOver Says    ${FAILED}
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side    ${FAILED}
+    Keep A Picture    large-toast-after
+    VoiceOver Presses    Dismiss
+    VoiceOver Does Not Say    ${FAILED}
+
+One of several small pictures fills an iPhone's screen, and the others are a swipe away
+    [Documentation]    Each says what it is and which of them, and it is the one that was pressed, also when the iPhone is turned.
+    ...                Close leads back to the page.
+    [Tags]    case:plasma/production/viewer-phone
+    Open The Tour
+    VoiceOver Goes To    Pictures
+    VoiceOver Presses    A lake
+    Fills The Screen    A lake, 1 of 2
+    VoiceOver Does Not Say    Side by Side
+    Keep A Picture    large
+    Swipe Over    A lake, 1 of 2    left
+    Fills The Screen    An icon, 2 of 2
+    Keep A Picture    large-next
+    Swipe Over    An icon, 2 of 2    right
+    Fills The Screen    A lake, 1 of 2
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side
+    VoiceOver Presses    An icon
+    Fills The Screen    An icon, 2 of 2
+    Turn The iPhone    sideways
+    Fills The Screen    An icon, 2 of 2
+    Keep A Picture    large-side
+    Turn The iPhone    upright
+    Fills The Screen    An icon, 2 of 2
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side
 
 Text is easy to read on an iPhone, light and dark
     [Documentation]    Measured in pictures of the screen: every text stands out from what is behind it by 4.5 to 1.

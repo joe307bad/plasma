@@ -15,6 +15,9 @@ const TYPE: u32 = 0xfffffffb
 
 /// Neither is this a message of the app: the video with number `arg` of the page is to play. Written as `play`.
 const PLAY: u32 = 0xfffffff9
+/// Nor these: show one of a page's small pictures over the whole screen, and put them away.
+const SHOW: u32 = 0xfffffff8
+const SHUT: u32 = 0xfffffff7
 
 /// `-PlasmaClicks "MS KIND ARG, MS KIND ARG"` when launching: so many milliseconds after the screen before it
 /// showed, what a button with that message would do; KIND 0 goes back, and
@@ -61,6 +64,8 @@ fn clicked(this: Obj, m: plasma.Msg) -> Option<plasma.Msg> needs { Kit } {
         return .None
     }
     if m.kind == PLAY { play_film(this, m.arg); return .None }
+    if m.kind == SHOW { show_photo(this, m.arg); return .None }
+    if m.kind == SHUT { shut_photos(this); return .None }
     if m.kind != CLICKED { return .Some(m) }
     let (_, press) = asked_click(m.arg) ?? return .None
     if Kit.attached(this, Kit.sel(c"plasmaWindow")) is .Some(w) { Kit.lay_out(w) }

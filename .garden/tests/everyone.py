@@ -8,6 +8,7 @@ from robot.api import logger
 from robot.api.deco import keyword, library
 
 from device import HERE, SHOTS, TARGET, Mac, Phone, helper, run, until
+from files import files
 
 BUNDLE = 'com.joebad.plasmatour'
 ARABIC = ['-AppleLanguages', '(ar)', '-AppleTextDirection', 'YES']  # as System Settings has it once Arabic is chosen
@@ -63,8 +64,8 @@ class OnMac:
     """The tour in its bundle, which says which languages it has."""
     where, wide = 'mac', 700
 
-    def __init__(self, *options, **env):
-        self.app = Mac(os.path.join(TARGET, 'everyone', 'Plasma Tour.app', 'Contents', 'MacOS', 'Plasma Tour'), *options, takes=True,
+    def __init__(self, *options, program='', **env):
+        self.app = Mac(program or os.path.join(TARGET, 'everyone', 'Plasma Tour.app', 'Contents', 'MacOS', 'Plasma Tour'), *options, takes=True,
                        DYLD_INSERT_LIBRARIES=os.path.join(TARGET, 'voiceover.dylib'), **env)
         until('the tour', lambda: 'AXWindow' in self.ask('tree'), 20)
 
@@ -75,7 +76,7 @@ class OnMac:
         until('an answer to ' + what, lambda: self.app.said().count('\nEND ') > n, 20)
         said = self.app.said()
         # Without what the app says by itself right after it.
-        return re.match(r'(?s).*?\nEND[^\n]*', said[said.rindex('BEGIN '):]).group(0)
+        return re.match(r'(?s).*?\nEND \w+', said[said.rindex('BEGIN '):]).group(0)
 
     def tree(self):
         out = []
@@ -137,9 +138,7 @@ class OnIPhone:
 
     def tree(self):
         out = []
-        said = self.reader.ask('tree')
-        assert said != 'no', 'the app is gone, or shows nothing: %s' % self.phone.said()[-600:]
-        for l in said.split('\n'):
+        for l in self.reader.ask('tree').split('\n'):
             depth, kind, name, value, hint, chosen, at, on = l.split('\t')
             out.append(One(int(depth), kind, name, value, hint, box(at), on == '1', chosen))
         return out
@@ -233,6 +232,7 @@ class everyone:
     def __init__(self):
         self.phone = self.reader = self.app = None
         self.at, self.contrast, self.arabic = '', '', False
+        self.given, self.was, self.last = None, None, 0
 
     @keyword
     def the_tour_is_ready_on_a_mac(self):
@@ -245,7 +245,7 @@ class everyone:
         run('sh', 'mac/bundle.sh', 'target/tour-mac', 'Plasma Tour', 'com.joebad.plasma.tour', '1.0', '1', '.plasma-tour', out, 'examples/tour/icon.png', *pictures, env={**os.environ, 'PLASMA_LANGUAGES': 'ar'})
         # The same sandbox, but without the hardened runtime, which keeps this test's helper out.
         run('codesign', '-s', '-', '--force', '--entitlements', os.path.join(out, 'Plasma Tour-mac-work', 'sandbox.entitlements'), '--generate-entitlement-der', os.path.join(out, 'Plasma Tour.app'))
-        run('xcrun', '--sdk', 'macosx', 'clang', '-framework', 'AppKit', '-framework', 'ApplicationServices', '-fobjc-arc', '-dynamiclib', os.path.join(HERE, 'voiceover.m'), '-o', os.path.join(TARGET, 'voiceover.dylib'))
+        run('xcrun', '--sdk', 'macosx', 'clang', '-framework', 'AppKit', '-framework', 'ApplicationServices', '-framework', 'AVKit', '-framework', 'AVFoundation', '-framework', 'CoreMedia', '-fobjc-arc', '-dynamiclib', os.path.join(HERE, 'voiceover.m'), '-o', os.path.join(TARGET, 'voiceover.dylib'))
         self._tools()
 
     @keyword
@@ -278,6 +278,8 @@ class everyone:
             self.reader.close()
         if self.phone:
             self.phone.close()
+        if self.given:
+            shutil.rmtree(self.given.made, ignore_errors=True)
         if self.contrast and os.path.exists(self.contrast):
             os.remove(self.contrast)
 
@@ -287,6 +289,85 @@ class everyone:
         self.arabic = language == 'Arabic'
         options = ARABIC if self.arabic else []
         self.app = OnIPhone(self.phone, self.reader, options) if self.phone else OnMac(*options, PLASMA_CONTRAST=contrast)
+
+    @keyword
+    def open_the_tour_with(self, *names):
+        """On a Mac, on the page that shows what somebody gave: as many pictures and videos as there are names, made here."""
+        self.close_the_tour()
+        self.given = self.given or files()
+        # Its own program: the packaged one may read only what somebody picked.
+        self.app = OnMac('--show', 'files', program=os.path.join(TARGET, 'tour-mac'), PLASMA_FILES='\n'.join(self.given._file(n) for n in names), PLASMA_DO='choose Actions/Add Files')
+        self.voiceover_says('%d given' % len(names))
+
+    def _box(self, name):
+        found = [e.box for e in self.app.tree() if e.name == name]
+        assert found, 'VoiceOver finds no %r' % name
+        return found[0]
+
+    @keyword
+    def side_by_side_are(self, wide, *counts):
+        """With the window as wide as that, the pictures called Step 1.png and so on stand in lines of so many."""
+        assert self.app.does('size %sx560' % wide)
+
+        def lines():
+            top = [self._box('Step %d.png' % (i + 1))[1] for i in range(sum(map(int, counts)))]
+            return [top.count(y) for y in sorted(set(top))]
+        until('lines of %s, not %s' % (counts, lines()), lambda: lines() == list(map(int, counts)), 10)
+
+    @keyword
+    def the_window_is(self, wide, high):
+        assert self.app.does('size %sx%s' % (wide, high))
+        time.sleep(0.5)
+
+    @keyword
+    def the_page_is_scrolled_to_its_end(self):
+        before = self._box('Step 1.png')
+        for _ in range(4):
+            self.app.ask('scroll')
+            time.sleep(0.3)
+        assert self._box('Step 1.png') != before, 'the page doesn\'t scroll, so this would prove nothing'
+
+    @keyword
+    def side_by_side_are_in_sight(self, count):
+        """All of them are within what shows of the page."""
+        def seen():
+            page, _ = self.app.page(self.app.tree())
+            return sum(any(e.name == 'Step %d.png' % (i + 1) for e in page) for i in range(int(count)))
+        until('%s pictures in sight, not %d' % (count, seen()), lambda: seen() == int(count), 10)
+
+    @keyword
+    def the_tour_does_by_itself(self, place, *steps):
+        """On an iPhone, from that page: each step a moment after the one before. `wait` is a moment in which nothing happens."""
+        assert self.reader.ask('\t'.join(['open -PlasmaOpen', place, '-PlasmaEdit', ';;'.join(steps), *self.app.options])) == 'yes'
+
+    @keyword
+    def remember_where_is(self, name):
+        self.was = self._box(name)
+
+    @keyword
+    def is_where_it_was(self, name):
+        until('%s where it was, %s' % (name, self.was), lambda: self._box(name) == self.was, 10)
+
+    def _film(self, what='now'):
+        said = re.findall(r'^FILM (.*)$', self.app.ask('film ' + what), re.M)
+        assert said, 'there is no video'
+        return box(said[0])
+
+    @keyword
+    def the_video_plays(self):
+        self._film('play')
+        until('a video that plays', lambda: self._film()[0] > 1, 20)
+
+    @keyword
+    def the_video_goes_on(self, where):
+        """It fills the page's width, the window or the screen, and plays on from where it was."""
+        before, began = self.last or self._film()[0], time.time()
+        now = self._film()
+        at, rate, wide, high, window, tall, screen, screens = now
+        assert rate == 1 and before <= at <= before + 30, 'at %s seconds and rate %s, after %s seconds' % (at, rate, before)
+        fits = {'in the page': wide < window - 100, 'in the window': abs(wide - window) < 2 and high > tall * 0.75, 'on the screen': wide == window == screen and tall == screens and high > tall * 0.9}
+        assert fits[where], '%s: the video is %s by %s, its window %s by %s and the screen %s by %s' % ((where,) + now[2:])
+        self.last = at
 
     @keyword
     def open_the_tour_at(self, place, contrast='as usual'):
@@ -418,6 +499,28 @@ class everyone:
                 time.sleep(0.5)
                 return
         raise AssertionError('VoiceOver finds no %r to turn' % name)
+
+    @keyword
+    def swipe_over(self, name, way):
+        assert self.app.does('swipe %s\t%s' % (name, way)), 'no %r to swipe over' % name
+        time.sleep(0.7)
+
+    @keyword
+    def turn_the_iphone(self, way):
+        assert self.app.does('turn ' + way)
+        time.sleep(1.5)
+
+    @keyword
+    def fills_the_screen(self, name):
+        """It is what an iPhone shows: its middle is the screen's, and it is nearly as wide."""
+        until, seen = time.time() + 6, None
+        while time.time() < until:
+            all = self.app.tree()
+            x, _, wide, _ = all[0].box
+            seen = [e.box for e in all if e.name == name]
+            if any(abs(b[0] + b[2] / 2 - x - wide / 2) < 3 and b[2] > wide * 0.7 for b in seen): return
+            time.sleep(0.3)
+        raise AssertionError('%r is at %s on a screen %s wide' % (name, seen, wide))
 
     @keyword
     def voiceover_types(self, name, text):

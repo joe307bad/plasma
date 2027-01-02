@@ -5,16 +5,19 @@
 //   press NAME            presses the element with this name, or chooses the row that has it in it
 //   set NAME<tab>VALUE    goes to the field with this name and gives it a value
 //   key TEXT              types it where the keyboard is, a letter at a time; `key escape`, `key left` and `key command-f` press those
+//   film play|pause|now   does that with the video there is, or only looks at it: FILM seconds, rate, its width and height, its window's, and the screen's
+//   size WIDTHxHEIGHT     the window, as somebody drags it from its top left corner
 //   more NAME, less NAME  turns a slider or a stepper up or down
 //   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
 // Whatever the app has VoiceOver announce is written as `ANNOUNCED ...`.
 //   scroll                the page, a screen down, as VoiceOver does when it goes on
-//   key CODE             a key of the keyboard by its number, for the app only; `key CODE<tab>control` with Control
+//   code CODE             a key of the keyboard by its number, for the app only; `code CODE<tab>control` with Control
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
 // With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
 // With PLASMA_KEYS=all it finds Keyboard Navigation on in the same way, with which Tab goes to every control.
 #import <AppKit/AppKit.h>
+#import <AVKit/AVKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <objc/runtime.h>
 
@@ -112,6 +115,23 @@ static void key(NSString *letters, unsigned short code, NSEventModifierFlags fla
     [NSApp postEvent:[NSEvent keyEventWithType:t location:NSZeroPoint modifierFlags:flags timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil
                                     characters:letters charactersIgnoringModifiers:letters isARepeat:NO keyCode:code] atStart:NO];
 }
+static AVPlayerView *film_in(NSView *v) {
+  if ([v isKindOfClass:AVPlayerView.class]) return (AVPlayerView *)v;
+  for (NSView *s in v.subviews) { AVPlayerView *f = film_in(s); if (f) return f; }
+  return nil;
+}
+static BOOL film(NSString *does) {
+  for (NSWindow *w in NSApp.windows) {
+    AVPlayerView *f = w.visible ? film_in(w.contentView) : nil;
+    if (!f) continue;
+    if ([does isEqual:@"play"]) [f.player play];
+    if ([does isEqual:@"pause"]) [f.player pause];
+    NSSize a = f.bounds.size, b = w.frame.size, c = (w.screen ?: NSScreen.mainScreen).frame.size;
+    fprintf(stderr, "FILM %f %f %f %f %f %f %f %f\n", CMTimeGetSeconds(f.player.currentTime), f.player.rate, a.width, a.height, b.width, b.height, c.width, c.height);
+    return YES;
+  }
+  return NO;
+}
 static BOOL obey(NSString *what, NSString *name, NSString *value) {
   if ([what isEqual:@"tree"]) { tree(); return YES; }
   if ([what isEqual:@"scroll"]) {
@@ -132,10 +152,12 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
   if ([what isEqual:@"key"]) {
     if ([name isEqual:@"escape"]) key(@"\x1b", 53, 0);
     else if ([name isEqual:@"left"]) key([NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey], 123, NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
+    else if ([name isEqual:@"right"]) key([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], 124, NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
     else if ([name isEqual:@"command-f"]) { NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:0 context:nil characters:@"f" charactersIgnoringModifiers:@"f" isARepeat:NO keyCode:3]; return [NSApp.mainMenu performKeyEquivalent:e]; }
     else for (NSUInteger i = 0; i < name.length; i++) key([name substringWithRange:NSMakeRange(i, 1)], 0, 0);
     return YES;
   }
+  if ([what isEqual:@"film"]) return film(name);
   // The window as somebody drags it bigger or smaller, from its top left corner.
   if ([what isEqual:@"size"]) {
     NSSize z = NSSizeFromString([NSString stringWithFormat:@"{%@}", [name stringByReplacingOccurrencesOfString:@"x" withString:@","]]);

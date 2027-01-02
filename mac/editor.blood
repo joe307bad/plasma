@@ -379,7 +379,7 @@ fn fit(mut w: Window, mut e: Editor) -> bool needs { Kit } {
         hold(e.slot, e.body, 0.0)
         Kit.set_hidden(page, false)
         e.cover = .None
-        if e.sided && !w.has_side { Kit.set_collapsed(w.side, false); w.has_side = true }
+        if e.sided && !w.has_side && w.sides { Kit.set_collapsed(w.side, false); w.has_side = true }
         e.sided = false
         Kit.lay_out(w.pane)
         return true

@@ -194,6 +194,20 @@ about = "With the system's own player. WebM, which an iPhone can't play, says to
 verify = ["The tour's Files plays a video of six seconds to its end on both"]
 
 [[scenario.case]]
+id = "viewer-mac"
+name = "On a Mac a picture or a video fills the window, and a video the screen"
+about = "Small pictures stand side by side. One that is pressed is as large as the window, with the others an arrow away. A video plays on from where it was."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["Small pictures stand on as many lines as the window's width asks for", "The arrows and buttons lead to the picture before and after, each with what it shows and which one it is", "A video goes from the page to the window, to the screen and back without beginning again", "Escape and Close lead back to the same place on the page"]
+
+[[scenario.case]]
+id = "viewer-phone"
+name = "On an iPhone a picture fills the screen, and the others are a swipe away"
+about = "Small pictures stand side by side. One that is pressed is as large as the screen, with what it shows and which one it is."
+setup = ["Xcode 26 or newer, with an iPhone simulator"]
+verify = ["A swipe leads to the next picture and back", "Close leads back to the page"]
+
+[[scenario.case]]
 id = "ipad"
 name = "An app fills an iPad, with a sidebar"
 about = "The same app as on an iPhone. A view with places shows them in a sidebar beside the open one; a view without fills the screen."
