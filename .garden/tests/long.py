@@ -1,5 +1,5 @@
 """Long pages of an iPhone app, in bench/long, for long.robot. The same app is built with Plasma 0.0.16 too, to compare."""
-import os, re, shutil, statistics
+import os, re, shutil, statistics, time
 
 from robot.api.deco import keyword, library
 
@@ -100,7 +100,22 @@ class long:
     @keyword
     def a_card_above_a_list_is_whole(self):
         self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % LIST)
-        self.phone.shows('iphone-long-list', 'Detail 1', 'Detail 8', 'Plant 1')
+        self.phone.shows('iphone-long-list', 'Details', 'Detail 1', 'Detail 8', 'Plant 1')
+
+    @keyword
+    def its_title_is_whole_at_every_size_and_from_the_right(self):
+        """The table's corners once cut off its first letter, and from the right they would cut the last."""
+        try:
+            for size in ('extra-small', 'large', 'accessibility-extra-extra-extra-large'):
+                run('xcrun', 'simctl', 'ui', self.phone.id, 'content_size', size)
+                for way, more in (('left', []), ('right', ['-AppleTextDirection', 'YES', '-NSForceRightToLeftWritingDirection', 'YES'])):
+                    self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1' % LIST, *more)
+                    name = 'iphone-long-list-%s-%s' % (way, 'largest' if 'accessibility' in size else size)
+                    self.phone.shows(name, 'Details', 'Detail 1')
+                    time.sleep(1)  # the page has slid in by then
+                    self.phone.shows(name, 'Details', 'Detail 1')
+        finally:
+            run('xcrun', 'simctl', 'ui', self.phone.id, 'content_size', 'large')
 
     @keyword
     def what_is_typed_stays_above_the_keyboard(self):

@@ -30,6 +30,10 @@ A card with many lines above a list shows all of them
     [Tags]    case:plasma/production/pages-phone
     A Card Above A List Is Whole
 
+The title of a card above a list is whole, at every text size and from the right
+    [Tags]    case:plasma/production/pages-phone    AC-1
+    Its Title Is Whole At Every Size And From The Right
+
 A page with something to type in ends where the keyboard begins
     [Documentation]    One without fills the screen.
     [Tags]    case:plasma/production/pages-phone
