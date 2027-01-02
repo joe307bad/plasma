@@ -43,6 +43,14 @@ On an iPhone, files come from Photos or from Files
     An iPhone Takes What Is Picked In Photos
     An iPhone Takes What Is Picked In Files
 
+On an iPhone, photos come in the order they were picked
+    [Documentation]    The picker numbers them. The first takes longest to copy, and is still first. One that can't be copied
+    ...                leaves the others as they were.
+    [Tags]    case:plasma/production/files-order    AC-1    AC-2
+    The iPhone Is There
+    An iPhone Keeps The Order    order    Slow/first.png    Quick/second.png    Quick/third.png
+    An iPhone Keeps The Order    order-without-one    Quick/second.png    Gone/never.png    Slow/first.png    Quick/third.png
+
 On an iPhone, nothing changes if nothing is chosen
     [Tags]    case:plasma/production/files-phone
     The iPhone Is There

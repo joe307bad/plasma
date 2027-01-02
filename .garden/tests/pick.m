@@ -1,6 +1,7 @@
 // Answers the system's own picker for files.robot once it is up, as a person's choice would: nothing outside the app can
 // tap in it, and it is a process of its own. Loaded into the app in a simulator. $PICK has the files, a line each; it
 // waits $PICK_AFTER seconds, so that the picker can be photographed. An empty $PICK is somebody who thinks better of it.
+// From Photos, a file in a folder named Slow takes three seconds to come, as from iCloud, and one in Gone never does.
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
 
@@ -11,12 +12,28 @@
 @implementation Found
 @end
 
+static NSItemProvider *provider(NSURL *u) {
+    NSString *in = u.URLByDeletingLastPathComponent.lastPathComponent;
+    if (![in isEqual:@"Slow"] && ![in isEqual:@"Gone"]) return [[NSItemProvider alloc] initWithContentsOfURL:u];
+    NSItemProvider *p = NSItemProvider.new;
+    [p registerFileRepresentationForTypeIdentifier:@"public.png" fileOptions:0 visibility:NSItemProviderRepresentationVisibilityAll loadHandler:^NSProgress *(void (^done)(NSURL *, BOOL, NSError *)) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_global_queue(0, 0), ^{
+            fprintf(stderr, "pick: %s now\n", in.UTF8String);
+            if ([in isEqual:@"Gone"]) done(nil, NO, [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileNoSuchFileError userInfo:nil]);
+            else done(u, NO, nil);
+        });
+        return nil;
+    }];
+    return p;
+}
+
 static void answer(UIViewController *up, NSArray<NSURL *> *files) {
     if ([up isKindOfClass:PHPickerViewController.class]) {
         NSMutableArray *all = NSMutableArray.array;
-        for (NSURL *u in files) { Found *f = Found.new; f.itemProvider = [[NSItemProvider alloc] initWithContentsOfURL:u]; [all addObject:f]; }
+        for (NSURL *u in files) { Found *f = Found.new; f.itemProvider = provider(u); [all addObject:f]; }
         PHPickerViewController *p = (id)up;
         fprintf(stderr, "pick: Photos, %lu\n", all.count);
+        if (p.configuration.selection == PHPickerConfigurationSelectionOrdered) fprintf(stderr, "pick: numbered\n");
         [p.delegate picker:p didFinishPicking:all];
     } else {
         UIDocumentPickerViewController *p = (id)up;
