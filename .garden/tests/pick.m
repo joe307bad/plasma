@@ -3,7 +3,7 @@
 // waits until the test writes "go" in the file $PICK_TOLD, so that the picker can be photographed however long it takes to
 // come. A number in there is how far down the page goes then. Without that
 // file it waits $PICK_AFTER seconds. An empty $PICK is somebody who thinks better of it.
-// From Photos, a file in a folder named Slow takes three seconds to come, as from iCloud, and one in Gone never does.
+// From Photos, a file in a folder named Later takes three seconds to come, as from iCloud, and one in Gone never does.
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
 
@@ -16,7 +16,7 @@
 
 static NSItemProvider *provider(NSURL *u) {
     NSString *in = u.URLByDeletingLastPathComponent.lastPathComponent;
-    if (![in isEqual:@"Slow"] && ![in isEqual:@"Gone"]) return [[NSItemProvider alloc] initWithContentsOfURL:u];
+    if (![in isEqual:@"Later"] && ![in isEqual:@"Gone"]) return [[NSItemProvider alloc] initWithContentsOfURL:u];
     NSItemProvider *p = NSItemProvider.new;
     [p registerFileRepresentationForTypeIdentifier:@"public.png" fileOptions:0 visibility:NSItemProviderRepresentationVisibilityAll loadHandler:^NSProgress *(void (^done)(NSURL *, BOOL, NSError *)) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_global_queue(0, 0), ^{
