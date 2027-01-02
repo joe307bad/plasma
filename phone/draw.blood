@@ -66,11 +66,55 @@ fn flat(i: Option<Obj>) -> Option<Obj> needs { Kit } {
     if made is .Some(p) { .Some(Kit.as_template(p, 2)) } else { .None }
 }
 
+/// A dot that isn't round and full, drawn once for each look and as template, so it takes the colour it is given.
+fn drawn(form: plasma.Form, fill: plasma.Fill) -> Obj needs { Kit } {
+    let (kept, all) = (Kit.sel(c"plasmaDots"), class(c"UIImage"))
+    let made = match Kit.attached(all, kept) { .Some(m) => m, .None => { let m = make(c"NSMutableDictionary"); Kit.attach(all, kept, .Some(m), 1); m } }
+    let key = str_of("$form $fill")
+    if Kit.get(made, key) is .Some(i) { return i }
+    let path = Kit.empty_path(class(c"UIBezierPath"))
+    for part in plasma.drawn_dot(form, fill) { for i in 0..part.len() {
+        let at = Size { width: part[i].x * CELL_DOT, height: part[i].y * CELL_DOT }
+        if i == 0 { Kit.start_at(path, at) } else { Kit.on_to(path, at) }
+    } }
+    Kit.set_holes(path, true)
+    // At the screen's own number of pixels.
+    Kit.begin_picture(Size { width: CELL_DOT, height: CELL_DOT }, false, 0.0)
+    Kit.set_fill(Kit.color_label(class(c"UIColor")))
+    Kit.paint_path(path)
+    let i = Kit.picture() ?? make(c"UIImage")
+    Kit.end_picture()
+    let i = Kit.as_template(i, 2)
+    Kit.put(made, i, key)
+    i
+}
+
+/// What a dot looks like besides its colour, as it waits in a list of objects until it is drawn.
+struct Look { busy: bool, form: plasma.Form, fill: plasma.Fill, around: plasma.Form }
+fn Look.packed(l: Look) -> str { "${if l.busy { "b" } else { "-" }}${coded(l.form)}${match l.fill { .Full => "f", .Crossed => "x", .Hollow => "h" }}${coded(l.around)}" }
+fn coded(f: plasma.Form) -> str { match f { .Round => "r", .Square => "s", .Half => "b" } }
+fn form_of(c: str) -> plasma.Form { if c == "s" { .Square } else if c == "b" { .Half } else { .Round } }
+fn look_of(t: str) -> Look requires t.len() == 4 {
+    Look { busy: t[..1] == "b", form: form_of(t[1..2].clone()), fill: if t[2..3] == "x" { .Crossed } else if t[2..3] == "h" { .Hollow } else { .Full }, around: form_of(t[3..].clone()) }
+}
+
+test "how a dot looks is the same after waiting" {
+    for form in [plasma.Form.Round, plasma.Form.Square, plasma.Form.Half] { for fill in [plasma.Fill.Full, plasma.Fill.Crossed, plasma.Fill.Hollow] { for around in [plasma.Form.Round, plasma.Form.Square, plasma.Form.Half] {
+        let l = look_of(Look { busy: fill == .Full, form, fill, around }.packed())
+        assert l.busy == (fill == .Full) && l.form == form && l.fill == fill && l.around == around
+    } } }
+}
+
 /// A dot in a table's line, with an outline if it is `busy`. A view with round corners costs next to nothing,
 /// unlike a symbol.
-fn dot(tone: Obj, busy: bool) -> Obj needs { Kit } {
+fn dot(tone: Obj, look: Look) -> Obj needs { Kit } {
+    let busy = look.busy
     let d = make(c"UIView")
-    Kit.set_background(d, tone)
+    if look.form == .Round && look.fill == .Full { Kit.set_background(d, tone) } else {
+        let v = ours(Kit.init_image(Kit.alloc(class(c"UIImageView")), .Some(drawn(look.form, look.fill))))
+        Kit.set_tint(v, tone)
+        Kit.add_view(d, v)
+    }
     Kit.set_radius(Kit.layer(d), CELL_DOT / 2.0)
     Kit.set_active(Kit.exactly(Kit.width(d), CELL_DOT), true)
     Kit.set_active(Kit.exactly(Kit.height(d), CELL_DOT), true)
@@ -79,7 +123,7 @@ fn dot(tone: Obj, busy: bool) -> Obj needs { Kit } {
         let around = Kit.layer(class(c"CALayer"))
         let side = outlined(CELL_DOT)
         Kit.set_layer_frame(around, Rect { x: (CELL_DOT - side) / 2.0, y: (CELL_DOT - side) / 2.0, width: side, height: side })
-        outline(around, side, Kit.still())
+        outline(around, side, Kit.still(), look.around)
         Kit.add_layer(Kit.layer(d), around)
     }
     d
@@ -179,8 +223,16 @@ fn card(space: f64, edge: f64) -> Obj needs { Kit } {
     c
 }
 
-/// A setting's line: its name at the start, its control at the end.
-fn setting(label: str, control: Obj, also: Option<Obj>) -> Obj needs { Kit } {
+/// A setting's line: its name at the start, its control at the end. A `long` one, which has words of its own, stands
+/// under its name when text is very large: beside it, it would leave the name no room.
+fn setting(label: str, control: Obj, also: Option<Obj>, long: bool = false) -> Obj needs { Kit } {
+    if long && is_large() {
+        let all = line(true, 4.0)
+        Kit.set_alignment(all, 1)
+        Kit.add_arranged(all, words(label, .Body, .Label))
+        Kit.add_arranged(all, control)
+        return all
+    }
     let row = line(false, 12.0)
     Kit.add_arranged(row, words(label, .Body, .Label))
     let slack = make(c"UIView")
@@ -221,22 +273,36 @@ fn outlined(across: f64) -> f64 { across + (OUTLINE_GAP + OUTLINE) * 2.0 }
 
 /// The outline of a `busy` dot, in a square layer `side` points wide: most of a circle, turning
 /// round, or a whole one that stands still for people who reduce motion.
-fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
+/// One that isn't round doesn't turn itself: the gap in it runs around.
+fn outline(all: Obj, side: f64, still: bool, form: plasma.Form) needs { Kit } {
     let ring = Kit.layer(class(c"CAShapeLayer"))
     Kit.set_layer_frame(ring, Rect { x: 0.0, y: 0.0, width: side, height: side })
     let inset = OUTLINE / 2.0
-    let path = Kit.ellipse(Rect { x: inset, y: inset, width: side - OUTLINE, height: side - OUTLINE }, .None)
+    let corners = form.outline()
+    let wide = side - OUTLINE
+    let path = if form == .Round { Kit.ellipse(Rect { x: inset, y: inset, width: wide, height: wide }, .None) } else { Kit.blank_path() }
+    if form != .Round {
+        for i in 0..corners.len() { if i == 0 { Kit.path_from(path, .None, inset + corners[0].x * wide, inset + corners[0].y * wide) } else { Kit.path_to(path, .None, inset + corners[i].x * wide, inset + corners[i].y * wide) } }
+        Kit.path_end(path)
+    }
     Kit.set_path(ring, path)
     Kit.free_path(path)
     Kit.set_stroke(ring, OUTLINE)
     Kit.set_stroke_color(ring, Kit.cg_color(color(.Accent)))
     Kit.set_filling(ring, .None)
     if !still {
-        Kit.set_stroke_end(ring, 0.7)
+        let round = form == .Round
+        let long = plasma.way_around(corners) * wide
+        let number = class(c"NSNumber")
+        if round { Kit.set_stroke_end(ring, 0.7) } else {
+            let dashes = make(c"NSMutableArray")
+            for part in [0.7f64, 0.3f64] { Kit.push(dashes, Kit.decimal(number, part * long)) }
+            Kit.set_dashes(ring, dashes)
+        }
         Kit.set_cap(ring, str_of("round"))
-        let a = Kit.animation(class(c"CABasicAnimation"), str_of("transform.rotation.z"))
-        Kit.set_from(a, Kit.decimal(class(c"NSNumber"), 0.0))
-        Kit.set_to(a, Kit.decimal(class(c"NSNumber"), 6.283185307179586))
+        let a = Kit.animation(class(c"CABasicAnimation"), str_of(if round { "transform.rotation.z" } else { "lineDashPhase" }))
+        Kit.set_from(a, Kit.decimal(number, 0.0))
+        Kit.set_to(a, Kit.decimal(number, if round { 6.283185307179586 } else { 0.0 - long }))
         Kit.set_duration(a, 1.2)
         Kit.set_repeats(a, 1.0e9)
         // Counted from when the device started, not from now, so a screen that is drawn again goes
@@ -381,9 +447,9 @@ fn line_parts(l: plasma.Line, columns: Vec<plasma.Column>, card: Obj, first: boo
     for i in 0..std.num.min(l.cells.len(), columns.len()) {
         let name = if columns[i].about != "" { columns[i].about.clone() } else { columns[i].title.clone() }
         match l.cells[i] {
-            .Dot { color: tone, spoken, message, busy, own } => {
+            .Dot { color: tone, spoken, message, busy, own, form, fill, around } => {
                 let d = make(c"NSMutableArray")
-                for o in [color(tone), str_of(if busy { "busy" } else { "" })] { Kit.push(d, o) }
+                for o in [color(tone), str_of(Look { busy, form, fill, around }.packed())] { Kit.push(d, o) }
                 // One that is pressed by itself also has what VoiceOver says for it, and its message.
                 if own { if message is .Some(m) { Kit.push(d, str_of("${l.title}, $name: $spoken")); Kit.push(d, packed(m)) } }
                 // Four at most, but never without the one that is pressed by itself.
@@ -462,7 +528,7 @@ fn dotted(parts: Obj, p: Pressables) -> (Obj, Obj) needs { Kit } {
     let (dots, alone): (Obj, Vec<(Obj, Obj)>) = (Kit.at(parts, 4), [])
     for i in 0..Kit.count(dots) {
         let parts = Kit.at(dots, i)
-        let d = dot(Kit.at(parts, 0), told(.Some(Kit.at(parts, 1))) == "busy")
+        let d = dot(Kit.at(parts, 0), look_of(told(.Some(Kit.at(parts, 1)))))
         Kit.add_arranged(end, d)
         if Kit.count(parts) <= 2 { continue }
         let b = Kit.bare_button(class(c"UIButton"), 0)
@@ -845,7 +911,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             Kit.put(p.asks, items, str_of(label))
             Kit.set_spoken(v, .Some(str_of("$label: $now")))
             Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
-            setting(label, v, .None)
+            setting(label, v, .None, true)
         }
         .Date { label, value, message, least, most } => {
             let d = make(c"UIDatePicker")

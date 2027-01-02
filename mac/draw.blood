@@ -186,22 +186,36 @@ fn outlined(across: f64) -> f64 { across + (OUTLINE_GAP + OUTLINE) * 2.0 }
 
 /// The outline of a `busy` dot, in a square layer `side` points wide: most of a circle, turning
 /// round, or a whole one that stands still for people who reduce motion.
-fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
+/// One that isn't round doesn't turn itself: the gap in it runs around.
+fn outline(all: Obj, side: f64, still: bool, form: plasma.Form) needs { Kit } {
     let ring = Kit.layer(class(c"CAShapeLayer"))
     Kit.set_layer_frame(ring, Rect { x: 0.0, y: 0.0, width: side, height: side })
     let inset = OUTLINE / 2.0
-    let path = Kit.ellipse(Rect { x: inset, y: inset, width: side - OUTLINE, height: side - OUTLINE }, .None)
+    let corners = form.outline()
+    let wide = side - OUTLINE
+    let path = if form == .Round { Kit.ellipse(Rect { x: inset, y: inset, width: wide, height: wide }, .None) } else { Kit.blank_path() }
+    if form != .Round {
+        for i in 0..corners.len() { if i == 0 { Kit.path_from(path, .None, inset + corners[0].x * wide, inset + corners[0].y * wide) } else { Kit.path_to(path, .None, inset + corners[i].x * wide, inset + corners[i].y * wide) } }
+        Kit.path_end(path)
+    }
     Kit.set_path(ring, path)
     Kit.free_path(path)
     Kit.set_stroke(ring, OUTLINE)
     Kit.set_stroke_color(ring, Kit.cg_color(color(.Accent)))
     Kit.set_filling(ring, .None)
     if !still {
-        Kit.set_stroke_end(ring, 0.7)
+        let round = form == .Round
+        let long = plasma.way_around(corners) * wide
+        let number = class(c"NSNumber")
+        if round { Kit.set_stroke_end(ring, 0.7) } else {
+            let dashes = make(c"NSMutableArray")
+            for part in [0.7f64, 0.3f64] { Kit.push(dashes, Kit.decimal(number, part * long)) }
+            Kit.set_dashes(ring, dashes)
+        }
         Kit.set_cap(ring, str_of("round"))
-        let a = Kit.animation(class(c"CABasicAnimation"), str_of("transform.rotation.z"))
-        Kit.set_from(a, Kit.decimal(class(c"NSNumber"), 0.0))
-        Kit.set_to(a, Kit.decimal(class(c"NSNumber"), -6.283185307179586))
+        let a = Kit.animation(class(c"CABasicAnimation"), str_of(if round { "transform.rotation.z" } else { "lineDashPhase" }))
+        Kit.set_from(a, Kit.decimal(number, 0.0))
+        Kit.set_to(a, Kit.decimal(number, if round { -6.283185307179586 } else { 0.0 - long }))
         Kit.set_duration(a, 1.2)
         Kit.set_repeats(a, 1.0e9)
         // Counted from when the device started, not from now, so a screen that is drawn again goes
@@ -281,12 +295,37 @@ const CELL_DOT: f64 = 13.0
 
 /// The outline of a `busy` dot in the middle of `at`, to be put in `row` before the dot, so the dot is what is
 /// pressed.
-fn put_outline(row: Obj, at: Rect, how: u64) needs { Kit } {
+fn put_outline(row: Obj, at: Rect, how: u64, form: plasma.Form) needs { Kit } {
     let (v, side) = (make(c"NSView"), outlined(CELL_DOT))
     Kit.set_layered(v, true)
     put(row, v, Rect { x: at.x + (at.width - side) / 2.0, y: at.y + (at.height - side) / 2.0, width: side, height: side }, how)
-    outline(Kit.layer(v), side, Kit.still(Kit.workspace(class(c"NSWorkspace"))))
+    outline(Kit.layer(v), side, Kit.still(Kit.workspace(class(c"NSWorkspace"))), form)
 }
+
+/// A dot that isn't round and full, drawn once for each look and as template, so it takes the colour it is given.
+fn drawn(form: plasma.Form, fill: plasma.Fill) -> Obj needs { Kit } {
+    let (kept, all) = (Kit.sel(c"plasmaDots"), class(c"NSImage"))
+    let made = match Kit.attached(all, kept) { .Some(m) => m, .None => { let m = make(c"NSMutableDictionary"); Kit.attach(all, kept, .Some(m), 1); m } }
+    let key = str_of("$form $fill")
+    if Kit.get(made, key) is .Some(i) { return i }
+    let path = Kit.empty_path(class(c"NSBezierPath"))
+    for part in plasma.drawn_dot(form, fill) { for i in 0..part.len() {
+        let at = Size { width: part[i].x * DRAWN, height: part[i].y * DRAWN }
+        if i == 0 { Kit.start_at(path, at) } else { Kit.on_to(path, at) }
+    } }
+    // Even and odd, so there are holes.
+    Kit.set_rule(path, 1)
+    // Larger than it shows, so it is sharp on any screen.
+    let i = ours(Kit.init_picture(Kit.alloc(class(c"NSImage")), Size { width: DRAWN, height: DRAWN }))
+    Kit.begin_picture(i)
+    Kit.paint_path(path)
+    Kit.end_picture(i)
+    Kit.set_picture_size(i, Size { width: CELL_DOT, height: CELL_DOT })
+    Kit.set_template(i, true)
+    Kit.put(made, i, key)
+    i
+}
+const DRAWN: f64 = 52.0
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
 fn fills(v: plasma.View) -> bool { match v { .Rich { .. } | .Item { .. } | .Code { .. } | .Quoted { .. } | .Grid { .. } | .Links { .. } | .Fold { .. } | .Menu { .. } | .Date { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } | .List { .. } | .Drawing { .. } | .Progress { .. } => true, _ => false } }
