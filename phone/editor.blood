@@ -6,6 +6,8 @@
 namespace plasma.phone
 
 const EDITOR_HEIGHT: f64 = 420.0
+/// The least of one that fills its page, with its tools: a page that has no room for it scrolls.
+const EDITOR_LEAST: f64 = 160.0
 /// How wide the text and its preview have to be together to stand side by side.
 const TWO: f64 = 560.0
 
@@ -82,7 +84,7 @@ fn tool_button(t: plasma.Tool, n: u64, this: Obj) -> Obj needs { Kit } {
     b
 }
 
-fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, p: Pressables) -> Obj needs { Kit } {
+fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, fills: bool, p: Pressables) -> Obj needs { Kit } {
     let places = make(c"NSMutableArray")
     for x in pictures { Kit.push(places, str_of(x.0)); Kit.push(places, str_of(x.1)) }
     // The screen is drawn again around the same editor: its text, its cursor and what can be undone stay.
@@ -165,7 +167,13 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.set_hug(status, 1000.0, 1)
     Kit.set_resist(status, 1000.0, 1)
     let slot = make(c"UIView")
-    Kit.set_active(Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), true)
+    let tall = Kit.exactly(Kit.height(slot), if fills { 4000.0 } else { EDITOR_HEIGHT })
+    if fills {
+        // As high as it gets, and weaker than what holds the rest together and the page on its screen.
+        Kit.set_priority(tall, 100.0)
+        Kit.set_active(Kit.at_least(Kit.height(slot), EDITOR_LEAST), true)
+    }
+    Kit.set_active(tall, true)
     Kit.set_auto(body, false)
     Kit.add_view(slot, body)
     edges(body, slot)

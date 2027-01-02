@@ -197,6 +197,9 @@ pub fn audit(s: Screen) -> Vec<Finding> {
         above = p.level
     }
     for t in s.tools { button(t, l, mut out) }
+    let filling: u64 = if s.list_at() is .Some(_) { 1 } else { 0 }
+    for v in s.body { if v is .Editor { fills, .. } { if fills { filling += 1 } } }
+    if filling > 1 { out.push(Finding { rule: "one thing at most fills a page", about: s.title.clone() }) }
     for p in s.primary { button(p, l, mut out) }
     for i in 0..s.body.len() {
         view(s.body[i], 0, l, mut out)
@@ -367,4 +370,14 @@ test "each of two editors with one label, or none, counts on its page" {
     for name in ["plan", "notes"] { s.body.push(.Editor { label: "Text", value: "", name: name.clone() }) }
     s.body.push(.Editor { label: "", value: "", name: "more" })
     assert s.typed_names() == ["Text", "Text", ""]
+}
+
+test "one editor may fill a page, and not beside another or a list" {
+    let s = Screen.new("Plan", Primary.none())
+    s.body = [.Editor { label: "Plan", value: "", name: "plan", fills: true }, .Row { space: .Regular, items: [.Press { button: Button.new("Save", Msg { kind: 1 }) }] }]
+    assert s.filled_at() == .Some(0) && audit(s) == []
+    s.body.push(.Editor { label: "Notes", value: "", name: "notes", fills: true })
+    assert audit(s) == [Finding { rule: "one thing at most fills a page", about: "Plan" }]
+    s.body = [.Text { text: "Nothing", style: .Body, color: .Label }, .Editor { label: "Plan", value: "", name: "plan" }]
+    assert s.filled_at() == .None
 }

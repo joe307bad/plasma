@@ -540,13 +540,15 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     Kit.set_subtitle(w.window, str_of(s.subtitle))
     // A list is last and in sight, so what is above it is there at once.
     let lists = s.list_at() is .Some(_)
-    w.built = if lists { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
+    // So is an editor that fills the page, with what comes after it.
+    let whole = lists || s.filled_at() is .Some(_)
+    w.built = if whole { s.body.len() } else { std.num.min(FIRST, s.body.len()) }
     let first = heading(s)
     for v in s.body.slice(0, w.built) { first.push(v.clone()) }
     let body = stack(first, true, 16.0, 20.0, mut p)
-    // Fill: the list takes the room the rest leaves.
-    if lists { Kit.set_distribution(body, 0) }
-    Kit.set_active(w.full, lists)
+    // Fill: the list or the editor takes the room the rest leaves.
+    if whole { Kit.set_distribution(body, 0) }
+    Kit.set_active(w.full, whole)
     Kit.set_auto(body, false)
     Kit.add_view(w.page, body)
     for pair in [(Kit.top(body), Kit.top(w.page)), (Kit.leading(body), Kit.leading(w.page)), (Kit.trailing(body), Kit.trailing(w.page)), (Kit.bottom(body), Kit.bottom(w.page))] { let c = Kit.pin(pair.0, pair.1, 0.0); Kit.set_active(c, true); w.pins.push(c) }
@@ -556,7 +558,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     // Two editors may have one label, or none, which any field answers to: all have to be there.
     while typed_on(p) < s.typed_names().len() && build_next(mut w, s, body, mut p) {}
     if s.selected < s.places.len() { Kit.select_rows(w.table, Kit.index_set(class(c"NSIndexSet"), s.selected), false) } else { Kit.deselect_all(w.table, .None) }
-    if lists { Kit.lay_out(w.page) }
+    if whole { Kit.lay_out(w.page) }
     return_list(mut p, w.window)
     if old is .Some(_) { scroll_to(mut w, s, body, y, mut p) }
     if focus is .Some(f) {

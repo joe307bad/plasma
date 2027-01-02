@@ -35,6 +35,7 @@ IN_ARABIC = {
     'Waiting': 'انتظار',
     'Files': 'ملفات',
     'Writing': 'كتابة',
+    'Tabs': 'ألسنة',
     'Form': 'استمارة',
     'Table': 'جدول',
     'Task': 'المهمة',
@@ -44,7 +45,7 @@ IN_ARABIC = {
     'At Most': 'على الأكثر',
     'At Most: 12 km': 'على الأكثر: 12 كم',
 }
-PLACES = ['Welcome', 'Controls', 'Table', 'Sections', 'Pictures', 'Drawing', 'Waiting', 'Form', 'Writing', 'Files']
+PLACES = ['Welcome', 'Controls', 'Table', 'Sections', 'Pictures', 'Drawing', 'Waiting', 'Form', 'Writing', 'Files', 'Tabs']
 # What stays as it is in every language: names of things, and what isn't a word.
 NAMES = re.compile(r'Plasma|AppKit|UIKit|iPhone|Mac|VoiceOver|Apple|Markdown|EasyMDE|NSTextView|UITextView|ada@example\.com|https?://\S+|\[x\]')
 

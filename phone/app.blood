@@ -333,12 +333,14 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.set_keyboard_away(scroll, 2)
     // Only with something to type in: following the keyboard is much of what a page costs to show.
     let end = Kit.bottom(page)
-    if s.typed_names().len() > 0 { let edge = Kit.keyboard_edge(page); Kit.set_edge_safe(edge, false); end = Kit.top(edge) }
+    // A page that an editor fills ends above the tab bar too, so that what is below the editor can be seen.
+    let filled = s.filled_at() is .Some(_)
+    if s.typed_names().len() > 0 { let edge = Kit.keyboard_edge(page); Kit.set_edge_safe(edge, filled); end = Kit.top(edge) }
     for pair in [(Kit.top(scroll), Kit.top(page)), (Kit.bottom(scroll), end), (Kit.leading(scroll), Kit.leading(page)), (Kit.trailing(scroll), Kit.trailing(page))] { Kit.set_active(Kit.pin(pair.0, pair.1, 0.0), true) }
-    let body = line(true, 28.0)
+    let body = line(true, if filled { 12.0 } else { 28.0 })
     Kit.set_auto(body, false)
     Kit.use_margins(body, true)
-    Kit.set_margins(body, Insets { top: 16.0, leading: 20.0, bottom: 32.0, trailing: 20.0 })
+    Kit.set_margins(body, Insets { top: if filled { 8.0 } else { 16.0 }, leading: 20.0, bottom: if filled { 8.0 } else { 32.0 }, trailing: 20.0 })
     Kit.attach(c, Kit.sel(c"plasmaStack"), .Some(body), 1)
     if s.title_in_page {
         let name = words(s.title, .Title2, .Label)
@@ -366,11 +368,17 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         edges(body, Kit.content(scroll))
         Kit.set_active(Kit.pin(Kit.width(body), Kit.width(Kit.frame(scroll)), 0.0), true)
     }
+    if filled {
+        // As high as what shows of the page, unless that is less than it needs.
+        let high = Kit.pin(Kit.height(body), Kit.height(Kit.safe_area(scroll)), 0.0)
+        Kit.set_priority(high, 490.0)
+        Kit.set_active(high, true)
+    }
     Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
     end_editors(c)
     // As much as fills the screen, before it shows.
     let more = Kit.count(parts) > 0
-    for _ in 0..FIRST_PARTS { add_part(c) }
+    for _ in 0..(if filled { Kit.count(parts) } else { FIRST_PARTS }) { add_part(c) }
     while more && nears_end(c, 1.0) { more = grow(this, c, MORE_LINES) }
     if at is .Some(was) {
         Kit.lay_out(page)

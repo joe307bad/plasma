@@ -843,7 +843,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
             for v in body { Kit.add_arranged(all, draw(v, p)) }
             all
         }
-        .Editor { label, value, name, draft, pictures } => editor(label, name, value, draft, pictures, p)
+        .Editor { label, value, name, draft, pictures, fills } => editor(label, name, value, draft, pictures, fills, p)
         .Rich { words: all, style, color: tone } => rich(all, style, tone)
         .Item { level, mark, words: all } => item(level, mark, all)
         .Code { text } => code_block(text)
