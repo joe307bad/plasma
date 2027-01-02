@@ -314,6 +314,32 @@ class everyone:
         until('lines of %s, not %s' % (counts, lines()), lambda: lines() == list(map(int, counts)), 10)
 
     @keyword
+    def the_window_is(self, wide, high):
+        assert self.app.does('size %s %s' % (wide, high))
+        time.sleep(0.5)
+
+    @keyword
+    def the_page_is_scrolled_to_its_end(self):
+        before = self._box('Step 1.png')
+        for _ in range(4):
+            self.app.ask('scroll')
+            time.sleep(0.3)
+        assert self._box('Step 1.png') != before, 'the page doesn\'t scroll, so this would prove nothing'
+
+    @keyword
+    def side_by_side_are_in_sight(self, count):
+        """All of them are within what shows of the page."""
+        def seen():
+            page, _ = self.app.page(self.app.tree())
+            return sum(any(e.name == 'Step %d.png' % (i + 1) for e in page) for i in range(int(count)))
+        until('%s pictures in sight, not %d' % (count, seen()), lambda: seen() == int(count), 10)
+
+    @keyword
+    def the_tour_does_by_itself(self, place, *steps):
+        """On an iPhone, from that page: each step a moment after the one before. `wait` is a moment in which nothing happens."""
+        assert self.reader.ask('\t'.join(['open -PlasmaOpen', place, '-PlasmaEdit', ';;'.join(steps), *self.app.options])) == 'yes'
+
+    @keyword
     def remember_where_is(self, name):
         self.was = self._box(name)
 

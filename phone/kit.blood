@@ -307,6 +307,12 @@ pub extern service Kit {
     @objc("systemGroupedBackgroundColor") fn color_page(c: Obj) -> Obj
     @objc("secondarySystemGroupedBackgroundColor") fn color_card(c: Obj) -> Obj
     @objc("size") fn image_size(i: Obj) -> Size
+    @objc("imageByPreparingThumbnailOfSize:") fn smaller(i: Obj, move to: Size) -> Option<Obj>
+    @objc("presentedViewController") fn over_it(c: Obj) -> Option<Obj>
+    @objc("isBeingDismissed") fn is_leaving(c: Obj) -> bool
+    @objc("defaultManager") fn file_manager(c: Obj) -> Obj
+    @objc("attributesOfItemAtPath:error:") fn about_file(m: Obj, path: Obj, why: Option<Obj>) -> Option<Obj>
+    @objc("description") fn described(o: Obj) -> Obj
     @objc("drawInRect:") fn draw_image(i: Obj, move at: Rect)
     @objc("imageWithRenderingMode:") fn as_template(i: Obj, mode: i64) -> Obj
     fn begin_picture(move size: Size, solid: bool, scale: f64) = "UIGraphicsBeginImageContextWithOptions"

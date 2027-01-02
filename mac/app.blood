@@ -6,7 +6,7 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.resources(Kit.bundle(cla
 
 /// `tools` describes the toolbar as it is now, so it is only built again when it would differ.
 /// `full` makes the page as high as the window, for a list to fill. `picks` holds the sidebar's pop-up menus, and `choices` describes them as they are now. `bars` counts the toolbars it has had.
-struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, viewer: Option<Viewer>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
+struct Window { window: Obj, delegate: Obj, table: Obj, page: Obj, pane: Obj, toast: Option<Obj>, queue: Obj, split: Obj, side: Obj, picks: Obj, tabs: Option<Obj>, has_side: bool, tools: str, choices: str, fixed: u64, built: u64, full: Obj, bar: Obj, menus: str, menus_late: bool = false, own: i64, acts: Vec<plasma.Does>, sheet: Option<Obj>, viewer: Option<Viewer>, asking: Option<Asking>, places: str = "", ends: str = "", toolbar: Option<Bar> = .None, pins: Vec<Obj> = [], sides: bool = true, old: Option<Obj> = .None, bars: u64 = 0, pointer: Option<Pointer> = .None, glow: Option<Obj> = .None }
 /// The toolbar as it was built: what it holds, Back and Forward, and how much of it stays when a page's tools change.
 struct Bar { bar: Obj, names: Obj, items: Obj, ways: Vec<Obj>, stays: u64, buttons: u64 }
 
@@ -230,6 +230,7 @@ fn pull_down(c: plasma.Choice, tag: i64, style: plasma.TextStyle, queue: Obj) ->
 /// Gives the window the sidebar and toolbar that `s` asks for.
 fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
     let side = s.places.len() > 0 || s.choices.len() > 0 || s.order is .Some(_)
+    w.sides = side
     // It stays in the window, folded away: putting all of it in and taking it out took longer than most pages.
     // It goes before the rest and comes after it: rows that change while it is away are laid out once.
     if w.has_side && !side { w.has_side = false; Kit.set_collapsed(w.side, true) }
@@ -906,7 +907,7 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
                 // What covers a page goes with it.
                 if !same { close_viewer(mut w, true, p) }
                 body = show_page(mut w, s, .Some(body), y, same, keeps, mut p)
-                if !same { hush_films(mut p, false) }
+                if !same { hush_films(mut p, []) }
             } else {
                 s = next
                 if w.tabs is .Some(g) { Kit.set_tab(g, s.tab.to_i64()) }
@@ -941,7 +942,9 @@ pub fn run<S>(name: str, move state: S, draw: |S| -> plasma.Screen, on: |mut S, 
         // The page shows. What nobody sees yet comes now, before anything the person does is looked at: the lines
         // they may scroll to, and the menus. Another press that waits already may lead to a page with its own.
         if drawn { extend(mut w, s, body, NEAR, mut p); if w.viewer is .None { tend_photos(w, mut p) } }
-        hush_films(mut p, w.built < s.body.len() || !p.more.is_empty())
+        // A video further down than the page is built isn't drawn yet, and plays on.
+        let waits = w.built < s.body.len() || !p.more.is_empty()
+        hush_films(mut p, if waits && idle_films(p) { s.films() } else { [] })
         if w.menus_late && clicks.wait() > 0.0 && !press_waits(app, w.window, Kit.at(mode, 0)) { late_menus(mut w, s) }
         clear_old(mut w)
         end_turn(mut pace, w.window, p, s.work is .Some(_))

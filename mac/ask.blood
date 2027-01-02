@@ -143,7 +143,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
             q.finds.clear()
             q.found.clear()
             films_again(mut q)
-            hush_films(mut q, false)
+            hush_films(mut q, [])
             for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
         }
         return
@@ -167,7 +167,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     let body = stack(asks, true, 14.0, 0.0, mut q)
     // Its height is that of all it holds, so nothing in it waits until somebody scrolls there.
     build_all(mut q)
-    hush_films(mut q, false)
+    hush_films(mut q, [])
     let wide = if q.editors.is_empty() { SHEET_WIDTH } else { EDITOR_SHEET }
     let all = make(c"NSStackView")
     Kit.set_way(all, 1)

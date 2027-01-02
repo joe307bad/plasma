@@ -6,7 +6,7 @@ namespace plasma.mac
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
 /// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false, finds: Vec<Finder> = [], found: Vec<Finder> = [], films: Vec<Film> = [], photos: Vec<Small> = [], wide: f64 = 0.0 }
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false, finds: Vec<Finder> = [], found: Vec<Finder> = [], films: Vec<Film> = [], filmed: u64 = 0, photos: Vec<Small> = [], wide: f64 = 0.0 }
 /// A field that narrows the page while somebody types: what it held when the app last heard of it.
 struct Finder { label: str, box: Obj, had: str, message: plasma.Msg, reads: str }
 struct Named { name: str, control: Obj }

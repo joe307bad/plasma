@@ -87,6 +87,19 @@ Something pressed while a letter is being put together counts, and so does the l
     [Tags]    case:plasma/production/filter
     A Press While A Letter Is Put Together Keeps Both    iph    Number    Draw it on an iPhone    Write the screen
 
+What goes on below a picture that fills an iPhone's screen is said, and leads back to the page
+    [Documentation]    A sync begins and ends meanwhile: its toast hangs from the tab bar of the page below.
+    [Tags]    case:plasma/production/viewer-phone
+    Open The Tour
+    # SHOW, a moment later the tour's Sync.
+    The Tour Does By Itself    pictures    message 4294967288    wait    wait    wait    wait    wait    wait    wait    wait    message 15
+    Fills The Screen    A lake, 1 of 2
+    Sleep    4s
+    Fills The Screen    A lake, 1 of 2
+    Keep A Picture    large-toast
+    VoiceOver Presses    Close
+    VoiceOver Says    Side by Side
+
 One of several small pictures fills an iPhone's screen, and the others are a swipe away
     [Documentation]    Each says what it is and which of them, and it is the one that was pressed, also when the iPhone is turned.
     ...                Close leads back to the page.

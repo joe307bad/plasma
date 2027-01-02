@@ -7,6 +7,12 @@ const SMALL: f64 = 120.0
 const MOST: u64 = 65536
 
 fn small_photos(items: Vec<plasma.Photo>, p: Pressables) -> Obj needs { Kit } {
+    // None opens in a sheet, as on a Mac: the app may take the sheet away from under it.
+    if Kit.attached(p.screen, Kit.sel(c"plasmaIsSheet")) is .Some(_) {
+        let all = line(true, 12.0)
+        for i in items { Kit.add_arranged(all, draw(.Picture { file: i.file.clone(), spoken: .Says { text: i.says.clone() } }, p)) }
+        return all
+    }
     let all = Kit.attached(p.screen, Kit.sel(c"plasmaPhotos")) ?? { let new = make(c"NSMutableArray"); Kit.attach(p.screen, Kit.sel(c"plasmaPhotos"), .Some(new), 1); new }
     let group = make(c"NSMutableArray")
     let g = Kit.count(all)
@@ -30,9 +36,26 @@ fn small_photos(items: Vec<plasma.Photo>, p: Pressables) -> Obj needs { Kit } {
     out
 }
 
+/// The picture as small as it is shown, and sharp. A photo of a camera takes 48 MB as it is, and a page may have many. UIKit lets go of
+/// those that aren't used when memory is short. Another file of the same name has another date or length.
+fn small_image(file: str, target: Obj) -> Option<Obj> needs { Kit } {
+    let kept = Kit.attached(target, Kit.sel(c"plasmaSmall")) ?? { let new = make(c"NSCache"); Kit.attach(target, Kit.sel(c"plasmaSmall"), .Some(new), 1); new }
+    let about = Kit.about_file(Kit.file_manager(class(c"NSFileManager")), str_of(file), .None) ?? return .None
+    let key = str_of("$file ${told(.Some(Kit.described(about)))}")
+    if Kit.get(kept, key) is .Some(i) { return .Some(i) }
+    let whole = Kit.image_file(class(c"UIImage"), str_of(file)) ?? return .None
+    let is = Kit.image_size(whole)
+    // Three of its dots for each point, on the widest and the highest place that it gets.
+    let part = std.num.min(SMALL * 3.0 / std.num.max(is.height, 1.0), 900.0 / std.num.max(is.width, 1.0))
+    if part >= 1.0 { return .Some(whole) }
+    let i = Kit.smaller(whole, Size { width: std.num.max(is.width * part, 1.0), height: std.num.max(is.height * part, 1.0) }) ?? whole
+    Kit.put(kept, i, key)
+    .Some(i)
+}
+
 /// One of them, which is a button. What isn't there yet says so and can't be pressed.
 fn small(one: plasma.Photo, g: u64, group: Obj, p: Pressables) -> Obj needs { Kit } {
-    let image: Option<Obj> = if one.file == "" { .None } else { Kit.image_file(class(c"UIImage"), str_of(one.file)) }
+    let image: Option<Obj> = if one.file == "" { .None } else { small_image(one.file, p.target) }
     let i = image ?? return words(if one.says == "" { own("A picture that isn't here yet") } else { own_with("%1, which isn't here yet", one.says) }, .Footnote, .Secondary)
     let b = Kit.button(class(c"UIButton"), Kit.plain(class(c"UIButtonConfiguration")), .None)
     Kit.set_spoken(b, .Some(str_of(one.says)))
@@ -73,8 +96,10 @@ fn show_photo(this: Obj, n: u64) needs { Kit } {
     Kit.set_frame(back, Kit.bounds(Kit.attached(this, Kit.sel(c"plasmaWindow")) ?? return))
     Kit.set_background(back, Kit.color_page(class(c"UIColor")))
     Kit.set_view(screen, back)
-    // Over everything, also where a sheet would leave a strip of the page.
-    Kit.set_over(screen, 0)
+    // Over everything, also where a sheet would leave a strip of the page. The page stays in the window below it: a toast hangs
+    // from its tab bar. VoiceOver finds only what is on top.
+    Kit.set_over(screen, 5)
+    Kit.set_modal(back, true)
     let scroll = make(c"UIScrollView")
     Kit.set_paging(scroll, true)
     Kit.set_side_bar(scroll, false)

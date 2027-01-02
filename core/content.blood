@@ -78,6 +78,18 @@ fn gather(items: Vec<View>, mut out: Vec<View>) {
 /// Every `Progress` a screen shows, in the order they are drawn.
 pub fn Screen.progress(s: Screen) -> Vec<View> { let out: Vec<View> = []; gather(s.body, mut out); out }
 
+/// The files of every `Video` that a screen shows, also those further down that aren't drawn yet.
+pub fn Screen.films(s: Screen) -> Vec<str> { let out: Vec<str> = []; find_films(s.body, mut out); out }
+fn find_films(items: Vec<View>, mut out: Vec<str>) {
+    for v in items { match v {
+        .Video { file, .. } => out.push(file.clone())
+        .Row { items, .. } | .Column { items, .. } | .Group { items, .. } => find_films(items, mut out)
+        .Fold { open, items, .. } => if open { find_films(items, mut out) }
+        .Sections { body, .. } => find_films(body, mut out)
+        _ => {}
+    } }
+}
+
 fn stilled(items: Vec<View>) -> Vec<View> {
     [match v {
         .Progress { label, part, .. } => View.Progress { label: label.clone(), part: if part is .Some(_) { .Some(0.0) } else { .None }, reads: "" }
@@ -98,6 +110,13 @@ fn a_list(items: Vec<Item>, chosen: Option<u64>) -> Screen {
     let s = Screen.new("Plants", Primary.none())
     s.body.push(.List { label: "Plants", hint: "Search", items: items.clone(), chosen })
     s
+}
+
+test "the videos of a screen are found wherever they stand, but for what is folded away" {
+    let (a, b, c) = (View.Video { file: "a.mov", spoken: .Says { text: "A film" } }, View.Video { file: "b.mov", spoken: .Says { text: "A film" } }, View.Video { file: "c.mov", spoken: .Says { text: "A film" } })
+    let s = Screen.new("Films", Primary.none())
+    s.body = [a, .Group { title: "More", items: [.Row { items: [b], space: .Regular }] }, .Fold { title: "Old", note: "", open: false, message: Msg { kind: 1 }, items: [c] }, .Divider]
+    assert s.films() == ["a.mov", "b.mov"]
 }
 
 test "a list names itself and its lines, and fills the screen it is on" {

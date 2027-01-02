@@ -8,7 +8,7 @@ const APART: f64 = 12.0
 
 /// The tag of the page's small picture `i`, counted through all its groups, is `PHOTO + i`.
 const PHOTO: i64 = 9000000
-/// The tag of the button that has video `i` fill the window is `FILM + i * 2`, and the next one fills the screen.
+/// The tag of the button that has video number `n` fill the window is `FILM + n * 2`, and the next one fills the screen.
 const FILM: i64 = 10000000
 /// The viewer's own buttons.
 const CLOSE: i64 = 11000000
@@ -19,8 +19,8 @@ const WHOLE: i64 = 11000003
 /// A page's group of small pictures, whose first is number `first` of the page's.
 struct Small { outer: Obj, first: u64, parts: Vec<Obj>, photos: Vec<plasma.Photo>, wide: f64 = 0.0, tall: Option<Obj> = .None }
 /// A video of the page. Its view stays the same when the page is drawn again, so it plays on. `drawn` says that the page
-/// as it is now has it, in `slot`.
-struct Film { file: str, says: str, slot: Obj, view: Obj, player: Obj, stamp: f64, drawn: bool }
+/// as it is now has it, in `slot`. `n` is its own number, which no other gets: its buttons go by that, as videos before it may go.
+struct Film { n: u64, file: str, says: str, slot: Obj, view: Obj, player: Obj, stamp: f64, drawn: bool }
 
 /// What covers the page: a picture among others, or a video. `y` is how far the page was scrolled.
 struct Viewer { cover: Obj, room: Obj, photos: Vec<plasma.Photo>, at: u64, picture: Option<Obj> = .None, says: Obj, count: Obj, ways: Vec<Obj>, film: Option<Obj> = .None, big: Option<Obj> = .None, had: u64 = 0, inside: bool = true, y: f64, sided: bool = false }
@@ -70,6 +70,11 @@ fn photos(items: Vec<plasma.Photo>, mut p: Pressables) -> Obj needs { Kit } {
         Kit.add_view(outer, part)
         parts.push(part)
     }
+    // In a row nothing else says how wide it is: one picture at least, and four of them where there is room.
+    Kit.set_active(Kit.at_least(Kit.width(outer), THUMB.width), true)
+    let likes = Kit.exactly(Kit.width(outer), 4.0 * (THUMB.width + APART) - APART)
+    Kit.set_priority(likes, 200.0)
+    Kit.set_active(likes, true)
     let g = Small { outer, first, parts, photos: there }
     // As wide as the last one, or as on most windows, until its own width is known: the page is scrolled before that.
     place(mut g, if p.wide > 0.0 { p.wide } else { 4.0 * (THUMB.width + APART) })
@@ -106,7 +111,8 @@ fn film(file: str, says: str, mut p: Pressables) -> Obj needs { Kit } {
         let player = Kit.player(class(c"AVPlayer"), Kit.file_url(class(c"NSURL"), str_of(file)))
         Kit.set_player(view, player)
         Kit.push(p.held, view)
-        p.films.push(Film { file: file.clone(), says: says.clone(), slot, view, player, stamp: stamp_of(file), drawn: false })
+        p.filmed = (p.filmed + 1) % 400000
+        p.films.push(Film { n: p.filmed, file: file.clone(), says: says.clone(), slot, view, player, stamp: stamp_of(file), drawn: false })
         p.films.len() - 1
     }
     let f = p.films[i].clone()
@@ -124,13 +130,14 @@ fn film(file: str, says: str, mut p: Pressables) -> Obj needs { Kit } {
     if !f.drawn && Kit.attached(f.view, Kit.sel(c"plasmaAway")) is .None { Kit.remove_view(f.view); hold(slot, f.view, 0.0) }
     f.slot = slot
     f.drawn = true
+    let n = f.n
     p.films[i] = f
     if p.base == SHEET { return slot }
     let row = make(c"NSStackView")
     Kit.set_way(row, 0)
     Kit.set_spacing(row, 8.0)
     for one in [("macwindow", own("Fill the Window"), 0i64), ("arrow.up.left.and.arrow.down.right", own("Fill the Screen"), 1i64)] {
-        let b = sign(one.0, one.1, FILM + i.to_i64() * 2 + one.2, p.queue)
+        let b = sign(one.0, one.1, FILM + n.to_i64() * 2 + one.2, p.queue)
         // Two videos have two buttons each, told apart by what they show.
         if says != "" { Kit.set_spoken(b, .Some(str_of(own_with("%1, %2", one.1, says)))) }
         p.named.push(Named { name: "${one.1} $says", control: b })
@@ -151,13 +158,15 @@ fn films_again(mut p: Pressables) needs { Kit } {
     for i in 0..p.films.len() { p.films[i].drawn = false }
     p.photos = []
 }
-/// After it: one that isn't on this page doesn't go on speaking. With `waits`, some of the page isn't built yet, and it may
-/// be there. One that fills the window is let go when it comes back.
-fn hush_films(mut p: Pressables, waits: bool) needs { Kit } {
-    if waits { return }
+fn idle_films(p: Pressables) -> bool { for f in p.films { if !f.drawn { return true } }; false }
+/// After it: one that isn't on this page doesn't go on speaking. `later` has the files of the page's videos while some of it
+/// isn't built yet: it may be there. One that fills the window is let go when it comes back.
+fn hush_films(mut p: Pressables, later: Vec<str>) needs { Kit } {
     let left: Vec<Film> = []
     for f in p.films {
-        if f.drawn || Kit.attached(f.view, Kit.sel(c"plasmaAway")) is .Some(_) { left.push(f.clone()); continue }
+        let waits = false
+        for x in later { if x == f.file { waits = true } }
+        if f.drawn || waits || Kit.attached(f.view, Kit.sel(c"plasmaAway")) is .Some(_) { left.push(f.clone()); continue }
         Kit.pause(f.player)
         Kit.drop_same(p.held, f.view)
     }
@@ -262,9 +271,11 @@ fn film_of(w: Window, p: Pressables) -> Option<Film> {
     .None
 }
 
-fn open_film(mut w: Window, i: u64, whole: bool, p: Pressables) needs { Kit } {
-    if i >= p.films.len() || w.viewer is .Some(_) { return }
-    let f = p.films[i].clone()
+fn open_film(mut w: Window, n: u64, whole: bool, p: Pressables) needs { Kit } {
+    if w.viewer is .Some(_) { return }
+    let found: Option<Film> = .None
+    for x in p.films { if x.n == n { found = .Some(x.clone()) } }
+    let f = found ?? return
     Kit.attach(f.view, Kit.sel(c"plasmaAway"), .Some(f.view), 0)
     open_viewer(mut w, [], 0, .Some(f.view), !whole)
     if w.viewer is .Some(v) { Kit.set_typed(v.says, str_of(f.says)); move_film(f, v.room) }
@@ -326,12 +337,15 @@ fn close_viewer(mut w: Window, all: bool, p: Pressables) needs { Kit } {
     }
     Kit.remove_view(v.cover)
     Kit.set_hidden(Kit.at(Kit.children(w.pane), 0), false)
-    if v.sided && !w.has_side { Kit.set_collapsed(w.side, false); w.has_side = true }
+    // A page that was drawn again meanwhile may have none now.
+    if v.sided && !w.has_side && w.sides { Kit.set_collapsed(w.side, false); w.has_side = true }
     Kit.lay_out(w.pane)
     if all { return }
     // Where the page was, with the keyboard on what was looked at.
     let clip = Kit.clip_of(w.page)
-    Kit.scroll_clip(clip, Size { width: 0.0, height: v.y })
+    // It may be shorter now than it was, or the window higher.
+    Kit.lay_out(w.page)
+    Kit.scroll_clip(clip, Size { width: 0.0, height: std.num.min(v.y, std.num.max(Kit.bounds(w.page).height - Kit.bounds(clip).height, 0.0)) })
     Kit.scrolled_clip(Kit.clip_of(clip), clip)
     let name = if f is .Some(x) { "${own(if v.inside { "Fill the Window" } else { "Fill the Screen" })} ${x.says}" } else if v.at < v.photos.len() { v.photos[v.at].says.clone() } else { "" }
     for n in p.named { if n.name == name { let _ = Kit.focus(w.window, n.control); break } }

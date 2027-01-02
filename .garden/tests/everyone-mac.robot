@@ -119,6 +119,18 @@ Small pictures stand side by side on a Mac, and one shows as large as the window
     VoiceOver Presses    Close
     Is Where It Was    Step 3.png
 
+A page that became shorter below a picture on a Mac is never shown past its end
+    [Documentation]    The window is made larger while the picture fills it, so the page no longer has to be scrolled.
+    [Tags]    case:plasma/production/viewer-mac
+    Open The Tour With    Step 1.png    Step 2.png    Step 3.png    Step 4.png    Step 5.png    Step 6.png    Step 7.png
+    Side By Side Are    900    3    3    1
+    The Page Is Scrolled To Its End
+    VoiceOver Presses    Step 7.png
+    The Window Is    1300    1000
+    Keys Are Pressed    escape
+    Side By Side Are In Sight    7
+    Keep A Picture    large-shorter
+
 A video fills the window or the screen on a Mac, and plays on
     [Documentation]    With a button or Escape it goes back, one step at a time, and it is never begun again. The window that is as
     ...                big as the screen opens behind all others here, so nobody's work is covered.
