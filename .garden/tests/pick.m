@@ -1,7 +1,8 @@
 // Answers the system's own picker for files.robot once it is up, as a person's choice would: nothing outside the app can
 // tap in it, and it is a process of its own. Loaded into the app in a simulator. $PICK has the files, a line each; it
 // waits until the test writes "go" in the file $PICK_TOLD, so that the picker can be photographed however long it takes to
-// come. A number in there is how far down the page goes then. An empty $PICK is somebody who thinks better of it.
+// come. A number in there is how far down the page goes then. Without that
+// file it waits $PICK_AFTER seconds. An empty $PICK is somebody who thinks better of it.
 // From Photos, a file in a folder named Slow takes three seconds to come, as from iCloud, and one in Gone never does.
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
@@ -76,7 +77,8 @@ static void look(void) {
         fprintf(stderr, "pick: up\n");
         NSMutableArray *files = NSMutableArray.array;
         for (NSString *p in [@(getenv("PICK") ?: "") componentsSeparatedByString:@"\n"]) if (p.length) [files addObject:[NSURL fileURLWithPath:p]];
-        wait_for_go(up, files);
+        if (getenv("PICK_TOLD")) wait_for_go(up, files);
+        else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, atof(getenv("PICK_AFTER") ?: "1") * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ answer(up, files); });
         return;
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 5), dispatch_get_main_queue(), ^{ look(); });
