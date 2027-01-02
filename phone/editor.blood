@@ -102,6 +102,8 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
             let read = if Kit.attached(view, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == has } else { false }
             if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) != value || read { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) }
         }
+        // One that nobody has typed in since goes on showing what the app has.
+        if name != "" && value != has { if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) == has { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) } }
         known_as(view, label, value, p)
         return thing(e, "outer")
     }
@@ -188,6 +190,8 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     let all = Kit.attached(p.screen, Kit.sel(c"plasmaEditors")) ?? make(c"NSMutableArray")
     Kit.push(all, e)
     Kit.attach(p.screen, Kit.sel(c"plasmaEditors"), .Some(all), 1)
+    // The screen has the editor, and so isn't held by it.
+    Kit.attach(e, Kit.sel(c"plasmaScreen"), .Some(p.screen), 0)
     // From now on every change comes back to the app, as a press does.
     Kit.set_delegate(view, p.target)
     look_after(e)
@@ -311,6 +315,19 @@ fn restyle(view: Obj, text: str) needs { Kit } {
     if text == "" { Kit.set_typing(view, attributes(plasma.Look {})) }
 }
 
+/// A button that can be pressed only while an editor of the screen holds another text than `was`.
+fn wait_for(b: Obj, editor: str, was: str, p: Pressables) needs { Kit } {
+    Kit.set_enabled(b, false)
+    let all = Kit.attached(p.screen, Kit.sel(c"plasmaWaits")) ?? return
+    for x in [b, str_of(editor), str_of(was)] { Kit.push(all, x) }
+    for e in editors_of(p.screen) { let_wait(e, told(Kit.text(thing(e, "view")))) }
+}
+fn let_wait(e: Obj, text: str) needs { Kit } {
+    let all = Kit.attached(Kit.attached(e, Kit.sel(c"plasmaScreen")) ?? return, Kit.sel(c"plasmaWaits")) ?? return
+    let name = told(Kit.get(e, str_of("name")))
+    for i in 0..Kit.count(all) / 3 { if told(.Some(Kit.at(all, i * 3 + 1))) == name { Kit.set_enabled(Kit.at(all, i * 3), told(.Some(Kit.at(all, i * 3 + 2))) != text) } }
+}
+
 /// Makes the editor look like its text, after anything happened to it. Answers whether the text is
 /// another than before.
 fn look_after(e: Obj) -> bool needs { Kit } {
@@ -339,6 +356,7 @@ fn look_after(e: Obj) -> bool needs { Kit } {
         Kit.set_enabled(b, !alone || t.act == .Preview || t.act == .Side || t.act == .Full || t.act == .Guide)
     }
     count_out(e, now)
+    let_wait(e, now.text)
     if previewing || is_on(e, "side") { render(e, now.text) }
     typed
 }
@@ -350,6 +368,9 @@ fn count_out(e: Obj, now: plasma.Written) needs { Kit } {
 
 /// The `name` of the editor that shows, which says whose text `typed` answers; empty without one.
 pub fn typing(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.get(e, str_of("name"))) } else { "" } }
+
+/// What the app gave that editor when its page was drawn last: what is typed there began as this.
+pub fn given(this: Obj) -> str needs { Kit } { if editor_here(this) is .Some(e) { told(Kit.attached(thing(e, "view"), Kit.sel(c"plasmaGiven"))) } else { "" } }
 
 /// Says that the text is kept, with the time, below the editor.
 pub fn autosaved(this: Obj) needs { Kit } {

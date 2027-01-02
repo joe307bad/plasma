@@ -146,6 +146,28 @@ class filled(everyone):
         until('%r as the chosen tab' % name, one, 10)
 
     @keyword
+    def start_over_waits_for_the_first_key(self):
+        """It can't be pressed until something was typed, and brings the text back that was there. Then it waits again."""
+        phone = self.phone is not None
+        if phone:
+            self.open_the_tour()
+            self.app.go('Tabs')
+        else:
+            self._at('tabs')
+        says = lambda: [e.value for e in self.app.tree() if e.kind in ('TextArea', 'TextView')][0]
+        ready = lambda: [e.box[2] > 0 and e.enabled for e in self.app.tree() if e.kind == 'Button' and e.name == 'Start Over'] == [True]
+        before = says()
+        assert not ready(), 'it can be pressed before anything was typed'
+        self._keep('filled-%s-unchanged' % self.app.where)
+        assert self.app.does('set Notes\tMine')
+        until('Start Over to wake up', ready, 10)
+        self._keep('filled-%s-changed' % self.app.where)
+        assert 'Mine' in says()
+        assert self.app.does('press Start Over')
+        until('the text from before', lambda: says() == before and not ready(), 10)
+        self._keep('filled-%s-again' % self.app.where)
+
+    @keyword
     def the_tabs_are_used_with_the_keyboard(self):
         """Tab leads to them, the arrows go from one to the other, and the space bar chooses."""
         self._at('tabs')

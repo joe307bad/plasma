@@ -210,6 +210,7 @@ fn press(b: plasma.Button, p: Pressables) -> Obj needs { Kit } {
     Kit.set_spoken(v, .Some(str_of(b.title())))
     Kit.set_active(Kit.at_least(Kit.height(v), SMALLEST_TAP), true)
     Kit.set_enabled(v, b.is_enabled())
+    if b.is_enabled() { if b.waits_for() is .Some((editor, was)) { wait_for(v, editor, was, p) } }
     // Touch up inside.
     Kit.on_press(v, p.target, Kit.sel(c"plasmaPress:"), 64)
     v

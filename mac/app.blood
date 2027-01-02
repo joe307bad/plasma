@@ -294,6 +294,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         w.ends = ends
         p.buttons.clear()
         p.named.clear()
+        p.waits.clear()
         let (names, items) = (make(c"NSMutableArray"), make(c"NSMutableDictionary"))
         let ways: Vec<Obj> = []
         // One bar across the window, the same on every screen: Back and Forward by the window's
@@ -335,6 +336,7 @@ fn arrange(mut w: Window, s: plasma.Screen, mut p: Pressables) needs { Kit } {
         w.fixed = p.buttons.len()
         // The toolbar has a loop of its own for the keyboard.
         p.named.clear()
+        p.waits.clear()
         Kit.attach(w.delegate, Kit.sel(c"plasmaNames"), .Some(names), 1)
         Kit.attach(w.delegate, Kit.sel(c"plasmaItems"), .Some(items), 1)
         // AppKit makes toolbars of one name change together, also with one that was just replaced and has
@@ -520,6 +522,7 @@ fn show_page(mut w: Window, s: plasma.Screen, old: Option<Obj>, y: f64, same: bo
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaOldFields"), p.old, 1)
     p.fields = make(c"NSMutableDictionary")
     p.named.clear()
+    p.waits.clear()
     Kit.attach(Kit.app(class(c"NSApplication")), Kit.sel(c"plasmaFields"), .Some(p.fields), 1)
     // The page before only stops being seen now. Taking it apart is left until this one shows: see `clear_old`.
     clear_old(mut w)

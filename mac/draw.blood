@@ -6,7 +6,7 @@ namespace plasma.mac
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
 /// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false }
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], waits: Vec<Waits> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -31,6 +31,8 @@ const FEW: u64 = 9
 /// A button that nobody sees, over (or `behind`) what is in `row`, with `menu` for the right button. At `frame`, as in a table, or as big as `over`.
 /// Making these takes longer than drawing what they cover, so they come once the page shows: see `add_covers`.
 struct Cover { row: Obj, over: Obj, frame: Option<Rect> = .None, how: u64 = 0, button: plasma.Button, tip: str, spoken: str = "", behind: bool = false, menu: Option<Obj> = .None }
+/// A button that waits for what an editor holds to be another text than `was`: see `tend_these`.
+struct Waits { control: Obj, editor: str, was: str, on: bool = false }
 struct Press { message: plasma.Msg, confirm: Option<plasma.Confirmation> }
 
 /// How tall a picture or a video is drawn: enough to read a screenshot, and room for more below.
@@ -90,7 +92,8 @@ fn wire(control: Obj, b: plasma.Button, mut p: Pressables) needs { Kit } {
     Kit.set_tag(control, p.base + p.buttons.len().to_i64())
     Kit.set_target(control, .Some(p.queue))
     Kit.set_action(control, Kit.sel(c"addObject:"))
-    Kit.set_enabled(control, b.is_enabled())
+    Kit.set_enabled(control, b.is_enabled() && b.waits_for() is .None)
+    if b.is_enabled() { if b.waits_for() is .Some((editor, was)) { p.waits.push(Waits { control, editor, was }) } }
 }
 
 /// Points a control that sends a value at the queue; `meaning` reads the value once it is pressed.
