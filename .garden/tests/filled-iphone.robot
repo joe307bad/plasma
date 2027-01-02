@@ -22,3 +22,7 @@ On an iPhone on its side nothing is cut off
 On an iPhone what was typed stays over another tab
     [Tags]    AC-5    AC-6
     What Was Typed Stays Over Another Tab    A thought that nobody saved
+
+On an iPhone a button waits for the first change in the editor
+    [Tags]    AC-8
+    Start Over Waits For The First Key

@@ -32,3 +32,7 @@ The tabs are used with the keyboard alone
 An ordinary editor is as high as before
     [Tags]    AC-7
     An Ordinary Editor Is As High In Every Window    400    980x660    1300x900
+
+On a Mac a button waits for the first change in the editor
+    [Tags]    AC-8
+    Start Over Waits For The First Key

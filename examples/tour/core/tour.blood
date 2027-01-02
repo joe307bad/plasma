@@ -147,6 +147,8 @@ pub const GIVEN: u32 = 41
 pub const READ: u32 = 42
 /// Other words are in the field that narrows the tasks.
 pub const FIND: u32 = 43
+/// The notes as they were before anybody wrote in them.
+pub const OVER: u32 = 44
 /// What the editor begins with.
 const WRITING: str = "# Plasma\n\nThis editor is **a port** of *EasyMDE*, drawn by Apple's own text views.\n\n* Signs stay visible\n* Lists go on by themselves\n    1. and count\n\n- [x] Checklists\n- [ ] Tables\n\n| Mac | iPhone |\n| --- | ------ |\n| `NSTextView` | `UITextView` |\n\n> See [the Markdown guide](https://www.markdownguide.org/basic-syntax/)."
 
@@ -307,6 +309,7 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         NOT_NOW => m.inviting = false
         UNDERSTOOD => m.alert = 0
         READ => m.refused = ""
+        OVER => { m.notes = sample(m.language); m.draft += 1 }
         _ => {}
     }
 }
@@ -473,7 +476,9 @@ fn in_tabs(m: Model, mut s: plasma.Screen) {
     for d in m.done { if !d { left += 1 } }
     if part == 1 { s.body.push(.Steps { items: [plasma.Step { title: t.said("Described"), symbol: .Check, color: .Good, state: t.said("done") }, plasma.Step { title: t.said("Shipped"), symbol: .Circle, color: .Secondary, state: t.said("next") }] }); return }
     s.body.push(.Editor { label: t.said("Notes"), value: m.notes.clone(), name: "notes", draft: .Some(plasma.Msg { kind: DRAFT }), fills: true })
-    s.body.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Mark All Done"), plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0) }, .Gap, plasma.note(t.with("%1 left", "$left"))] })
+    // Another draft is another text in the editor.
+    s.draft = m.draft
+    s.body.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(t.said("Start Over"), plasma.Msg { kind: OVER }).once_typed("notes", sample(t)) }, .Press { button: plasma.Button.new(t.said("Mark All Done"), plasma.Msg { kind: ALL_DONE }).enabled_if(left > 0) }, .Gap, plasma.note(t.with("%1 left", "$left"))] })
 }
 
 /// An event: several fields with room for notes, a switch, days and a menu, a sheet that invites

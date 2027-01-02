@@ -155,6 +155,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     q.fields = make(c"NSMutableDictionary")
     q.buttons.clear()
     q.named.clear()
+    q.waits.clear()
     q.later = []
     q.more = []
     q.covers = []

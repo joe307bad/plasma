@@ -84,6 +84,10 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
             let read = if Kit.attached(kept.view, Kit.sel(c"plasmaRead")) is .Some(t) { (Kit.utf8(t).to_str() ?? "") == text_of(kept) } else { false }
             if given != value || read { write_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }) }
         }
+        // One that nobody has typed in since goes on showing what the app has.
+        if name != "" && value != text_of(kept) && Kit.attached(kept.view, Kit.sel(c"plasmaGiven")) is .Some(t) {
+            if (Kit.utf8(t).to_str() ?? "") == text_of(kept) { write_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }); kept.text = value.clone() }
+        }
         known_as(kept.view, label, value, mut p)
         p.editors[i] = kept
         return p.editors[i].outer
@@ -403,6 +407,7 @@ fn tend_these(mut w: Window, mut p: Pressables, saved: Option<str>, mut out: Vec
             continue
         }
         if tend(mut w, mut e, if e.draft is .Some(_) { saved.clone() } else { .None }) is .Some(m) { out.push(m) }
+        for x in mut p.waits { if x.editor == e.name && x.on != (e.text != x.was) { x.on = !x.on; Kit.set_enabled(x.control, x.on) } }
         p.editors[i] = e
         i += 1
     }

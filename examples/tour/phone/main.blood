@@ -103,6 +103,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
             if plasma.phone.is_deep(this) { plasma.phone.update(this, at(m.place), shown(m)) }
             return
         }
+        if msg.kind == tour.OVER { std.sys.write_text(notes_at(), tour.sample(tour.language(plasma.phone.wanted_language()))) ?? () }
         if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
         // The system's own sheets, which leave the page as it is until something was chosen in them.
         if msg.kind == tour.CHOOSE { plasma.phone.ask_which(this, said("Add Files"), [(said("Photos"), plasma.Msg { kind: tour.PHOTOS }), (said("Files"), plasma.Msg { kind: tour.BROWSE })]); return }
