@@ -57,6 +57,10 @@ pub extern service Calls {
     @objc("performSelectorOnMainThread:withObject:waitUntilDone:") fn on_main(o: Obj, s: Sel, with: Obj, wait: bool)
     fn temporary() -> Obj = "NSTemporaryDirectory"
     @objc("addObject:") fn push(a: Obj, o: Obj)
+    @objc("replaceObjectAtIndex:withObject:") fn put(a: Obj, i: u64, o: Obj)
+    fn copy_block(b: CopyBlock) -> Obj = "_Block_copy"
+    @c_symbol("plasma_phone_copied") fn copied_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
+    @objc("bytes") fn bytes(d: Obj) -> u64
     @objc("numberWithUnsignedLongLong:") fn number(c: Obj, n: u64) -> Obj
     @objc("unsignedLongLongValue") fn value(n: Obj) -> u64
     @objc("dequeueReusableCellWithIdentifier:") fn used_cell(t: Obj, name: Obj) -> Option<Obj>
@@ -561,12 +565,11 @@ pub extern service Kit {
     @c_symbol("plasma_phone_ink") fn ink_cb() -> std.ffi.CFn<fn(Obj, Obj) -> Obj>
     @objc("colorWithDynamicProvider:") fn adapting(c: Obj, provider: Obj) -> Obj
     @objc("setAttributedPlaceholder:") fn set_styled_hint(f: Obj, text: Obj)
-    fn copy_block(b: CopyBlock) -> Obj = "_Block_copy"
-    @c_symbol("plasma_phone_copied") fn copied_cb() -> std.ffi.CFn<fn(Obj, Option<Obj>, Option<Obj>)>
     @c_symbol("plasma_phone_documents") fn documents_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_photos") fn photos_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_picked") fn picked_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @objc("setSelectionLimit:") fn set_limit(c: Obj, most: i64)
+    @objc("setSelection:") fn set_selection(c: Obj, how: i64)
     @objc("setPreferredAssetRepresentationMode:") fn set_as_is(c: Obj, mode: i64)
     @objc("initWithConfiguration:") fn init_photos(p: Obj, how: Obj) -> Obj
     @objc("initForOpeningContentTypes:asCopy:") fn init_documents(p: Obj, kinds: Obj, copies: bool) -> Obj
