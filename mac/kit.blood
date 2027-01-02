@@ -211,6 +211,16 @@ pub extern service Kit {
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("layoutSubtreeIfNeeded") fn lay_out(v: Obj)
     @objc("contentView") fn content_view(o: Obj) -> Obj
+    @objc("superview") fn view_over(v: Obj) -> Option<Obj>
+    @objc("initWithRect:options:owner:userInfo:") fn init_area(a: Obj, move r: Rect, how: u64, owner: Option<Obj>, more: Option<Obj>) -> Obj
+    @objc("addTrackingArea:") fn add_area(v: Obj, a: Obj)
+    @objc("trackingArea") fn event_area(e: Obj) -> Option<Obj>
+    @objc("locationInWindow") fn event_at(e: Obj) -> Size
+    @objc("windowNumber") fn window_number(w: Obj) -> i64
+    @objc("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:") fn mouse_event(c: Obj, kind: u64, move at: Size, flags: u64, time: f64, window: i64, context: Option<Obj>, number: i64, clicks: i64, pressure: f32) -> Obj
+    @objc("isSelected") fn is_selected(v: Obj) -> bool
+    @objc("isActive") fn is_active(app: Obj) -> bool
+    @objc("accessibilityDisplayShouldIncreaseContrast") fn wants_contrast(w: Obj) -> bool
     @objc("hitTest:") fn under(v: Obj, move at: Size) -> Option<Obj>
     @objc("performClick:") fn perform_click(b: Obj, from: Option<Obj>)
     @objc("setContentView:") fn set_content(o: Obj, v: Obj)
@@ -366,6 +376,7 @@ pub extern service Kit {
     @c_symbol("plasma_list_count") fn list_count_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>
     @c_symbol("plasma_list_cell") fn list_cell_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Option<Obj>, i64) -> Option<Obj>>
     @c_symbol("plasma_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_tint") fn tint_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     fn add_work(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj)>, types: std.ffi.CStr) -> bool = "class_addMethod"
     @objc("performSelectorInBackground:withObject:") fn beside(o: Obj, s: Sel, with: Obj)
     @objc("type") fn event_kind(e: Obj) -> u64
@@ -570,6 +581,9 @@ pub extern service Calls {
     @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
     @objc("setAlignment:") fn set_text_side(o: Obj, side: i64)
     @objc("unsignedLongLongValue") fn whole_of(n: Obj) -> u64
+    // The line around a dot.
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
     // A drawing's shapes.
     @objc("doubleValue") fn decimal_of(n: Obj) -> f64
     @objc("size") fn size_of(text: Obj) -> Size
@@ -636,6 +650,11 @@ pub shareable extern service Waker {
 
 @c_fn("plasma_point") pub fn point(this: Obj, _cmd: Sel) needs { Calls } { Calls.point_at(this, Calls.bounds(this), Calls.hand(Calls.class_named(c"NSCursor") ?? return)) }
 
+/// AppKit wants the line around a dot in the colours of now: at first, and when the Mac turns dark or light.
+@c_fn("plasma_tint") pub fn tint(this: Obj, _cmd: Sel) needs { Calls } {
+    Calls.set_stroke_color(Calls.attached(this, Calls.sel(c"plasmaRing")) ?? return, Calls.cg_color(Calls.attached(this, Calls.sel(c"plasmaTone")) ?? return))
+}
+
 /// Defines the delegate class, a top-down view and what shows a pointing hand, once.
 fn define_classes() needs { Kit } {
     if Kit.new_class(class(c"NSObject"), c"PlasmaDelegate", 0) is .Some(d) {
@@ -660,6 +679,11 @@ fn define_classes() needs { Kit } {
         let _ = Kit.add_flag(v, Kit.sel(c"isFlipped"), Kit.yes_cb(), c"B@:")
         // It is given what to draw again, which is never less than all of it here.
         let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
+        Kit.register(v)
+    }
+    if Kit.new_class(class(c"NSView"), c"PlasmaRing", 0) is .Some(v) {
+        let _ = Kit.add_flag(v, Kit.sel(c"wantsUpdateLayer"), Kit.yes_cb(), c"B@:")
+        let _ = Kit.add_act(v, Kit.sel(c"updateLayer"), Kit.tint_cb(), c"v@:")
         Kit.register(v)
     }
     // What leads somewhere shows the pointing hand, as links do.

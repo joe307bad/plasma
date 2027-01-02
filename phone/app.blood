@@ -124,6 +124,10 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
         Kit.register(v)
     }
+    if Kit.new_class(class(c"UIView"), c"PlasmaRing", 0) is .Some(v) {
+        let _ = Kit.add_press(v, Kit.sel(c"traitCollectionDidChange:"), Kit.tint_cb(), c"v@:@")
+        Kit.register(v)
+    }
     if Kit.new_class(class(c"UISlider"), c"PlasmaLimit", 0) is .Some(l) {
         let _ = Kit.add_act(l, Kit.sel(c"accessibilityIncrement"), Kit.more_cb(), c"v@:")
         let _ = Kit.add_act(l, Kit.sel(c"accessibilityDecrement"), Kit.less_cb(), c"v@:")

@@ -51,6 +51,13 @@ name = "Get Plasma production ready"
 about = "Anyone can build an app with it, ship it to the App Store, and find out how."
 
 [[scenario.case]]
+id = "rows"
+name = "The row under the pointer is easy to see, and so is the line that turns around a dot"
+about = "On a Mac, one faint background goes to whichever row the pointer is on. The line has its dot's colour, on a Mac and an iPhone."
+setup = ["Build the tour for a Mac, and for an iPhone"]
+verify = ["A row of each kind is lit, as a whole, and nothing in it moves", "It can be seen in light, dark and high contrast, and is fainter than a chosen row", "The line is 2.5 points wide, and touches nothing"]
+
+[[scenario.case]]
 id = "refused"
 name = "Breaking one of Apple's guidelines doesn't compile"
 about = "Each program in refusals/ breaks one rule and is refused; control.blood keeps them all and compiles."

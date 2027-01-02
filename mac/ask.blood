@@ -286,10 +286,11 @@ const STEP: f64 = 0.6
 /// - `choose MENU/ITEM` chooses from the menu bar, as in `choose Actions/Repeat/Daily`
 /// - `answer` and `cancel` press an alert's buttons
 /// - `size 720x200` makes the window that big, also smaller than a person can
+/// - `point X,Y` has the app hear that the pointer moved there, from the window's top left corner
 /// - `edit STEP` uses the editor, as in `edit press Bold`: see `edit_step`. With ` & ` between them, several are
 ///   done before the app looks at anything else, like keys that waited in line while it was busy
 /// - `say FILE` writes what the screen is, what was typed, where the keyboard is, what is selected in the
-///   editors, whether the sidebar is there, how far the page is scrolled and what the menus hold
+///   editors, whether the sidebar is there, how far the page is scrolled, which row is lit and what the menus hold
 fn asked_steps() -> Vec<str> needs { Kit } {
     let out: Vec<str> = []
     for s in (told("PLASMA_DO") ?? "").split(";") { if s.trim() != "" { out.push(s.trim().clone()) } }
@@ -313,6 +314,12 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, mut p: Pressables, mut 
             let (x, y) = (std.num.parse_u32(wide) ?? 0, std.num.parse_u32(high) ?? 0)
             if x > 0 && y > 0 { Kit.set_size(w.window, Size { width: x.to_f64(), height: y.to_f64() }); true } else { false }
         }
+        "point" => {
+            let (x, y) = halves(rest, ",")
+            let (x, y) = (std.num.parse_u32(x) ?? 0, std.num.parse_u32(y) ?? 0)
+            point_to(w, x.to_f64(), y.to_f64())
+            x > 0 && y > 0
+        }
         "edit" => {
             let known = true
             for one in rest.split(" & ") {
@@ -330,7 +337,7 @@ fn take_step(mut w: Window, s: plasma.Screen, step: str, mut p: Pressables, mut 
             editor_lines(p, mut out)
             editor_lines(q, mut out)
             let y = std.num.max(Kit.bounds(Kit.clip_of(w.page)).y, 0.0).to_u64()
-            out.push("sidebar: ${if Kit.window_under(w.table) is .Some(_) && !Kit.is_collapsed(w.side) { "shown" } else { "away" }}\nscrolled: $y\n")
+            out.push("sidebar: ${if Kit.window_under(w.table) is .Some(_) && !Kit.is_collapsed(w.side) { "shown" } else { "away" }}\nscrolled: $y\nlit: ${lit(w)}\n")
             menu_lines(w.bar, "", mut out)
             Kit.write_file(str_of(out), str_of(rest), true, 4, .None)
         }
