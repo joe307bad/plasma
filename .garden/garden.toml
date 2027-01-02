@@ -273,6 +273,40 @@ name = "A blog post about Plasma is on joebad.com"
 
 # From `open` to a window on screen, against apps Apple ships. The tour is bundled first:
 # sh mac/bundle.sh target/tour-mac "Plasma Tour" com.joebad.plasma.tour 1.0 1 .plasma-tour target examples/tour/icon.png
+[[scenario.case]]
+id = "filled"
+name = "An editor can fill its page, with a line of buttons that stays below it"
+about = "It takes the room that the rest of the page leaves, whatever the window's size. A button can wait until something was typed."
+setup = ["Build the tour for a Mac, and for an iPhone"]
+verify = ["The editor gets what the window gets, and the buttons are in sight below a long text", "On an iPhone both end above the keyboard", "Nothing is cut off in a low window or on an iPhone on its side", "What was typed is there after another tab"]
+
+[[scenario.case]]
+id = "viewer-mac"
+name = "On a Mac a picture or a video fills the window, and a video the screen"
+about = "Small pictures stand side by side. One that is pressed is as large as the window, with the others an arrow away. A video plays on from where it was."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["Small pictures stand on as many lines as the window's width asks for", "The arrows and buttons lead to the picture before and after, each with what it shows and which one it is", "A video goes from the page to the window, to the screen and back without beginning again", "Escape and Close lead back to the same place on the page"]
+
+[[scenario.case]]
+id = "viewer-phone"
+name = "On an iPhone a picture fills the screen, and the others are a swipe away"
+about = "Small pictures stand side by side. One that is pressed is as large as the screen, with what it shows and which one it is."
+setup = ["Xcode 26 or newer, with an iPhone simulator"]
+verify = ["A swipe leads to the next picture and back", "Close leads back to the page"]
+
+[[scenario.case]]
+id = "moving-mac"
+name = "A short moving picture plays on a Mac, and can be paused"
+about = "A GIF plays again and again with a button to pause it. For somebody who asked for less motion it stands still until they press Play."
+setup = ["Xcode 26 or newer"]
+verify = ["It moves", "Pause stops it, and Play goes on", "With less motion asked for it stands still at first"]
+
+[[scenario.case]]
+id = "moving-phone"
+name = "A short moving picture plays on an iPhone, and can be paused"
+about = "A GIF plays again and again with a button to pause it. For somebody who asked for less motion it stands still until they press Play."
+setup = ["Xcode 26 or newer, with an iPhone simulator"]
+verify = ["It moves", "Pause stops it, and Play goes on", "With less motion asked for it stands still at first"]
 [[benchmark]]
 name = "launch to window"
 metric = "printed"
