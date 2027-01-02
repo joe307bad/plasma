@@ -1,5 +1,6 @@
 #!/bin/sh
 # Signs an iPhone or Mac build with the team's cloud-managed certificate and uploads it to TestFlight.
+# PLASMA_STORE=1 in the environment makes a build that can also go to the App Store; otherwise it is for internal testers.
 # With OUT_DIR it is a Mac app for people to download: signed with a Developer ID, left in OUT_DIR.
 # usage: testflight.sh APP IDENTIFIER [OUT_DIR]. Needs ASC_KEY_FILE, ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID.
 set -eu
@@ -16,7 +17,7 @@ cat > "$archive/Info.plist" <<P
 <key>SigningIdentity</key><string>Apple Distribution</string><key>Team</key><string>$APPLE_TEAM_ID</string></dict></dict></plist>
 P
 if [ "$out" ]; then how='<key>method</key><string>developer-id</string><key>destination</key><string>export</string>'
-else how='<key>method</key><string>app-store-connect</string><key>destination</key><string>export</string><key>testFlightInternalTestingOnly</key><true/><key>uploadSymbols</key><false/>'; fi
+else how='<key>method</key><string>app-store-connect</string><key>destination</key><string>export</string>'"$([ "${PLASMA_STORE:-}" = 1 ] || echo '<key>testFlightInternalTestingOnly</key><true/>')"'<key>uploadSymbols</key><false/>'; fi
 cat > "$work/options.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>$how

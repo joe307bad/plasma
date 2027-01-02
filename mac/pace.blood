@@ -29,7 +29,8 @@ fn ms(ns: u64) -> u64 { (ns + 999_999) / 1_000_000 }
 /// CLOCK_THREAD_CPUTIME_ID: how long this thread has had a processor, in nanoseconds.
 fn busy_for() -> u64 needs { Kit } { Kit.clock(16) }
 
-fn begin_turn(mut t: Pace) needs { Kit } { if t.on { t.from = std.perf.now_ns(); t.busy = busy_for() } }
+/// A turn begins. `already` is what it has worked before it waited, in nanoseconds.
+fn begin_turn(mut t: Pace, already: u64) needs { Kit } { if t.on { t.from = std.perf.now_ns(); t.busy = busy_for() - already } }
 
 /// Scrolls the list one frame on. Whether there was more.
 fn stride(p: Pressables) -> bool needs { Kit } {

@@ -23,12 +23,19 @@ sh plasma/mac/bundle.sh PROGRAM NAME IDENTIFIER VERSION BUILD FOLDER OUT_DIR ICO
 | `NAME` | The app's name, such as `Plasma Tour` |
 | `IDENTIFIER` | Its bundle identifier, such as `com.example.tour` |
 | `VERSION`, `BUILD` | Its version and build number |
-| `FOLDER` | The one folder in the person's home that it may use, such as `.myapp` |
+| `FOLDER` | The one folder in the person's home that it may use, such as `.myapp`, or `-` for none |
 | `OUT_DIR` | Where the `.app` is written |
 | `ICON.png` | A square picture, made into the app's icon |
 | `FILE...` | Other files to put in the app's resources |
 
-The app is sandboxed, as TestFlight requires. `FOLDER` is the exception the sandbox allows; internal testing accepts it, but App Store review may not, and a public release would need a shared app group instead. The bundle also registers a URL scheme, the last part of the identifier.
+The app is sandboxed, as TestFlight requires. `FOLDER` is the exception the sandbox allows; internal testing accepts it, but App Store review may not. For the store give `-`, and keep the app's files under `Library/Application Support` in its home, which is then its own container. The bundle also registers a URL scheme, the last part of the identifier.
+
+Two values in the environment change it further:
+
+| Variable | Does |
+|---|---|
+| `PLASMA_CATEGORY` | The app's category, such as `public.app-category.utilities`. Developer tools if left out |
+| `PLASMA_OFFLINE=1` | Leaves out the right to use the network, for an app that has no need of it |
 
 ## The iPhone bundle
 
@@ -48,6 +55,16 @@ ASC_KEY_FILE=AuthKey.p8 ASC_KEY_ID=... ASC_ISSUER_ID=... APPLE_TEAM_ID=... \
 ```
 
 No certificate lives on the machine: Apple signs in the cloud, so the same command works on a CI runner.
+
+Such a build is for your team's own testers, and can't be sent to the App Store. With `PLASMA_STORE=1` it can:
+
+```sh
+PLASMA_STORE=1 ASC_KEY_FILE=... sh plasma/tools/testflight.sh build/MyApp.app com.example.myapp
+```
+
+## An example, ready for the store
+
+[Sparebook](https://github.com/joe307bad/plasma/tree/main/examples/sparebook) is a small finished app built with Plasma. Its [`store`](https://github.com/joe307bad/plasma/tree/main/examples/sparebook/store) folder has what App Store Connect asks for, its texts, answers and screenshots, and a list of every step. It hasn't been through review yet.
 
 ## Set it up once
 

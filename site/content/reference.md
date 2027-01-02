@@ -110,7 +110,7 @@ pub enum View {
     Links { label: str, items: Vec<Toggle> }
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
     List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
-    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    Drawing { shapes: Vec<Shape>, spoken: Spoken, limits: Vec<Limit> = [] }
     Progress { label: str, part: Option<f64>, reads: str }
     Divider
     Gap
@@ -138,6 +138,7 @@ pub enum Typing { Words, Name, Email, Web, Secret }
 | `Alert.tells(what, detail, done: Msg)` | Something to know, with OK |
 | `Day.new(year, month, day)` | A day from 1600 to 9999. One that doesn't exist is refused |
 | `Day.from_number(n)`, `d.number()` | The day a `Date`'s message says, and back |
+| `Day.of_moment(seconds)` | The day that a moment falls on, in seconds since 1970 |
 | `Day.from_iso(text)`, `d.iso()` | From and to `2027-01-15` |
 | `d.parts()` | `(year, month, day)` |
 
@@ -168,7 +169,11 @@ pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub 
 pub struct Act { pub title: str, pub message: Msg, pub on: bool = false }
 pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
 pub struct Point { pub x: f64, pub y: f64 }
-pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color }, Words { text: str, at: Point, color: Color } }
+pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color, fill: Fill = .Full, form: Form = .Round }, Words { text: str, at: Point, color: Color } }
+pub struct Limit { pub label: str, pub value: u64, pub most: u64, pub reads: str, pub message: Msg, pub side: Side = .Trailing }
+pub enum Side { Leading, Trailing }
+pub enum Fill { Full, Crossed, Hollow }
+pub enum Form { Round, Square, Half }
 pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
 ```
 
@@ -215,6 +220,7 @@ Needs the `plasma.mac.Kit` service, provided in `main`.
 | `record_area(file, most)`, `stop_recording()`, `recording()`, `may_record()`, `ask_to_record()` | [Part of the screen](/mac/#recording-part-of-the-screen), dragged over and recorded into a film |
 | `browse(page)` | Opens a web page |
 | `copy(words)` | Puts words on the clipboard |
+| `today() -> plasma.Day` | What day it is where the device is. Also in `plasma.phone` |
 | `app_folder()` | The bundle's resources folder |
 
 ## plasma.phone
@@ -233,6 +239,8 @@ Needs the `plasma.phone.Kit` service, provided in each callback. `this` is the s
 | `layout(this) -> Layout` | How big the window is, and how wide the sidebar beside the page: 0 without one |
 | `choose(this, i) -> bool` | For tests: does what tapping row `i` of the sidebar would |
 | `home(this)` | Goes back to the first screen |
+| `open_in(this, i) -> Option<plasma.Msg>` | What the page on top of main view `i` was opened with, also while another tab shows |
+| `renew_page(this, i, screen)` | Redraws that page, or with `.None` goes back from it |
 | `is_deep(this)` | Whether a screen is pushed, or shows beside a sidebar |
 | `here(this)` | The message the top screen was opened with |
 | `message_of(this, control)` | The message a pressed control carries |

@@ -71,10 +71,11 @@ pub enum View {
     Video { file: str, spoken: Spoken }
     /// Lines with columns, such as items and how each stands at each step. `first` names the first
     /// column, which holds each line's title and note; `columns` name the rest, one cell each. An
-    /// iPhone has no room for columns: it shows each line as a link with its dots under it.
+    /// iPhone has no room for columns: it shows each line as a link, with its title over two lines at
+    /// most and its note and dots below.
     Table { first: str, columns: Vec<Column>, lines: Vec<Line> }
     /// A page in parts: a list of them down the side, one chosen, and what that one shows beside
-    /// it. An iPhone puts the list above.
+    /// it. An iPhone puts them above: as segments up to four, and more as one line that slides sideways.
     Sections { items: Vec<Part>, chosen: u64, body: Vec<View> }
     /// A markdown editor under its name, like EasyMDE: a toolbar, text that looks like what it says
     /// while its signs stay visible, a preview, and a line below that counts. Like a field, what it holds
@@ -127,8 +128,8 @@ pub enum View {
     /// there is no search. Choosing a line sends its message, and `chosen` is the line that stands out.
     List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
     /// Something of the app's own, such as a chart, as wide as the page. `spoken` says what it shows,
-    /// with its values: VoiceOver can't see the shapes.
-    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    /// with its values: VoiceOver can't see the shapes. `limits` are what a person can move beside it.
+    Drawing { shapes: Vec<Shape>, spoken: Spoken, limits: Vec<Limit> = [] }
     /// How far slow work has come: `part` is from 0 to 1, or nothing while that isn't known, which
     /// shows a spinner. `reads` is the same in words. See `Screen.work`.
     Progress { label: str, part: Option<f64>, reads: str }
@@ -159,8 +160,10 @@ pub struct Column { pub title: str, pub about: str = "" }
 /// away from it, and stands still for people who reduce motion. `spoken` must say so too.
 /// An iPhone presses a line as a whole, except for an `own` dot, which is pressed by itself there
 /// too. That takes the room of a finger, so it is for the few that lead elsewhere than their line.
+/// `form` and `fill` tell dots apart without their colour, and `around` is the form of a `busy` dot's outline. What they
+/// stand for is the app's to say, in `spoken` too.
 @derive(Eq, Show)
-pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false, own: bool = false }, Words { text: str } }
+pub enum Cell { Dot { color: Color, spoken: str, message: Option<Msg>, busy: bool = false, own: bool = false, form: Form = Form.Round, fill: Fill = Fill.Full, around: Form = Form.Round }, Words { text: str } }
 
 /// One line of a table: its title, a short note under it, a cell for each column, and where
 /// pressing its title leads. `acts` are what else can be done with it.

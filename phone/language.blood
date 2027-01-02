@@ -36,3 +36,10 @@ fn begin_at_start(scroll: Obj, row: Obj) needs { Kit } {
     let all = Kit.subviews(row)
     for i in 0..Kit.count(all) { Kit.set_turn(Kit.at(all, i), over) }
 }
+
+/// What day it is where this device is, by its calendar and its time zone. Ask again rather than keep it: an app may
+/// stay open past midnight, or travel.
+pub fn today() -> plasma.Day needs { Kit } {
+    let ahead = Kit.ahead_of_gmt(Kit.local_zone(class(c"NSTimeZone")))
+    plasma.Day.of_moment(Kit.seconds_of(Kit.now(class(c"NSDate"))) + ahead.to_f64())
+}

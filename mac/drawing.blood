@@ -14,7 +14,12 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
             .Line { points, thick, color } => (0.0f64, color, thick, points.clone())
             .Area { points, color } => (1.0f64, color, 0.0f64, points.clone())
             .Box { at, wide, high, color } => (2.0f64, color, 0.0f64, [at, plasma.Point { x: wide, y: high }])
-            .Dot { at, size, color } => (3.0f64, color, size, [at])
+            .Dot { at, size, color, fill, form } => {
+                let all: Vec<plasma.Point> = [at]
+                // One that isn't round and full is made of outlines, each ended by a place no point has.
+                if fill != .Full || form != .Round { for part in plasma.drawn_dot(form, fill) { for p in part { all.push(p) }; all.push(plasma.Point { x: -1.0, y: -1.0 }) } }
+                (3.0f64, color, size, all)
+            }
             .Words { at, color, .. } => (4.0f64, color, 0.0f64, [at])
         }
         let number = class(c"NSNumber")
@@ -38,6 +43,41 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
     Kit.set_spoken(v, .Some(str_of(said)))
     Kit.set_active(Kit.exactly(Kit.height(v), DRAWING_HEIGHT), true)
     v
+}
+
+/// How wide a limit's slider is, and how far its knob's middle stays from its ends: so much higher than the drawing it is at
+/// either end, and a knob is as high as what belongs to it there.
+const LIMIT: f64 = 24.0
+const KNOB: f64 = 10.0
+
+/// A drawing with the limits that a person moves beside it.
+fn with_limits(drawing: Obj, limits: Vec<plasma.Limit>, mut p: Pressables) -> Obj needs { Kit } {
+    let all = make(c"PlasmaPage")
+    Kit.set_auto(drawing, false)
+    Kit.add_view(all, drawing)
+    let (left, right): (f64, f64) = (0.0, 0.0)
+    for l in limits {
+        let s = Kit.slider(class(c"NSSlider"), l.value.to_f64(), 0.0, l.most.to_f64(), p.queue, Kit.sel(c"addObject:"))
+        Kit.set_upright(s, true)
+        // As any slider's: it stops at whole values, and VoiceOver and the arrow keys go from one to the next.
+        if l.most <= 20 { Kit.set_ticks(s, (l.most + 1).to_i64()); Kit.set_ticks_only(s, true) }
+        Kit.attach(s, Kit.sel(c"plasmaLimit"), .Some(Kit.decimal(class(c"NSNumber"), l.value.to_f64())), 1)
+        // Sent once it is let go, as any slider's.
+        Kit.set_continuous(s, false)
+        Kit.set_spoken(s, .Some(str_of("${l.label}: ${l.reads}")))
+        wire_message(s, l.label, l.message, mut p)
+        Kit.set_auto(s, false)
+        Kit.add_view(all, s)
+        Kit.set_active(Kit.exactly(Kit.width(s), LIMIT), true)
+        Kit.set_active(Kit.pin(Kit.top(s), Kit.top(drawing), 0.0 - KNOB), true)
+        Kit.set_active(Kit.pin(Kit.bottom(s), Kit.bottom(drawing), KNOB), true)
+        if l.side == .Leading { Kit.set_active(Kit.pin(Kit.leading(s), Kit.leading(all), left), true); left += LIMIT } else { Kit.set_active(Kit.pin(Kit.trailing(s), Kit.trailing(all), 0.0 - right), true); right += LIMIT }
+    }
+    Kit.set_active(Kit.pin(Kit.top(drawing), Kit.top(all), KNOB), true)
+    Kit.set_active(Kit.pin(Kit.bottom(drawing), Kit.bottom(all), 0.0 - KNOB), true)
+    Kit.set_active(Kit.pin(Kit.leading(drawing), Kit.leading(all), left), true)
+    Kit.set_active(Kit.pin(Kit.trailing(drawing), Kit.trailing(all), 0.0 - right), true)
+    all
 }
 
 /// AppKit wants the view drawn: at first, at another size, or in another appearance.
@@ -68,6 +108,21 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
         }
         if kind == 3.0 {
             Calls.use_color(tone)
+            if n > 5 {
+                let dot = Calls.new_path(path)
+                let (at, begins): (u64, bool) = (5, true)
+                while at + 1 < n {
+                    let (px, py) = (Calls.decimal_of(Calls.at(s, at)), Calls.decimal_of(Calls.at(s, at + 1)))
+                    at += 2
+                    if px < 0.0 { begins = true; continue }
+                    let to = Size { width: x + (px - 0.5) * size, height: y + (py - 0.5) * size }
+                    if begins { Calls.move_to(dot, to); begins = false } else { Calls.line_to(dot, to) }
+                }
+                // Even and odd, so there are holes.
+                Calls.set_rule(dot, 1)
+                Calls.fill(dot)
+                continue
+            }
             Calls.fill(Calls.oval(path, Rect { x: x - size / 2.0, y: y - size / 2.0, width: size, height: size }))
             continue
         }

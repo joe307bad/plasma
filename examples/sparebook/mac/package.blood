@@ -1,0 +1,8 @@
+/// Sparebook for macOS.
+Package {
+    name: "sparebook.mac"
+    src: "."
+    entry: "sparebook.mac.main"
+    caps: [.Env, .Fs]
+    deps: [Dep { name: "sparebook", caps: [.Fs] }, Dep { name: "plasma" }, Dep { name: "plasma.mac", allow_ffi: true }]
+}

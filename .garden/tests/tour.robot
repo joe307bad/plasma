@@ -29,7 +29,7 @@ Breaking one of Apple's guidelines doesn't compile
 
 Every screen of the tour keeps Plasma's rules
     [Documentation]    The tour's tests audit every screen it can draw.
-    [Tags]    case:plasma/production/second-app
+    [Tags]    case:plasma/production/mac    case:plasma/production/phone
     ${r}=    Run Process    blood    test    examples/tour/core    cwd=${ROOT}    stderr=STDOUT
     Log    ${r.stdout}
     Should Be Equal As Integers    ${r.rc}    0
@@ -37,7 +37,7 @@ Every screen of the tour keeps Plasma's rules
 
 The tour opens as a Mac window
     [Documentation]    A window with Apple's sidebar and toolbar, from one description of a screen.
-    [Tags]    case:plasma/production/mac    case:plasma/production/second-app
+    [Tags]    case:plasma/production/mac
     Build The Tour
     Start Process    ${TOUR}    alias=tour
     Sleep    3s
@@ -46,7 +46,7 @@ The tour opens as a Mac window
 
 The tour opens at each place in its sidebar, and at Settings
     [Documentation]    Words, controls, a table, a page in sections, a form, an editor, and the Settings view.
-    [Tags]    case:plasma/production/second-app
+    [Tags]    case:plasma/production/mac
     Build The Tour
     FOR    ${place}    IN    welcome    controls    table    sections    settings    list    pictures    drawing    waiting    form    writing    files
         Start Process    ${TOUR}    --show    ${place}    alias=${place}
@@ -86,7 +86,7 @@ The tour runs on an iPhone, and its layout keeps the guidelines at every text si
     [Documentation]    The same screens drawn by UIKit in an iOS 26 simulator. Each place is photographed
     ...                into target/shots, and every screen is audited at the smallest, usual and largest
     ...                text for clipped text, small controls and missing VoiceOver names. Needs Xcode 26 or later.
-    [Tags]    case:plasma/production/phone    case:plasma/production/second-app    case:plasma/production/markdown
+    [Tags]    case:plasma/production/phone    case:plasma/production/markdown
     ...    case:plasma/production/lists    case:plasma/production/images    case:plasma/production/custom    case:plasma/production/waiting
     ${sdk}=    Run Process    xcrun    --sdk    iphonesimulator    --show-sdk-version    stderr=STDOUT
     Skip If    ${sdk.rc} != 0 or int($sdk.stdout.strip().split('.')[0]) < 26    needs Xcode 26 or later, with its iOS SDK

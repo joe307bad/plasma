@@ -40,6 +40,28 @@ An event is made with VoiceOver alone on a Mac
     VoiceOver Presses    Add One
     VoiceOver Says    1 of 10
 
+A limit is set beside a chart on a Mac
+    [Documentation]    Both limits are dragged by their knobs, with events of the app's own, so nobody's pointer moves. The range, the
+    ...                dots and the words follow once it is let go, and one limit never passes the other.
+    [Tags]    case:plasma/production/limits
+    Open The Tour
+    VoiceOver Goes To    Drawing
+    A Limit Is Dragged    At Most    9    12    12
+    VoiceOver Says    At Most: 12 km    Fine on 6 of 7 days    A day is fine from 4 to 12 kilometres
+    Keep A Picture    limit-most
+    A Limit Is Dragged    At Least    4    8    12
+    VoiceOver Says    At Least: 8 km    Fine on 3 of 7 days
+    Keep A Picture    limit-least
+    A Limit Is Dragged    At Most    12    2    12
+    VoiceOver Says    At Most: 8 km    Fine on 1 of 7 days
+    # The app keeps it where it is, so nothing is drawn again.
+    A Limit Is Dragged    At Most    8    3    12
+    The Knob Of A Limit Is At    At Most    8    12
+    VoiceOver Turns    At Least    down
+    VoiceOver Says    At Least: 7 km    Fine on 2 of 7 days
+    VoiceOver Turns    At Least    up
+    VoiceOver Says    At Least: 8 km    Fine on 1 of 7 days
+
 Fields say what they are to VoiceOver on a Mac
     [Tags]    case:plasma/production/fields
     Open The Tour

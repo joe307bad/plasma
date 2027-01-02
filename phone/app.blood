@@ -124,6 +124,15 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
         Kit.register(v)
     }
+    if Kit.new_class(class(c"UIView"), c"PlasmaRing", 0) is .Some(v) {
+        let _ = Kit.add_press(v, Kit.sel(c"traitCollectionDidChange:"), Kit.tint_cb(), c"v@:@")
+        Kit.register(v)
+    }
+    if Kit.new_class(class(c"UISlider"), c"PlasmaLimit", 0) is .Some(l) {
+        let _ = Kit.add_act(l, Kit.sel(c"accessibilityIncrement"), Kit.more_cb(), c"v@:")
+        let _ = Kit.add_act(l, Kit.sel(c"accessibilityDecrement"), Kit.less_cb(), c"v@:")
+        Kit.register(l)
+    }
     if Kit.new_class(class(c"UIScrollView"), c"PlasmaSlide", 0) is .Some(l) {
         let _ = Kit.add_yes(l, Kit.sel(c"touchesShouldCancelInContentView:"), Kit.yes_cb(), c"B@:@")
         Kit.register(l)
@@ -180,12 +189,12 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     // What was done beside the app: see `answer`.
     if Kit.is_kind(control, class(c"NSArray")) { return .Some(unpacked(Kit.at(control, 0))) }
     // A screen that opened a moment ago, or is scrolled, with lines left to make.
-    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) }; return .None }
+    if Kit.is_kind(control, class(c"UIViewController")) { if nears_end(control, 2.0) && grow(this, control, MORE_LINES) { grow_soon(this, control) } else { tidy_bunches(control, AT_REST) }; return .None }
     // An editor's text view, which scrolls too, or a test's next step in one.
     if Kit.is_kind(control, class(c"UITextView")) || Kit.is_kind(control, class(c"NSString")) { return edited(this, control) ?? .None }
     if Kit.is_kind(control, class(c"UIScrollView")) {
         let c = on_top(this) ?? return .None
-        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c) }
+        if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c, FAR) }
         return .None
     }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
@@ -215,6 +224,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"UIDatePicker")) { m.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
     if Kit.is_kind(control, class(c"UISwitch")) { m.arg = if Kit.is_on(control) { 1 } else { 0 } }
     if Kit.is_kind(control, class(c"UISlider")) { m.arg = std.num.max(Kit.slider_value(control) + 0.5, 0.0).to_u64() }
+    // A limit is where the app has it. If the app keeps it there, nothing is drawn again, so its thumb goes back now.
+    if Kit.attached(control, Kit.sel(c"plasmaLimit")) is .Some(n) { Kit.set_slider(control, Kit.value(n).to_f64().to_f32(), false) }
     if Kit.is_kind(control, class(c"UIStepper")) { m.arg = std.num.max(Kit.step_value(control) + 0.5, 0.0).to_u64() }
     .Some(m)
 }
@@ -240,13 +251,15 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     Kit.attach(c, Kit.sel(c"plasmaParts"), .Some(parts), 1)
     Kit.attach(c, Kit.sel(c"plasmaBunches"), .None, 1)
     Kit.attach(c, Kit.sel(c"plasmaFilms"), .None, 1)
+    let aside = slid(c)
+    Kit.attach(c, Kit.sel(c"plasmaSlides"), .None, 1)
     // What was typed stays, as long as it is for the same draft of the same screen.
     let draft = str_of("${s.title} ${s.draft}")
     let before = Kit.attached(c, Kit.sel(c"plasmaFields"))
     let keeps = told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}"
     if keeps { begin_editors(c) } else { change_editors(c, told(Kit.attached(c, Kit.sel(c"plasmaDraft"))).ends_with(" ${s.draft}")) }
     let fields = make(c"NSMutableDictionary")
-    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c }
+    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c, waits: s.typed_names().is_empty() && s.list_at() is .None }
     Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
@@ -339,8 +352,9 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
         Kit.lay_out(page)
         while more && Kit.bounds(body).height < was.y + Kit.bounds(page).height { more = grow(this, c, MORE_LINES); Kit.lay_out(page) }
         put_back(scroll, was)
-        tidy_bunches(c)
+        tidy_bunches(c, FAR)
     }
+    if Kit.attached(c, Kit.sel(c"plasmaSlides")) is .Some(_) { Kit.lay_out(page); slide_back(c, aside) }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
         if !Kit.has_focus(box) {
@@ -537,6 +551,23 @@ pub fn renew(this: Obj, i: u64, name: str, s: plasma.Screen) needs { Kit } {
     show_toast(this, s.toast)
     show_asks(this, s)
 }
+/// What the page on top of main view `i` was opened with, if somebody went deeper there. It may be another than the
+/// one that shows: each tab keeps its pages.
+pub fn open_in(this: Obj, i: u64) -> Option<plasma.Msg> needs { Kit } {
+    let nav = view_at(this, i) ?? return .None
+    if Kit.count(Kit.roots(nav)) < 2 { return .None }
+    .Some(unpacked(Kit.attached(Kit.top_controller(nav), Kit.sel(c"plasmaHere")) ?? return .None))
+}
+/// Draws that page again, or goes back from it when what it showed is gone.
+pub fn renew_page(this: Obj, i: u64, s: Option<plasma.Screen>) needs { Kit } {
+    let nav = view_at(this, i) ?? return
+    if s is .Some(page) { fill(this, Kit.top_controller(nav), page) } else { let _ = Kit.pop_all(nav, false) }
+}
+fn view_at(this: Obj, i: u64) -> Option<Obj> needs { Kit } {
+    let tabs = Kit.attached(this, Kit.sel(c"plasmaTabs")) ?? return if i == 0 { Kit.attached(this, Kit.sel(c"plasmaNavigation")) } else { .None }
+    let all = Kit.roots(tabs)
+    if i < Kit.count(all) { .Some(page_of(Kit.at(all, i))) } else { .None }
+}
 /// Whether the person has gone deeper than the first screen. Beside a sidebar they always have: the
 /// page is one of its places.
 pub fn is_deep(this: Obj) -> bool needs { Kit } {
@@ -624,6 +655,8 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.bundle_path(Kit.bundle(c
 
 /// Back to the first screen, or beside a sidebar to the place that is open.
 pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { let _ = Kit.pop_all(nav, false) } }
+/// Goes back one page, as its Back button does: a page with a line to type is done with once that was saved.
+pub fn back(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { let _ = Kit.go_back(nav, false) } }
 
 /// What to open at once, for tests and screenshots: `-PlasmaOpen WHAT` when launching.
 pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaOpen")) ?? return .None).to_str() ?? return .None).clone()) }

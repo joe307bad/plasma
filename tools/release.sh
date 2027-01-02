@@ -24,7 +24,8 @@ check core blood test core
 check window blood build plasma.window.main -o target/bin/plasma-window
 check phone-types sh -c 'blood check plasma.phone && blood check tour.phone'
 check fetched sh tools/fetched.sh "$sha"
-check mac-use-cases robot --exclude "$phone" --exclude "$ipad" --outputdir target/robot/mac .garden/tests
+# A whole day of Sparebook is begun by hand, a day before: see .garden/tests/day.py.
+check mac-use-cases robot --exclude "$phone" --exclude "$ipad" --exclude case:plasma/production/day --outputdir target/robot/mac .garden/tests
 # One after the other: both build tour.phone, and Blood stops a build when another of the same starts.
 check phone-use-cases robot --include "$phone" --include "$ipad" --outputdir target/robot/phone .garden/tests
 wait

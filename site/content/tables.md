@@ -33,11 +33,11 @@ s.body.push(.Table {
 ![The tour's table on a Mac: three tasks with dots for Written and Checked](shot:tour-table)
 ![The tour's table on an iPhone](shot:tour-iphone-table)
 
-On an iPhone there is no room for columns: each line becomes a row of a list, with its dots at the end and an arrow, and pressing it does what pressing its title does on a Mac.
+On an iPhone there is no room for columns: each line becomes a row of a list, with its dots and an arrow below its title, and pressing it does what pressing its title does on a Mac.
 
 ## Columns
 
-A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it.
+A column's `title` can be short, a letter or two, so many fit. `about` says what it means in full: a Mac shows it when the pointer rests on the column's head, and VoiceOver reads it. On a Mac a column is as wide as its name and its longest words need, as long as the first keeps its room: longer words end in dots, and a tip shows them whole.
 
 ## Dots
 
@@ -45,7 +45,15 @@ A dot has a [colour](/tokens/#colours), the words VoiceOver says for it, and opt
 
 A `busy` dot is being worked on: an outline turns around it, 2 points away, and the dot keeps its own colour. The outline takes no room, and stands still for people who reduce motion. Say it in `spoken` too, as in `"not yet, in progress"`.
 
-On a Mac every dot with a message is a button. On an iPhone a line is pressed as a whole, and its dots only show how things stand. A dot with `own: true` is pressed by itself there too, for one that leads somewhere else than its line. It takes 44 points, the room of a finger, so use it for few; the audit reports one without a message. The tour's Checked dots are like that.
+Dots can also be told apart by their looks, for what colour alone doesn't say:
+
+- `fill` is `.Full`, `.Crossed` with a cross cut out of it, or `.Hollow`.
+- `form` is `.Round`, `.Square`, or `.Half`: round on the left and square on the right, for what is both.
+- `around` is the form of a `busy` dot's outline. One that isn't round doesn't turn: the gap in it runs around.
+
+What they stand for is yours to choose. Say it in `spoken`, and somewhere on the screen.
+
+On a Mac every dot with a message is a button. On an iPhone a line is pressed as a whole, and its dots only show how things stand. A dot with `own: true` is pressed by itself there too, for one that leads somewhere else than its line. It also speaks for itself, and the line leaves it out. It takes 44 points, the room of a finger, so use it for few; the audit reports one without a message. The tour's Checked dots are like that.
 
 `.Pending` is the colour for what hasn't happened yet, between good and bad.
 
@@ -53,7 +61,7 @@ On a Mac every dot with a message is a button. On an iPhone a line is pressed as
 
 Pressing a line's title sends its `message`. Every line needs a cell for each column; the audit reports a line with too few or too many.
 
-An iPhone has no room for columns. It shows each line as a link, with its dots in a row under its title.
+An iPhone has no room for columns. It shows each line as a link: its title over two lines at most, and below it the note, with the dots at the right in the same columns on every line.
 
 ### What else a line can do
 
@@ -74,7 +82,7 @@ They are out of sight, so say somewhere that they are there, or offer the same a
 
 ## Sections
 
-Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts them above, as segments when there are two to four, and as a list when there are more.
+Sections split a long page into parts. A Mac lists the parts down the side of the content and shows the chosen one beside them; an iPhone puts them above, as segments when there are two to four, and as one line of links that slides sideways when there are more.
 
 ```blood
 let parts: Vec<plasma.Part> = []

@@ -35,6 +35,9 @@ pub extern service Calls {
     @objc("objectAtIndex:") fn at(a: Obj, i: u64) -> Obj
     @objc("row") fn row(path: Obj) -> i64
     @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, s: Sel, with: Obj, seconds: f64)
+    // The line around a dot.
+    @objc("CGColor") fn cg_color(c: Obj) -> Obj
+    @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
     // A list's lines.
     @objc("section") fn part_of(path: Obj) -> i64
     // Files that somebody chose.
@@ -71,6 +74,11 @@ pub extern service Calls {
     @objc("localizedStandardContainsString:") fn has_text(s: Obj, part: Obj) -> bool
     @objc("stringByAppendingString:") fn and_text(s: Obj, more: Obj) -> Obj
     @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    // A limit beside a drawing.
+    @objc("value") fn slider_value(s: Obj) -> f32
+    @objc("maximumValue") fn slider_most(s: Obj) -> f32
+    @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)
+    @objc("sendActionsForControlEvents:") fn send(c: Obj, events: u64)
     // A drawing's shapes.
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("doubleValue") fn decimal_of(n: Obj) -> f64
@@ -86,6 +94,7 @@ pub extern service Calls {
     @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
     @objc("setLineJoinStyle:") fn set_join(p: Obj, style: i32)
     @objc("setLineCapStyle:") fn set_ends(p: Obj, style: i32)
+    @objc("setUsesEvenOddFillRule:") fn set_holes(p: Obj, yes: bool)
     @objc("fill") fn fill(p: Obj)
     @objc("stroke") fn stroke(p: Obj)
     // A line that slides.
@@ -270,6 +279,14 @@ pub extern service Kit {
     @objc("setFont:") fn set_font(o: Obj, f: Obj)
     @objc("setAdjustsFontForContentSizeCategory:") fn set_scales(o: Obj, yes: bool)
     @objc("setNumberOfLines:") fn set_lines(o: Obj, n: i64)
+    @objc("set") fn set_fill(c: Obj)
+    @objc("colorWithAlphaComponent:") fn fainter(c: Obj, a: f64) -> Obj
+    @objc("bezierPathWithRoundedRect:cornerRadius:") fn box_path(c: Obj, move r: Rect, points: f64) -> Obj
+    @objc("fill") fn paint_path(p: Obj)
+    @objc("imageByApplyingSymbolConfiguration:") fn at_size(i: Obj, c: Obj) -> Obj
+    @objc("setLineBreakMode:") fn set_break(o: Obj, how: i64)
+    @objc("buttonWithType:") fn bare_button(c: Obj, kind: i64) -> Obj
+    @objc("setBackgroundImage:forState:") fn set_back_picture(b: Obj, i: Obj, state: u64)
     @objc("setTextColor:") fn set_text_color(o: Obj, c: Obj)
     @objc("setTintColor:") fn set_tint(o: Obj, c: Obj)
     @objc("preferredFontForTextStyle:") fn font(c: Obj, style: Obj) -> Obj
@@ -358,6 +375,15 @@ pub extern service Kit {
     @objc("addAnimation:forKey:") fn animate(layer: Obj, a: Obj, key: Obj)
     fn ellipse(move r: Rect, change: Option<Obj>) -> Obj = "CGPathCreateWithEllipseInRect"
     fn free_path(p: Obj) = "CGPathRelease"
+    fn blank_path() -> Obj = "CGPathCreateMutable"
+    fn path_from(p: Obj, change: Option<Obj>, x: f64, y: f64) = "CGPathMoveToPoint"
+    fn path_to(p: Obj, change: Option<Obj>, x: f64, y: f64) = "CGPathAddLineToPoint"
+    fn path_end(p: Obj) = "CGPathCloseSubpath"
+    @objc("setLineDashPattern:") fn set_dashes(l: Obj, lengths: Obj)
+    @objc("bezierPath") fn empty_path(c: Obj) -> Obj
+    @objc("moveToPoint:") fn start_at(p: Obj, move to: Size)
+    @objc("addLineToPoint:") fn on_to(p: Obj, move to: Size)
+    @objc("setUsesEvenOddFillRule:") fn set_holes(p: Obj, yes: bool)
     @objc("setPath:") fn set_path(l: Obj, p: Obj)
     @objc("setLineWidth:") fn set_stroke(l: Obj, points: f64)
     @objc("setStrokeColor:") fn set_stroke_color(l: Obj, c: Obj)
@@ -452,6 +478,7 @@ pub extern service Kit {
     @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)
     @objc("value") fn slider_value(s: Obj) -> f32
     @objc("setContinuous:") fn set_continuous(s: Obj, yes: bool)
+    @objc("setValue:forKeyPath:") fn set_layer_value(l: Obj, v: Obj, path: Obj)
     @objc("setMinimumValue:") fn set_least_d(s: Obj, v: f64)
     @objc("setMaximumValue:") fn set_most_d(s: Obj, v: f64)
     @objc("setValue:") fn set_step(s: Obj, v: f64)
@@ -465,6 +492,9 @@ pub extern service Kit {
     @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_list_search") fn list_search_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @c_symbol("plasma_phone_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_phone_tint") fn tint_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
+    @c_symbol("plasma_phone_more") fn more_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_phone_less") fn less_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     fn add_parts(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"
     fn add_title(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>, types: std.ffi.CStr) -> bool = "class_addMethod"
     fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"
@@ -493,6 +523,8 @@ pub extern service Kit {
     @objc("setDatePickerMode:") fn set_picker_mode(d: Obj, mode: i64)
     @objc("setPreferredDatePickerStyle:") fn set_picker_style(d: Obj, style: i64)
     @objc("timeZoneForSecondsFromGMT:") fn zone(c: Obj, seconds: i64) -> Obj
+    @objc("localTimeZone") fn local_zone(c: Obj) -> Obj
+    @objc("secondsFromGMT") fn ahead_of_gmt(zone: Obj) -> i64
     @objc("setTimeZone:") fn set_zone(d: Obj, z: Obj)
     @objc("calendarWithIdentifier:") fn calendar(c: Obj, name: Obj) -> Obj
     @objc("setCalendar:") fn set_calendar(d: Obj, c: Obj)

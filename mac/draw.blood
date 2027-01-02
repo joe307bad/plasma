@@ -5,8 +5,8 @@ namespace plasma.mac
 /// can be typed in by its name, and `old` what was there before the page was drawn again. `named` is
 /// everything the keyboard can go to, in order. Tags count on from `base`, so a sheet's are its own.
 /// `editors` stay when the same page is drawn again, and `held` keeps them in memory meanwhile.
-/// `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
-struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj }
+/// `tight` is whether what is drawn stands beside a list of sections. `later` is what a long table has yet to build: see `Rows`. `list` is the page's list, if it has one, and `moving` its progress.
+struct Pressables { queue: Obj, base: i64, buttons: Vec<Press>, fields: Obj, old: Option<Obj>, named: Vec<Named>, list: Option<Listed> = .None, moving: Vec<Moving> = [], later: Vec<Rows> = [], more: Vec<Items> = [], covers: Vec<Cover> = [], editors: Vec<Editor> = [], held: Obj, tight: bool = false }
 struct Named { name: str, control: Obj }
 /// A `Progress` on the page: what is moved when only how far it is has changed.
 struct Moving { bar: Obj, reads: Obj }
@@ -25,7 +25,7 @@ fn move_progress(s: plasma.Screen, p: Pressables) needs { Kit } {
 }
 
 /// What is left to put at the end of a long stack: see `extend`.
-struct Items { stack: Obj, left: Vec<plasma.View>, inset: f64 }
+struct Items { stack: Obj, left: Vec<plasma.View>, inset: f64, tight: bool }
 /// How many items a stack begins with, and gets at a time.
 const FEW: u64 = 9
 /// A button that nobody sees, over (or `behind`) what is in `row`, with `menu` for the right button. At `frame`, as in a table, or as big as `over`.
@@ -145,7 +145,11 @@ fn meaning(control: Obj, tag: i64, p: Pressables) -> Option<Press> needs { Kit }
     if Kit.is_kind(control, class(c"NSSwitch")) { hit.message.arg = if Kit.state(control) > 0 { 1 } else { 0 } }
     if Kit.is_kind(control, class(c"NSPopUpButton")) { hit.message.arg = std.num.max(Kit.chosen(control), 0).to_u64() }
     if Kit.is_kind(control, class(c"NSDatePicker")) { hit.message.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
-    if Kit.is_kind(control, class(c"NSSlider")) || Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
+    if Kit.is_kind(control, class(c"NSStepper")) { hit.message.arg = std.num.max(Kit.integer_value(control), 0).to_u64() }
+    // The nearest whole value, which may be the one above.
+    if Kit.is_kind(control, class(c"NSSlider")) { hit.message.arg = std.num.max(Kit.exact_value(control) + 0.5, 0.0).to_u64() }
+    // A limit is where the app has it. If the app keeps it there, nothing is drawn again, so its knob goes back now.
+    if Kit.attached(control, Kit.sel(c"plasmaLimit")) is .Some(n) { Kit.set_value(control, Kit.exact_value(n)) }
     .Some(hit)
 }
 
@@ -175,33 +179,51 @@ fn press(b: plasma.Button, mut p: Pressables) -> Obj needs { Kit } {
 /// How wide the list of a page's sections is.
 const SECTIONS_WIDTH: f64 = 170.0
 
-/// How wide each of a table's columns after the first is.
+/// How wide each of a table's columns after the first is, at the least.
 const CELL_WIDTH: f64 = 72.0
 
 /// How wide a `busy` dot's outline is drawn, and how far from the dot.
-const OUTLINE: f64 = 1.5
+const OUTLINE: f64 = 2.5
 const OUTLINE_GAP: f64 = 2.0
 /// The side of the square that a dot `across` points wide needs, with its outline.
 fn outlined(across: f64) -> f64 { across + (OUTLINE_GAP + OUTLINE) * 2.0 }
 
-/// The outline of a `busy` dot, in a square layer `side` points wide: most of a circle, turning
+/// The outline of a `busy` dot, in the layer of `v`, which is `side` points wide: most of a circle, turning
 /// round, or a whole one that stands still for people who reduce motion.
-fn outline(all: Obj, side: f64, still: bool) needs { Kit } {
+/// One that isn't round doesn't turn itself: the gap in it runs around. It has its dot's colour, `tone`.
+fn outline(v: Obj, side: f64, still: bool, form: plasma.Form, tone: Obj) needs { Kit } {
+    let all = Kit.layer(v)
     let ring = Kit.layer(class(c"CAShapeLayer"))
     Kit.set_layer_frame(ring, Rect { x: 0.0, y: 0.0, width: side, height: side })
     let inset = OUTLINE / 2.0
-    let path = Kit.ellipse(Rect { x: inset, y: inset, width: side - OUTLINE, height: side - OUTLINE }, .None)
+    let corners = form.outline()
+    let wide = side - OUTLINE
+    let path = if form == .Round { Kit.ellipse(Rect { x: inset, y: inset, width: wide, height: wide }, .None) } else { Kit.blank_path() }
+    if form != .Round {
+        for i in 0..corners.len() { if i == 0 { Kit.path_from(path, .None, inset + corners[0].x * wide, inset + corners[0].y * wide) } else { Kit.path_to(path, .None, inset + corners[i].x * wide, inset + corners[i].y * wide) } }
+        Kit.path_end(path)
+    }
     Kit.set_path(ring, path)
     Kit.free_path(path)
     Kit.set_stroke(ring, OUTLINE)
-    Kit.set_stroke_color(ring, Kit.cg_color(color(.Accent)))
+    // The view gives it its colour, whenever the Mac turns dark or light.
+    Kit.attach(v, Kit.sel(c"plasmaRing"), .Some(ring), 1)
+    Kit.attach(v, Kit.sel(c"plasmaTone"), .Some(tone), 1)
+    Kit.set_stroke_color(ring, Kit.cg_color(tone))
     Kit.set_filling(ring, .None)
     if !still {
-        Kit.set_stroke_end(ring, 0.7)
+        let round = form == .Round
+        let long = plasma.way_around(corners) * wide
+        let number = class(c"NSNumber")
+        if round { Kit.set_stroke_end(ring, 0.7) } else {
+            let dashes = make(c"NSMutableArray")
+            for part in [0.7f64, 0.3f64] { Kit.push(dashes, Kit.decimal(number, part * long)) }
+            Kit.set_dashes(ring, dashes)
+        }
         Kit.set_cap(ring, str_of("round"))
-        let a = Kit.animation(class(c"CABasicAnimation"), str_of("transform.rotation.z"))
-        Kit.set_from(a, Kit.decimal(class(c"NSNumber"), 0.0))
-        Kit.set_to(a, Kit.decimal(class(c"NSNumber"), -6.283185307179586))
+        let a = Kit.animation(class(c"CABasicAnimation"), str_of(if round { "transform.rotation.z" } else { "lineDashPhase" }))
+        Kit.set_from(a, Kit.decimal(number, 0.0))
+        Kit.set_to(a, Kit.decimal(number, if round { -6.283185307179586 } else { 0.0 - long }))
         Kit.set_duration(a, 1.2)
         Kit.set_repeats(a, 1.0e9)
         // Counted from when the device started, not from now, so a screen that is drawn again goes
@@ -248,6 +270,8 @@ fn add_cover(k: Cover, mut p: Pressables) needs { Kit } {
     // The keyboard goes to the title.
     p.named.truncate(p.named.len() - 1)
     Kit.set_auto(c, false)
+    lights(c, over)
+    lights(over, over)
     if k.behind { Kit.add_behind(row, c, -1, .None) } else { Kit.add_view(row, c) }
     for (a, z) in [(Kit.leading(c), Kit.leading(over)), (Kit.trailing(c), Kit.trailing(over)), (Kit.top(c), Kit.top(over)), (Kit.bottom(c), Kit.bottom(over))] { Kit.set_active(Kit.pin(a, z, 0.0), true) }
     if k.menu is .Some(m) { Kit.set_context(c, m) }
@@ -281,12 +305,37 @@ const CELL_DOT: f64 = 13.0
 
 /// The outline of a `busy` dot in the middle of `at`, to be put in `row` before the dot, so the dot is what is
 /// pressed.
-fn put_outline(row: Obj, at: Rect, how: u64) needs { Kit } {
-    let (v, side) = (make(c"NSView"), outlined(CELL_DOT))
+fn put_outline(row: Obj, at: Rect, how: u64, form: plasma.Form, tone: Obj) needs { Kit } {
+    let (v, side) = (make(c"PlasmaRing"), outlined(CELL_DOT))
     Kit.set_layered(v, true)
     put(row, v, Rect { x: at.x + (at.width - side) / 2.0, y: at.y + (at.height - side) / 2.0, width: side, height: side }, how)
-    outline(Kit.layer(v), side, Kit.still(Kit.workspace(class(c"NSWorkspace"))))
+    outline(v, side, Kit.still(Kit.workspace(class(c"NSWorkspace"))), form, tone)
 }
+
+/// A dot that isn't round and full, drawn once for each look and as template, so it takes the colour it is given.
+fn drawn(form: plasma.Form, fill: plasma.Fill) -> Obj needs { Kit } {
+    let (kept, all) = (Kit.sel(c"plasmaDots"), class(c"NSImage"))
+    let made = match Kit.attached(all, kept) { .Some(m) => m, .None => { let m = make(c"NSMutableDictionary"); Kit.attach(all, kept, .Some(m), 1); m } }
+    let key = str_of("$form $fill")
+    if Kit.get(made, key) is .Some(i) { return i }
+    let path = Kit.empty_path(class(c"NSBezierPath"))
+    for part in plasma.drawn_dot(form, fill) { for i in 0..part.len() {
+        let at = Size { width: part[i].x * DRAWN, height: part[i].y * DRAWN }
+        if i == 0 { Kit.start_at(path, at) } else { Kit.on_to(path, at) }
+    } }
+    // Even and odd, so there are holes.
+    Kit.set_rule(path, 1)
+    // Larger than it shows, so it is sharp on any screen.
+    let i = ours(Kit.init_picture(Kit.alloc(class(c"NSImage")), Size { width: DRAWN, height: DRAWN }))
+    Kit.begin_picture(i)
+    Kit.paint_path(path)
+    Kit.end_picture(i)
+    Kit.set_picture_size(i, Size { width: CELL_DOT, height: CELL_DOT })
+    Kit.set_template(i, true)
+    Kit.put(made, i, key)
+    i
+}
+const DRAWN: f64 = 52.0
 
 /// How a view sits in a column: as wide as the column, or as wide as it needs.
 fn fills(v: plasma.View) -> bool { match v { .Rich { .. } | .Item { .. } | .Code { .. } | .Quoted { .. } | .Grid { .. } | .Links { .. } | .Fold { .. } | .Menu { .. } | .Date { .. } | .Switch { .. } | .Slider { .. } | .Stepper { .. } | .Sections { .. } | .Table { .. } | .Editor { .. } | .Group { .. } | .Meter { .. } | .Divider | .Row { .. } | .Column { .. } | .Text { .. } | .Link { .. } | .Field { .. } | .Steps { .. } | .Picture { .. } | .Video { .. } | .List { .. } | .Drawing { .. } | .Progress { .. } => true, _ => false } }
@@ -300,7 +349,7 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     if vertical {
         let n = if items.len() > FEW + 2 { FEW } else { items.len() }
         add_parts(s, items.slice(0, n), inset, mut p)
-        if n < items.len() { p.more.push(Items { stack: s, left: items.slice(n, items.len()), inset }) }
+        if n < items.len() { p.more.push(Items { stack: s, left: items.slice(n, items.len()), inset, tight: p.tight }) }
     } else { for i in items { Kit.add_arranged(s, draw(i, mut p)) } }
     s
 }
@@ -398,8 +447,13 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 Kit.set_tint(b, ink(if i == chosen { .Accent } else { .Secondary }))
                 if i == chosen { Kit.set_spoken(b, .Some(str_of(own_with("%1, open", t.title)))) }
                 wire(b, plasma.Button.new(t.title, t.message), mut p)
+                // The open one is known by its colour, and leads nowhere else.
+                if i != chosen { lights(b, b) }
                 Kit.set_active(Kit.exactly(Kit.height(b), 28.0), true)
+                // All of its line can be pressed, not only the word.
+                Kit.set_text_alignment(b, 4)
                 Kit.add_arranged(side, b)
+                Kit.set_active(Kit.pin(Kit.width(b), Kit.width(side), 0.0), true)
             }
             Kit.set_active(Kit.exactly(Kit.width(side), SECTIONS_WIDTH), true)
             // What the open one shows, taking the room left.
@@ -407,7 +461,10 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             Kit.set_way(main, 1)
             Kit.set_alignment(main, 5)
             Kit.set_spacing(main, 16.0)
+            let was = p.tight
+            p.tight = true
             add_parts(main, body, 0.0, mut p)
+            p.tight = was
             let all = make(c"NSStackView")
             Kit.set_way(all, 0)
             Kit.set_alignment(all, 3)
@@ -475,13 +532,14 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             row
         }
         .Table { first, columns, lines } => {
-            let all = table(first, columns, lines.len())
+            let widths = widths_of(columns, lines, p.tight)
+            let all = table(first, columns, widths, lines.len())
             let at: u64 = 0
             while at < lines.len() {
                 let end = std.num.min(at + ROWS, lines.len())
                 let part: Vec<plasma.Line> = []
                 for l in lines.slice(at, end) { part.push(l.clone()) }
-                p.later.push(Rows { table: all, at, columns: columns.clone(), lines: part })
+                p.later.push(Rows { table: all, at, columns: columns.clone(), widths: widths.clone(), lines: part })
                 at = end
             }
             all
@@ -662,7 +720,7 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
             setting(label, s, .Some(words(reads, .Body, .Secondary, false)))
         }
         .List { label, hint, items, chosen } => draw_list(label, hint, items, chosen, mut p)
-        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Drawing { shapes, spoken, limits } => if limits.is_empty() { draw_shapes(shapes, spoken) } else { with_limits(draw_shapes(shapes, spoken), limits, mut p) }
         .Progress { label, part, reads } => {
             let head = make(c"NSStackView")
             Kit.set_way(head, 0)

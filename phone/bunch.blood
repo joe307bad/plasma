@@ -8,6 +8,11 @@ namespace plasma.phone
 const FAR: f64 = 1.5
 const NEAR: f64 = 0.5
 
+/// The same for a page that nobody scrolls: only what shows and a little more stays. UIKit goes through every view of both
+/// pages when one opens over the other or goes back, so lines that are out of sight make that slower. It is as much as a page
+/// moves before its lines are looked after again.
+const AT_REST: f64 = MOVED
+
 /// Where the next line of `card` goes on the screen `c`: into the last bunch, or a new one if that is full, is
 /// another card's, or was taken out.
 fn bunch_for(c: Obj, card: Obj) -> Obj needs { Kit } {
@@ -58,8 +63,8 @@ fn has_moved(c: Obj, scroll: Obj) -> bool needs { Kit } {
     true
 }
 
-/// Takes out the bunches of the screen `c` that are far from what shows, and puts back those that are near.
-fn tidy_bunches(c: Obj) needs { Kit } {
+/// Takes out the bunches of the screen `c` that are more than `far` screens from what shows, and puts back those that are near.
+fn tidy_bunches(c: Obj, far: f64) needs { Kit } {
     let all = Kit.attached(c, Kit.sel(c"plasmaBunches")) ?? return
     let scroll = Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return
     if Kit.count(all) < 2 || !Kit.is_kind(scroll, class(c"UIScrollView")) { return }
@@ -68,7 +73,7 @@ fn tidy_bunches(c: Obj) needs { Kit } {
         let b = Kit.at(all, i)
         let (at, seen) = (Kit.in_view(b, Kit.bounds(b), .Some(scroll)), window_on(c, scroll))
         let away = std.num.max(seen.y - at.y - at.height, at.y - seen.y - seen.height)
-        if is_out(b) { if away < NEAR * seen.height { bring_in(b, scroll, at.y < seen.y) } } else if away > FAR * seen.height && at.height > 0.0 { take_out(b, at.height) }
+        if is_out(b) { if away < std.num.min(NEAR, far) * seen.height { bring_in(b, scroll, at.y < seen.y) } } else if away > far * seen.height && at.height > 0.0 { take_out(b, at.height) }
     }
     Kit.lay_out(scroll)
 }

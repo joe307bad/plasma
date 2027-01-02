@@ -34,6 +34,7 @@ fn entries() -> Vec<Entry> {
         Entry { route: "/reference/", file: "reference", group: "Reference" }
         Entry { route: "/tokens/", file: "tokens", group: "Reference" }
         Entry { route: "/faq/", file: "faq", group: "Reference" }
+        Entry { route: "/sparebook/", file: "sparebook", group: "Examples" }
     ]
     all
 }

@@ -1,0 +1,45 @@
+/// Keeping the book on the device: one file, written whole beside the old one and then put in its place, so that a crash
+/// or a full disk leaves the old one. Photos are files of their own next to it.
+namespace sparebook
+
+/// The book in `folder`. One that can't be read is set aside, never written over, and `trouble` says so.
+pub fn load(folder: str) -> (Book, str) needs { std.sys.Fs } {
+    let path = "$folder/book.json"
+    if !(std.sys.Fs.exists(path) ?? true) { return (Book {}, "") }
+    let text = std.sys.Fs.read_text(path) ?? ""
+    let read = try std.json.decode<Book>(text)
+    if move read is .Ok(b) { return (b, "") }
+    let n: u64 = 1
+    while std.sys.Fs.exists("$folder/unreadable-$n.json") ?? false { n += 1 }
+    let aside = try { std.sys.Fs.rename(path, "$folder/unreadable-$n.json")?; true } catch { _ => false }
+    (Book {}, if aside { "Your book couldn't be read. It is kept as unreadable-$n.json in Sparebook's folder, and a new one is begun." } else { STUCK })
+}
+const STUCK: str = "Your book can't be read, and can't be set aside either. It is left as it is, so nothing new is kept."
+/// Whether a book is there that can't be read, and so must not be written over.
+fn is_stuck(path: str) -> bool needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(path) ?? true) { return false }
+    let read = try std.json.decode<Book>(std.sys.Fs.read_text(path) ?? "")
+    if move read is .Ok(_) { false } else { true }
+}
+
+/// Keeps the book, and then lets go of the photos it no longer has. Says what went wrong, or nothing.
+pub fn keep(folder: str, before: Book, now: Book) -> str needs { std.sys.Fs } {
+    let path = "$folder/book.json"
+    if is_stuck(path) { return STUCK }
+    let done = try { std.sys.Fs.make_dir_all("$folder/photos")?; std.sys.write_text("$path.new", std.json.encode<Book>(now))?; std.sys.Fs.rename("$path.new", path)?; true } catch { _ => false }
+    if !done { return "Your last change couldn't be kept. Is the disk full?" }
+    for name in gone(before, now) { std.sys.Fs.remove("$folder/photos/$name") ?? () }
+    ""
+}
+
+/// Copies a photo that somebody chose into the app's folder, for thing `id`, under a name that nothing there has: a book
+/// that was set aside still has its photos here.
+pub fn take_photo(mut m: Model, folder: str, id: u64, from: str) needs { std.sys.Fs } {
+    if m.book.at(id) is .None { return }
+    let dot = if picture_ending(from) is .Some(d) { d } else { m.at.trouble = "That is a recording. Choose a picture."; return }
+    let n: u64 = 1
+    while std.sys.Fs.exists("$folder/photos/$id-$n.$dot") ?? false { n += 1 }
+    let name = "$id-$n.$dot"
+    let done = try { std.sys.Fs.make_dir_all("$folder/photos")?; let bytes = std.sys.Fs.read(from)?; std.sys.Fs.write("$folder/photos/$name", bytes)?; true } catch { _ => false }
+    if done { set_photo(mut m, id, name) } else { m.at.trouble = "That photo couldn't be copied." }
+}

@@ -1,0 +1,437 @@
+/// Sparebook's screens: Things, with what is due first; a page for each; Shopping; and Settings.
+namespace sparebook
+
+pub const NAME: str = "Sparebook"
+pub const VERSION: str = "1.0"
+/// Help, and what is done with what people write: nothing.
+pub const PAGE: str = "https://plasma.joebad.com/sparebook/"
+
+/// What can happen. `arg` is the thing's id, or says which, where there are several.
+pub const TAB: u32 = 1
+pub const GO: u32 = 2
+pub const BACK: u32 = 3
+pub const IDEAS_PAGE: u32 = 4
+pub const ROOM: u32 = 5
+pub const FOLD: u32 = 6
+/// Adding and editing, in a sheet.
+pub const ADD: u32 = 10
+pub const IDEA: u32 = 11
+pub const EDIT: u32 = 12
+pub const SAVE: u32 = 13
+pub const CANCEL: u32 = 14
+pub const EVERY_IS: u32 = 15
+pub const LAST_IS: u32 = 16
+pub const UNDERSTOOD: u32 = 17
+/// What is done with a thing.
+pub const CHANGED: u32 = 20
+pub const EARLIER: u32 = 21
+pub const EARLIER_SAVE: u32 = 22
+pub const UNDO: u32 = 23
+pub const WANT: u32 = 24
+pub const DELETE: u32 = 25
+/// The photo: asked for, on an iPhone from Photos or from Files, then given. Choosing and copying it is the work of where
+/// the app is drawn.
+pub const PHOTO: u32 = 26
+pub const PHOTOS: u32 = 27
+pub const BROWSE: u32 = 28
+pub const GIVEN: u32 = 29
+pub const NO_PHOTO: u32 = 30
+/// Shopping.
+pub const BOUGHT: u32 = 40
+pub const COPY_LIST: u32 = 41
+/// Settings.
+pub const WEEKS: u32 = 50
+pub const COPY_ALL: u32 = 51
+pub const ERASE: u32 = 52
+/// The toast goes away.
+pub const HIDE: u32 = 60
+/// Nothing happened but time: it may be another day.
+pub const NOW: u32 = 61
+
+/// What a sheet asks for.
+@derive(Copy, Eq, Show, std.Json)
+pub enum Asks { Nothing, Add, Edit, Earlier }
+
+/// What the sheet holds while it is up.
+@derive(Eq, Show, std.Json)
+pub struct Draft {
+    pub id: u64 = 0
+    pub name: str = ""
+    pub room: str = ""
+    pub takes: str = ""
+    pub shop: str = ""
+    pub notes: str = ""
+    /// Which of `EVERY`, and a day by number.
+    pub every: u64 = 3
+    pub day: u64 = 0
+    /// An example of what it takes, from an idea.
+    pub hint: str = ""
+}
+
+/// Where the person is, and what is asked. An iPhone keeps it between one press and the next.
+@derive(Eq, Show, std.Json)
+pub struct Place {
+    pub tab: u64 = 0
+    /// The thing whose page is open; 0 is none.
+    pub open: u64 = 0
+    pub ideas: bool = false
+    pub room: str = ""
+    /// Which parts of Things are folded away: one bit each.
+    pub folded: u64 = 0
+    pub asks: Asks = .Nothing
+    pub draft: Draft = Draft {}
+    pub needs_name: bool = false
+    /// What went wrong, to be read; empty is nothing.
+    pub trouble: str = ""
+    pub toast: str = ""
+}
+
+@derive(Eq, Show)
+pub struct Model {
+    pub book: Book = Book {}
+    pub at: Place = Place {}
+    /// Today, by number, which only the device knows.
+    pub today: u64 = 0
+    /// The folder the photos are in.
+    pub folder: str = ""
+}
+
+fn msg(kind: u32, arg: u64 = 0) -> plasma.Msg { plasma.Msg { kind, arg } }
+
+/// The fields to read when `m` arrives, by name; the app hands each to `give`.
+pub fn reads(m: plasma.Msg) -> Vec<str> { if m.kind == SAVE { ["Name", "Where", "Takes", "Buy At", "Notes"] } else { [] } }
+pub fn give(mut m: Model, field: str, typed: str) {
+    let t = typed.trim()
+    match field {
+        "Name" => m.at.draft.name = t.clone()
+        "Where" => m.at.draft.room = t.clone()
+        "Takes" => m.at.draft.takes = t.clone()
+        "Buy At" => m.at.draft.shop = t.clone()
+        "Notes" => m.at.draft.notes = t.clone()
+        _ => {}
+    }
+}
+
+/// What goes on the clipboard when `m` arrives, if anything does.
+pub fn copies(m: Model, what: plasma.Msg) -> Option<str> {
+    match what.kind { COPY_LIST => .Some(m.book.list_text(m.today)), COPY_ALL => .Some(m.book.text(m.today)), _ => .None }
+}
+
+pub fn on(mut m: Model, what: plasma.Msg) {
+    let i = m.book.at(what.arg)
+    match what.kind {
+        TAB => if what.arg < 3 { m.at.tab = what.arg; m.at.open = 0; m.at.ideas = false }
+        GO => if i is .Some(_) { m.at.open = what.arg; m.at.ideas = false }
+        BACK => { m.at.open = 0; m.at.ideas = false }
+        IDEAS_PAGE => { m.at.ideas = true; m.at.open = 0 }
+        ROOM => { let rooms = m.book.rooms(); m.at.room = if what.arg > 0 && what.arg <= rooms.len() { rooms[what.arg - 1].clone() } else { "" } }
+        FOLD => m.at.folded = m.at.folded ^ (1u64 << std.num.min(what.arg, 3))
+        ADD => { m.at.draft = Draft { day: m.today, room: m.at.room.clone() }; m.at.asks = .Add }
+        IDEA => if what.arg < IDEAS { let x = idea(what.arg); m.at.draft = Draft { day: m.today, name: x.name.clone(), every: every_at(x.every), hint: x.takes.clone() }; m.at.asks = .Add }
+        EDIT => if i is .Some(k) {
+            let t = m.book.things[k].clone()
+            m.at.draft = Draft { id: t.id, name: t.name.clone(), room: t.room.clone(), takes: t.takes.clone(), shop: t.shop.clone(), notes: t.notes.clone(), every: every_at(t.every), day: m.today }
+            m.at.asks = .Edit
+        }
+        EVERY_IS => if what.arg < EVERY.len() { m.at.draft.every = what.arg }
+        LAST_IS => m.at.draft.day = std.num.min(what.arg, m.today)
+        SAVE => save(mut m)
+        CANCEL => m.at.asks = .Nothing
+        UNDERSTOOD => { m.at.needs_name = false; m.at.trouble = "" }
+        CHANGED => if i is .Some(k) { let today = m.today; m.book.things[k].changed(today); m.at.toast = "Changed today" }
+        EARLIER => if i is .Some(_) { m.at.draft = Draft { id: what.arg, day: m.today }; m.at.asks = .Earlier }
+        EARLIER_SAVE => { if m.book.at(m.at.draft.id) is .Some(k) { let day = m.at.draft.day; m.book.things[k].changed(day) }; m.at.asks = .Nothing }
+        UNDO => if i is .Some(k) { m.book.things[k].take_back() }
+        WANT => if i is .Some(k) { m.book.things[k].want = !m.book.things[k].want; m.book.things[k].bought = false; m.book.things[k].listed = m.today }
+        DELETE => if i is .Some(k) { let _ = try m.book.things.remove(k); if m.at.open == what.arg { m.at.open = 0 }; settle_room(mut m) }
+        NO_PHOTO => if i is .Some(k) { m.book.things[k].photo = "" }
+        BOUGHT => if i is .Some(k) { m.book.things[k].bought = !m.book.things[k].bought; m.book.things[k].listed = m.today }
+        COPY_LIST | COPY_ALL => m.at.toast = "Copied"
+        WEEKS => m.book.weeks = std.num.clamp(what.arg, 1, 12)
+        ERASE => { m.book = Book { next_id: m.book.next_id, weeks: m.book.weeks }; m.at.room = ""; m.at.open = 0; m.at.toast = "Everything is erased" }
+        HIDE => m.at.toast = ""
+        _ => {}
+    }
+}
+
+/// Shows all rooms again once the chosen one is gone, or is the only one: nothing is there to choose by then.
+fn settle_room(mut m: Model) { let rooms = m.book.rooms(); if rooms.len() < 2 || !rooms.contains(m.at.room) { m.at.room = "" } }
+
+fn save(mut m: Model) {
+    let d = m.at.draft.clone()
+    if d.name == "" { m.at.needs_name = true; return }
+    if m.at.asks == .Edit {
+        if m.book.at(d.id) is .Some(k) {
+            m.book.things[k].name = d.name.clone()
+            m.book.things[k].room = d.room.clone()
+            m.book.things[k].takes = d.takes.clone()
+            m.book.things[k].shop = d.shop.clone()
+            m.book.things[k].notes = d.notes.clone()
+            m.book.things[k].every = EVERY[d.every]
+        }
+        settle_room(mut m)
+    } else if m.at.asks == .Add {
+        let id = m.book.next_id
+        for t in m.book.things { id = std.num.max(id, t.id + 1) }
+        m.book.next_id = id + 1
+        m.book.things.push(Thing { id, name: d.name.clone(), room: d.room.clone(), takes: d.takes.clone(), shop: d.shop.clone(), notes: d.notes.clone(), every: EVERY[d.every], changes: [d.day] })
+        // Where it can be seen, and not behind another room's.
+        if m.at.room != d.room { m.at.room = "" }
+        m.at.toast = "Added"
+    }
+    m.at.asks = .Nothing
+}
+
+const RECORDINGS: [str; 10] = ["mov", "mp4", "m4v", "qt", "avi", "webm", "mkv", "3gp", "3g2", "mpg"]
+/// The ending of a picture's name, such as `jpg`, or nothing for a recording, which Photos hands over too. Everything else
+/// that can be chosen is a picture, of whatever kind.
+pub fn picture_ending(path: str) -> Option<str> {
+    let words = path.split(".")
+    let dot = words[words.len() - 1].lower()
+    for r in RECORDINGS { if dot == r { return .None } }
+    if words.len() > 1 && dot != "" && !dot.contains("/") { .Some(dot) } else { .Some("jpg") }
+}
+pub fn set_photo(mut m: Model, id: u64, name: str) { if m.book.at(id) is .Some(k) { m.book.things[k].photo = name.clone() } }
+/// The photos that `before` had and this book hasn't: their files can go, once the book is kept.
+pub fn gone(before: Book, now: Book) -> Vec<str> {
+    let out: Vec<str> = []
+    for t in before.things { if t.photo == "" { continue }; let kept = false; for n in now.things { if n.photo == t.photo { kept = true } }; if !kept { out.push(t.photo.clone()) } }
+    out
+}
+
+pub fn draw(m: Model) -> plasma.Screen {
+    let s = if m.at.tab == 1 && m.at.open == 0 { shopping(m) } else if m.at.tab == 2 { settings(m) } else if m.book.at(m.at.open) is .Some(k) { thing(m, k) } else if m.at.ideas { ideas(m) } else { things(m) }
+    s.tabs = [plasma.Tab { title: "Things", symbol: .Checklist, message: msg(TAB, 0) }, plasma.Tab { title: "Shopping", symbol: .List, message: msg(TAB, 1) }, plasma.Tab { title: "Settings", symbol: .Gear, message: msg(TAB, 2), compact: true }]
+    s.tab = m.at.tab
+    if m.at.open > 0 || m.at.ideas { s.back = .Some(msg(BACK)) }
+    // It may be open past midnight. A sheet is left alone: on a Mac it would be drawn again under a day half typed.
+    if m.at.asks == .Nothing { s.follow = .Some(msg(NOW)) }
+    s.sheet = sheet(m)
+    if m.at.toast != "" { s.toast = .Some(.Done { text: m.at.toast.clone(), hide: msg(HIDE) }) }
+    if m.at.needs_name { s.alert = .Some(plasma.Alert.tells("It needs a name", "Such as Furnace Filter. Everything else can wait.", msg(UNDERSTOOD))) }
+    if m.at.trouble != "" { s.alert = .Some(plasma.Alert.tells("Something went wrong", m.at.trouble, msg(UNDERSTOOD))) }
+    s
+}
+
+/// The parts of Things, in order: a state, and what it is called.
+const PARTS: [(State, str); 4] = [(State.Late, "Due Now"), (State.Soon, "Due Soon"), (State.Later, "Later"), (State.Whenever, "When It Needs It")]
+
+fn things(m: Model) -> plasma.Screen {
+    let s = plasma.Screen.new("Things", plasma.Primary.action(plasma.Button.icon(.Plus, "Add Thing", msg(ADD))))
+    s.at = "things"
+    if m.book.things.is_empty() {
+        s.subtitle = "Nothing in the book yet"
+        s.body.push(plasma.text("Write down what the things in your home take: the size of the filter, the kind of bulb, the battery in the lock. Sparebook says when each is due again, and what to buy.", .Body))
+        idea_rows(mut s)
+        return s
+    }
+    s.tools.push(plasma.Button.icon(.Leaf, "Ideas", msg(IDEAS_PAGE)))
+    let order = m.book.by_due(m.today)
+    let (late, soon): (u64, u64) = (0, 0)
+    for t in m.book.things { match t.state(m.today, m.book.weeks) { .Late => late += 1, .Soon => soon += 1, _ => {} } }
+    s.subtitle = if late + soon == 0 { "Nothing is due" } else if soon == 0 { "$late due now" } else if late == 0 { "$soon due soon" } else { "$late due now, $soon soon" }
+    let rooms = m.book.rooms()
+    if rooms.len() > 4 {
+        // More than fit beside each other.
+        let (names, chosen): (Vec<str>, u64) = (["All"], 0)
+        for i in 0..rooms.len() { names.push(rooms[i].clone()); if m.at.room == rooms[i] { chosen = i + 1 } }
+        s.body.push(.Menu { label: "Room", options: names, chosen, message: msg(ROOM) })
+    } else if rooms.len() > 1 {
+        let all: Vec<plasma.Toggle> = [plasma.Toggle { title: "All", on: m.at.room == "", message: msg(ROOM) }]
+        for i in 0..rooms.len() { all.push(plasma.Toggle { title: short(rooms[i]), on: m.at.room == rooms[i], message: msg(ROOM, i + 1) }) }
+        s.body.push(.Links { label: "Room", items: all })
+    }
+    for p in 0..PARTS.len() {
+        let (state, title) = (PARTS[p].0, PARTS[p].1)
+        let lines: Vec<plasma.Line> = []
+        for i in order {
+            let t = m.book.things[i].clone()
+            if t.state(m.today, m.book.weeks) == state && (m.at.room == "" || t.room == m.at.room) { lines.push(line(t, m)) }
+        }
+        if lines.is_empty() { continue }
+        let open = m.at.folded >> p & 1 == 0
+        s.body.push(.Fold { title: title.clone(), note: "${lines.len()}", open, message: msg(FOLD, p), items: [.Table { first: "Thing", columns: [plasma.Column { title: "State" }, plasma.Column { title: "Due" }], lines }] })
+    }
+    s
+}
+
+/// A room's name on a line of links has to be short.
+fn short(name: str) -> str { let out: str = ""; let n: u64 = 0; for c in name.chars() { if n == 23 { out.push("…"); break }; std.text.push_char(mut out, c); n += 1 }; out }
+
+fn said(s: State) -> str { match s { .Late => "due now", .Soon => "due soon", .Later => "not due yet", .Whenever => "changed when it needs it" } }
+fn line(t: Thing, m: Model) -> plasma.Line {
+    let s = t.state(m.today, m.book.weeks)
+    let dot = match s {
+        .Late => plasma.Cell.Dot { color: .Bad, spoken: said(s), message: .None, form: .Square }
+        .Soon => plasma.Cell.Dot { color: .Caution, spoken: said(s), message: .None, form: .Half }
+        .Later => plasma.Cell.Dot { color: .Good, spoken: said(s), message: .None }
+        .Whenever => plasma.Cell.Dot { color: .Pending, spoken: said(s), message: .None, fill: .Hollow }
+    }
+    plasma.Line { title: t.name.clone(), note: if t.takes == "" || t.room == "" { "${t.takes}${t.room}" } else { "${t.takes} · ${t.room}" }, message: msg(GO, t.id), cells: [dot, .Words { text: if t.due() is .Some(d) { away(d, m.today) } else { "" } }]
+        acts: [plasma.Act { title: "Changed Today", message: msg(CHANGED, t.id) }] }
+}
+
+fn idea_rows(mut s: plasma.Screen) {
+    let all: Vec<plasma.View> = []
+    for i in 0..IDEAS { let x = idea(i); all.push(.Link { title: x.name.clone(), note: every_text(x.every), symbol: .Plus, color: .Accent, spoken: .Says { text: "Add" }, message: msg(IDEA, i) }) }
+    s.body.push(.Group { title: "Ideas to Begin With", items: all })
+}
+fn ideas(_m: Model) -> plasma.Screen {
+    let s = plasma.Screen.new("Ideas", plasma.Primary.none())
+    s.at = "ideas"
+    s.subtitle = "What many homes have"
+    idea_rows(mut s)
+    s
+}
+
+fn thing(m: Model, k: u64) -> plasma.Screen {
+    let t = m.book.things[k].clone()
+    let today = t.changes.contains(m.today)
+    let s = plasma.Screen.new(t.name, plasma.Primary.action(plasma.Button.icon(.Check, "Changed Today", msg(CHANGED, t.id)).enabled_if(!today)))
+    s.at = "thing/${t.id}"
+    s.title_in_page = true
+    s.subtitle = t.room.clone()
+    s.tools.push(plasma.Button.icon(.Wrench, "Edit", msg(EDIT, t.id)))
+    let takes: Vec<plasma.View> = [if t.takes == "" { plasma.note("Not written down yet. Edit says what it takes.") } else { plasma.text(t.takes, .Title2) }]
+    if t.shop != "" { takes.push(plasma.note("Buy at ${t.shop}")) }
+    if t.notes != "" { takes.push(plasma.text(t.notes, .Body)) }
+    let due = t.state(m.today, m.book.weeks)
+    if due == .Late || due == .Soon { takes.push(plasma.note("On the shopping list, as it is due.")) } else {
+        takes.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.new(if t.want { "Take Off Shopping List" } else { "Add to Shopping List" }, msg(WANT, t.id)) }] })
+    }
+    s.body.push(.Group { title: "What It Takes", items: takes })
+
+    let when: Vec<plasma.View> = []
+    if t.due() is .Some(d) {
+        let last = t.last() ?? d
+        let state = t.state(m.today, m.book.weeks)
+        when.push(plasma.text(if d < m.today { "Due since ${written(d)}, ${away(d, m.today)}" } else if d == m.today { "Due today" } else { "Due ${written(d)}, ${away(d, m.today)}" }, .Headline))
+        let (used, whole) = (if m.today > last { m.today - last } else { 0 }, d - last)
+        when.push(.Meter { label: "Used up", value: std.num.min(used, whole).to_f64(), most: whole.to_f64(), reads: "$used of $whole days", color: match state { .Late => .Bad, .Soon => .Caution, _ => .Good } })
+    }
+    when.push(plasma.note(every_text(t.every)))
+    if t.lasts() is .Some(n) { when.push(plasma.note("It lasts ${many(n, "day", "days")} on average")) }
+    s.body.push(.Group { title: "When", items: when })
+
+    let photo: Vec<plasma.View> = []
+    if t.photo != "" && m.folder != "" { photo.push(.Picture { file: "${m.folder}/${t.photo}", spoken: .Says { text: "Photo of ${t.name}" } }) } else { photo.push(plasma.note("A photo of the label or the old part helps in the shop.")) }
+    let ways: Vec<plasma.View> = [.Press { button: plasma.Button.new(if t.photo == "" { "Add Photo" } else { "Change Photo" }, msg(PHOTO, t.id)) }]
+    if t.photo != "" { ways.push(.Press { button: plasma.Button.destructive("Remove Photo", msg(NO_PHOTO, t.id), plasma.Confirmation.new("Remove the photo?", "Sparebook's copy is deleted. The one it was made from stays.", "Remove")) }) }
+    photo.push(.Row { space: .Regular, items: ways })
+    s.body.push(.Group { title: "Photo", items: photo })
+
+    let changes: Vec<plasma.View> = []
+    let n = t.changes.len()
+    for j in 0..std.num.min(n, 12) { changes.push(plasma.text(written(t.changes[n - 1 - j]), .Body)) }
+    if n > 12 { changes.push(plasma.note("and ${n - 12} before")) }
+    if n == 0 { changes.push(plasma.note("No change written down")) }
+    let more: Vec<plasma.View> = [.Press { button: plasma.Button.new("Add Earlier Change", msg(EARLIER, t.id)) }]
+    if n > 0 { more.push(.Press { button: plasma.Button.destructive("Remove Latest", msg(UNDO, t.id), plasma.Confirmation.new("Remove the latest change?", "${written(t.changes[n - 1])} is taken out of the book.", "Remove")) }) }
+    changes.push(.Row { space: .Regular, items: more })
+    s.body.push(.Group { title: "Changes", items: changes })
+    s.body.push(.Row { space: .Regular, items: [.Press { button: plasma.Button.destructive("Delete Thing", msg(DELETE, t.id), plasma.Confirmation.new("Delete ${t.name}?", "What it takes, its photo and its changes are deleted.", "Delete")) }] })
+    s
+}
+
+fn shopping(m: Model) -> plasma.Screen {
+    let all = m.book.shopping(m.today)
+    let left: u64 = 0
+    for i in all { if !m.book.things[i].bought { left += 1 } }
+    let s = plasma.Screen.new("Shopping", plasma.Primary.action(plasma.Button.icon(.Document, "Copy List", msg(COPY_LIST)).enabled_if(left > 0)))
+    s.at = "shopping"
+    s.subtitle = if all.is_empty() { "Nothing to buy" } else if left == 0 { "You have it all" } else { "$left to buy" }
+    if all.is_empty() {
+        s.body.push(plasma.text("What is due within ${many(m.book.weeks, "week", "weeks")} comes here by itself. Anything else can be put on the list from its own page.", .Body))
+        return s
+    }
+    let lines: Vec<plasma.Line> = []
+    for i in all {
+        let t = m.book.things[i].clone()
+        let why = if t.takes == "" { t.shop.clone() } else if t.shop == "" { "For ${t.name}" } else { "For ${t.name}, at ${t.shop}" }
+        lines.push(plasma.Line { title: t.buys(), note: why, message: msg(BOUGHT, t.id), cells: [.Dot { color: if t.bought { .Good } else { .Pending }, spoken: if t.bought { "bought" } else { "to buy" }, message: .Some(msg(BOUGHT, t.id)), fill: if t.bought { .Full } else { .Hollow } }]
+            acts: [plasma.Act { title: "Bought", on: t.bought, message: msg(BOUGHT, t.id) }, plasma.Act { title: "Changed Today", message: msg(CHANGED, t.id) }] })
+    }
+    s.body.push(.Table { first: "To Buy", columns: [plasma.Column { title: "Got It" }], lines })
+    s.body.push(plasma.note("Press one once you have it. It leaves the list when you have changed it."))
+    s
+}
+
+fn settings(m: Model) -> plasma.Screen {
+    let s = plasma.Screen.new("Settings", plasma.Primary.none())
+    s.at = "settings"
+    s.body.push(.Group { title: "Shopping", items: [
+        .Stepper { label: "Put on the list", value: m.book.weeks, least: 1, most: 12, reads: "${many(m.book.weeks, "week", "weeks")} ahead", message: msg(WEEKS) }
+    ] })
+    s.body.push(.Group { title: "Your Book", items: [
+        plasma.text("${many(m.book.things.len(), "thing", "things")} in it. The book is only on this device, and in the backups you make of it.", .Body)
+        .Row { space: .Regular, items: [
+            .Press { button: plasma.Button.new("Copy Everything", msg(COPY_ALL)).enabled_if(m.book.things.len() > 0) }
+            .Press { button: plasma.Button.destructive("Erase Everything", msg(ERASE), plasma.Confirmation.new("Erase the whole book?", "Every thing, its changes and its photo are deleted. This can't be undone.", "Erase")).enabled_if(m.book.things.len() > 0) }
+        ] }
+    ] })
+    s.body.push(.Group { title: "About", items: [
+        .Row { space: .Regular, items: [plasma.text(NAME, .Headline), .Gap, plasma.note(VERSION)] }
+        plasma.markdown("No account, no ads, no tracking: Sparebook sends nothing anywhere. [Help and Privacy]($PAGE)")
+    ] })
+    s
+}
+
+fn sheet(m: Model) -> Option<plasma.Sheet> {
+    let d = m.at.draft.clone()
+    let today = plasma.Day.from_number(m.today)
+    if m.at.asks == .Nothing { return .None }
+    if m.at.asks == .Earlier {
+        return .Some(plasma.Sheet.new("Add Earlier Change", [plasma.View.Date { label: "Changed", value: plasma.Day.from_number(d.day), message: msg(LAST_IS), most: .Some(today) }], plasma.Button.new("Add", msg(EARLIER_SAVE)), msg(CANCEL)))
+    }
+    let names: Vec<str> = []
+    for e in EVERY { names.push(every_text(e)) }
+    let adds = m.at.asks == .Add
+    let body: Vec<plasma.View> = [
+        .Field { label: "Name", value: d.name.clone(), hint: "Furnace Filter", kind: .Words }
+        .Field { label: "Takes", value: d.takes.clone(), hint: if d.hint == "" { "Size, type or number" } else { d.hint.clone() }, kind: .Words }
+        .Field { label: "Where", value: d.room.clone(), hint: "Hallway", kind: .Words }
+        .Field { label: "Buy At", value: d.shop.clone(), hint: "Hardware Store", kind: .Words }
+        .Field { label: "Notes", value: d.notes.clone(), hint: "Arrow points to the fan", kind: .Words }
+        .Menu { label: "Change", options: names, chosen: d.every, message: msg(EVERY_IS) }
+    ]
+    if adds { body.push(.Date { label: "Last Changed", value: plasma.Day.from_number(d.day), message: msg(LAST_IS), most: .Some(today) }) }
+    .Some(plasma.Sheet.new(if adds { "Add Thing" } else { "Edit" }, body, plasma.Button.new("Save", msg(SAVE)), msg(CANCEL)))
+}
+
+/// A book to show what the app does, for its pictures and tests. Its days are counted from today.
+pub fn sample(today: u64) -> Book {
+    let b = Book { next_id: 9 }
+    b.things = [
+        Thing { id: 1, name: "Furnace Filter", room: "Hallway", takes: "16 × 25 × 1, MERV 11", shop: "Hardware Store", notes: "The arrow points to the fan.", every: 3, changes: days_ago(today, [376, 281, 187, 95]) }
+        Thing { id: 2, name: "Fridge Water Filter", room: "Kitchen", takes: "Cartridge F-204", shop: "Appliance Store", every: 6, changes: days_ago(today, [357, 176]) }
+        Thing { id: 3, name: "Smoke Alarm Battery", room: "Hallway", takes: "9 V block", shop: "Supermarket", every: 12, changes: days_ago(today, [420, 358]) }
+        Thing { id: 4, name: "Vacuum Bags", room: "Closet", takes: "Type G", shop: "Supermarket", every: 2, changes: days_ago(today, [70, 21]) }
+        Thing { id: 5, name: "Ceiling Bulb", room: "Kitchen", takes: "E27, 2700 K, 8 W", shop: "Hardware Store", want: true, changes: days_ago(today, [610]) }
+        Thing { id: 6, name: "Oven Bulb", room: "Kitchen", takes: "E14, 25 W, 300 °C", changes: days_ago(today, [900]) }
+        Thing { id: 7, name: "Door Lock Batteries", room: "Hallway", takes: "4 × AA", every: 12, changes: days_ago(today, [140]) }
+        Thing { id: 8, name: "Smoke Alarm", room: "Hallway", takes: "Model 440", every: 120, changes: days_ago(today, [1100]) }
+    ]
+    b
+}
+fn days_ago(today: u64, ago: Vec<u64>) -> Vec<u64> { let out: Vec<u64> = []; for a in ago { out.push(today - std.num.min(a, today)) }; out }
+
+/// Goes to a place by its name, for tests and pictures: `things`, `shopping`, `settings`, `ideas`, `add`, `edit`, or a
+/// thing by its id.
+pub fn Model.go(mut m: Model, path: str) {
+    match path {
+        "shopping" => on(mut m, msg(TAB, 1))
+        "settings" => on(mut m, msg(TAB, 2))
+        "ideas" => on(mut m, msg(IDEAS_PAGE))
+        "add" => on(mut m, msg(ADD))
+        "edit" => { on(mut m, msg(GO, 1)); on(mut m, msg(EDIT, 1)) }
+        _ => on(mut m, msg(GO, std.num.parse_u64(path) ?? 0))
+    }
+}
+/// Every screen there is, for audits.
+pub fn everywhere(b: Book) -> Vec<str> {
+    let out: Vec<str> = ["things", "shopping", "settings", "ideas"]
+    for t in b.things { out.push("${t.id}") }
+    out.push("edit")
+    out.push("add")
+    out
+}

@@ -48,7 +48,7 @@ fn addresses(all: Vec<Words>, lang: Language, mut out: Vec<Command>) {
 /// Adds an item for each control in `v`. Every case is here by name, so a new view can't be forgotten.
 fn controls(v: View, lang: Language, mut out: Vec<Command>) {
     match v {
-        .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Drawing { .. } | .Progress { .. } | .Divider | .Gap | .Code { .. } => {}
+        .Text { .. } | .Image { .. } | .Meter { .. } | .Steps { .. } | .Picture { .. } | .Progress { .. } | .Divider | .Gap | .Code { .. } => {}
         .Rich { words, .. } => addresses(words, lang, mut out)
         .Item { words, .. } => addresses(words, lang, mut out)
         .Quoted { items } => for i in items { controls(i, lang, mut out) }
@@ -85,6 +85,7 @@ fn controls(v: View, lang: Language, mut out: Vec<Command>) {
         .Switch { label, on, message } => { let c = sends(label, with(message, if on { 0 } else { 1 })); c.on = on; out.push(c) }
         .Segments { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
         .Menu { label, options, chosen, message } => out.push(one_of(label, options, chosen, message))
+        .Drawing { limits, .. } => for x in limits { out.push(up_and_down(x.label, x.value, 0, x.most, x.message, lang)) }
         .Slider { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
         .Stepper { label, value, least, most, message, .. } => out.push(up_and_down(label, value, least, most, message, lang))
         .Links { label, items } => {

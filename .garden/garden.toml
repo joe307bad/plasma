@@ -51,6 +51,13 @@ name = "Get Plasma production ready"
 about = "Anyone can build an app with it, ship it to the App Store, and find out how."
 
 [[scenario.case]]
+id = "rows"
+name = "The row under the pointer is easy to see, and so is the line that turns around a dot"
+about = "On a Mac, one faint background goes to whichever row the pointer is on. The line has its dot's colour, on a Mac and an iPhone."
+setup = ["Build the tour for a Mac, and for an iPhone"]
+verify = ["A row of each kind is lit, as a whole, and nothing in it moves", "It can be seen in light, dark and high contrast, and is fainter than a chosen row", "The line is 2.5 points wide, and touches nothing"]
+
+[[scenario.case]]
 id = "refused"
 name = "Breaking one of Apple's guidelines doesn't compile"
 about = "Each program in refusals/ breaks one rule and is refused; control.blood keeps them all and compiles."
@@ -119,6 +126,13 @@ setup = ["blood build tour.mac.main -o target/tour-mac"]
 verify = ["blood test core passes", "The tour's Drawing shows a bar chart and a climb, on a Mac and an iPhone"]
 
 [[scenario.case]]
+id = "limits"
+name = "A person sets a range beside a chart, by dragging its limits"
+about = "The system's own sliders, upright beside a drawing. Dots differ in shape as well as colour, so nobody has to tell colours apart."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["blood test core passes", "The tour's Drawing has two limits that are dragged, and that VoiceOver reads with their values, on a Mac and an iPhone"]
+
+[[scenario.case]]
 id = "waiting"
 name = "Slow work shows progress and never freezes the screen"
 about = "The work runs on another thread, and tells the app how far it is."
@@ -171,6 +185,13 @@ name = "Everything on a Mac has a menu item or a key"
 about = "The menu bar has an item for every control on the screen, made from the screen itself."
 
 [[scenario.case]]
+id = "filter"
+name = "A small field in a line of links narrows what is below it while somebody types"
+about = "An app finds things in a long page without a page for searching."
+setup = ["Install Blood 0.0.23", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["What is below changes with each letter, on a Mac and an iPhone", "The cursor stays in the field while the page is drawn again", "Emptying the field brings everything back"]
+
+[[scenario.case]]
 id = "voiceover"
 name = "A whole app can be used with VoiceOver"
 about = "Everything has a name, and a whole task can be done through what VoiceOver finds and presses."
@@ -201,9 +222,22 @@ verify = ["After the day the tour has only the views of the page it shows, and h
 [[scenario.case]]
 id = "second-app"
 name = "A second app, not Garden, is built with it"
-about = "The tour in examples/tour uses every part of Plasma, and every screen of it passes the audit."
-setup = ["blood build tour.mac.main -o target/tour-mac"]
-verify = ["blood test examples/tour/core passes", "The tour opens on each place in its sidebar"]
+about = "Sparebook in examples/sparebook keeps what the things at home take, when each is due again and what to buy. It is a finished app for a Mac, an iPhone and an iPad, where the tour only shows what Plasma has."
+setup = ["blood build sparebook.mac.main -o target/sparebook-mac", "Xcode 26 or newer, with an iPhone simulator"]
+verify = ["blood test examples/sparebook/core passes", "On a Mac a thing is added, gets a photo, is changed and is on the shopping list, and all of it is there after the app was closed", "The same on an iPhone, where a page that is open under another tab follows", "Every screen keeps the layout's guidelines on an iPhone and an iPad", "Both know what day it is where they are"]
+
+[[scenario.case]]
+id = "day"
+name = "An app runs for a whole day without crashing"
+about = "Sparebook is open for 24 hours by the clock, in its sandbox, and is used now and then. It is begun a day before: python3 .garden/tests/day.py start"
+setup = ["A Mac that stays awake for 24 hours"]
+verify = ["24 hours passed while it ran, and nobody started it again", "There is no crash report", "It is the app at this commit", "It holds at most 10 MB more than at first, and took hardly any processor time"]
+
+[[scenario.case]]
+id = "store-ready"
+name = "What App Store review asks for is there"
+about = "Sparebook's bundles, texts and pictures, before anything is sent. Passing review is a use case of its own."
+verify = ["The Mac app has no exception in its sandbox, and no right to use the network", "The privacy manifest names every kind of function that Apple wants a reason for", "The texts fit, and the pictures have sizes that Apple takes", "The help and privacy page is on the site"]
 
 [[scenario.case]]
 id = "app-store"

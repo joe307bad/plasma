@@ -1,4 +1,4 @@
 Workspace {
-    members: ["core", "mac", "phone", "window", "probe", "examples/tour/core", "examples/tour/mac", "examples/tour/phone", "site", ".garden/tests/pages", "bench/long"]
+    members: ["core", "mac", "phone", "window", "probe", "examples/tour/core", "examples/tour/mac", "examples/tour/phone", "examples/sparebook/core", "examples/sparebook/mac", "examples/sparebook/phone", "site", ".garden/tests/pages", "bench/long"]
     toolchain: "0.0.23"
 }
