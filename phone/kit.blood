@@ -336,6 +336,7 @@ pub extern service Kit {
     @objc("setContentInsets:") fn set_insets(c: Obj, move i: Insets)
     @objc("setContentHorizontalAlignment:") fn set_across(b: Obj, how: i64)
     @objc("constraintGreaterThanOrEqualToConstant:") fn at_least(a: Obj, points: f64) -> Obj
+    @objc("setPriority:") fn set_priority(c: Obj, priority: f32)
     @objc("buttonWithConfiguration:primaryAction:") fn button(c: Obj, look: Obj, action: Option<Obj>) -> Obj
     @objc("addTarget:action:forControlEvents:") fn on_press(b: Obj, target: Obj, action: Sel, events: u64)
 

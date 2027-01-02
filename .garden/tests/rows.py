@@ -113,6 +113,8 @@ class rows:
         for a, b in zip(plain.part(x + 8, y + 2, w - 16, h - 4), seen.part(x + 8, y + 2, w - 16, h - 4)):
             for i in range(0, len(a), 4):
                 if place == 'table' and 800 * plain.scale < i / 4 + x * plain.scale < 860 * plain.scale: continue
+                # What has the same colour in both stayed: an icon's own can be on either side of the limit below, once its ground is lighter.
+                if near(a[i:i + 3], b[i:i + 3], 2): continue
                 strong = contrast(a[i:i + 3], was) > 3
                 if strong != (contrast(b[i:i + 3], now) > 3): step += 1
         if step > w * h * plain.scale ** 2 * 0.01: raise AssertionError('%d pixels of the row\'s words moved' % step)

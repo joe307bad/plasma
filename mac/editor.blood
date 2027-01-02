@@ -11,9 +11,15 @@ struct Editor {
     // What it was when it was last looked at.
     text: str, from: u64, to: u64, saved: str, rendered: Option<str>, fresh: bool, focus: bool
     previewing: bool, side: bool, full: bool, sided: bool
+    // Whether it fills its page, and what makes it as high as it is then, or else.
+    fills: bool, heights: (Obj, Obj, Obj)
+    // Whether somebody typed since the app last gave it what it holds.
+    touched: bool = false
 }
 
 const EDITOR_HEIGHT: f64 = 400.0
+/// The least of one that fills its page: a page that has no room for it scrolls.
+const EDITOR_LEAST: f64 = 200.0
 /// How wide the text and its preview have to be together to stand side by side.
 const TWO: f64 = 560.0
 /// The tag of the first tool in More.
@@ -65,7 +71,7 @@ fn more_menu(t: plasma.Tool, queue: Obj) -> Obj needs { Kit } {
     b
 }
 
-fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, mut p: Pressables) -> Obj needs { Kit } {
+fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures: Vec<(str, str)>, fills: bool, mut p: Pressables) -> Obj needs { Kit } {
     // The page is drawn again around the same editor: its text, its cursor and what can be undone stay.
     for i in 0..p.editors.len() {
         if p.editors[i].name != name || p.editors[i].label != label { continue }
@@ -82,6 +88,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
             let read = if Kit.attached(kept.view, Kit.sel(c"plasmaRead")) is .Some(t) { (Kit.utf8(t).to_str() ?? "") == text_of(kept) } else { false }
             if given != value || read { write_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }) }
         }
+        // One that nobody has typed in since goes on showing what the app has. What was typed and taken back counts as typed.
+        let same = value == text_of(kept)
+        if name != "" && !same && !kept.touched && text_of(kept) == kept.text { write_in(kept, plasma.Written { text: value.clone(), from: 0, to: 0 }); kept.text = value.clone(); same = true }
+        if same { kept.touched = false }
+        if kept.fills != fills { kept.fills = fills; set_height(kept.heights, fills) }
         known_as(kept.view, label, value, mut p)
         p.editors[i] = kept
         return p.editors[i].outer
@@ -172,7 +183,10 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     let pins: Vec<(Obj, Obj, f64)> = [(Kit.top(frame), Kit.top(body), 0.0), (Kit.leading(frame), Kit.leading(body), 0.0), (Kit.trailing(frame), Kit.trailing(body), 0.0), (Kit.top(status), Kit.bottom(frame), 8.0), (Kit.bottom(status), Kit.bottom(body), 0.0), (Kit.trailing(status), Kit.trailing(body), 0.0 - 8.0)]
     for pair in pins { Kit.set_active(Kit.pin(pair.0, pair.1, pair.2), true) }
     let slot = make(c"NSView")
-    Kit.set_active(Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), true)
+    let heights = (Kit.exactly(Kit.height(slot), EDITOR_HEIGHT), Kit.exactly(Kit.height(slot), 4000.0), Kit.at_least(Kit.height(slot), EDITOR_LEAST))
+    // As high as it gets, and weaker than what holds the rest together and the page in its window.
+    Kit.set_priority(heights.1, 100.0)
+    set_height(heights, fills)
     hold(slot, body, 0.0)
     let outer = make(c"NSStackView")
     Kit.set_way(outer, 1)
@@ -182,11 +196,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.add_arranged(outer, slot)
     Kit.set_active(Kit.pin(Kit.width(slot), Kit.width(outer), 0.0), true)
     let held = make(c"NSMutableArray")
-    for v in [outer, body, queue] { Kit.push(held, v) }
+    for v in [outer, body, queue, heights.0, heights.1, heights.2] { Kit.push(held, v) }
     Kit.push(p.held, held)
     p.editors.push(Editor {
         label: label.clone(), name: name.clone(), in_sheet: p.base == SHEET, held, outer, slot, body, cover: .None, area, scroll, view, preview, between, page, shown: .None, status, buttons, more, queue, draft, pictures: pictures.clone()
-        text: value.clone(), from: 0, to: 0, saved: "", rendered: .None, fresh: true, focus: first_field, previewing: false, side: false, full: false, sided: false
+        text: value.clone(), from: 0, to: 0, saved: "", rendered: .None, fresh: true, focus: first_field, previewing: false, side: false, full: false, sided: false, fills, heights
     })
     outer
 }
@@ -395,9 +409,33 @@ fn tend_these(mut w: Window, mut p: Pressables, saved: Option<str>, mut out: Vec
             continue
         }
         if tend(mut w, mut e, if e.draft is .Some(_) { saved.clone() } else { .None }) is .Some(m) { out.push(m) }
+        let_press(mut p.waits, e.name, e.text)
+        let_press(mut p.bar_waits, e.name, e.text)
+        if e.in_sheet == (w.sheet is .Some(_)) { let_press(mut w.menu_waits, e.name, e.text) }
         p.editors[i] = e
         i += 1
     }
+}
+
+/// Turns on what waits for that editor to hold something else, and off again once it doesn't.
+fn let_press(mut all: Vec<Waits>, name: str, text: str) needs { Kit } {
+    for x in mut all { if x.editor == name && x.on != (text != x.was) { x.on = !x.on; Kit.set_enabled(x.control, x.on) } }
+}
+fn set_height(h: (Obj, Obj, Obj), fills: bool) needs { Kit } {
+    // The one that has to go first: together they can't be met.
+    if fills { Kit.set_active(h.0, false) }
+    for c in [h.1, h.2] { Kit.set_active(c, fills) }
+    if !fills { Kit.set_active(h.0, true) }
+}
+/// How far up a toast has to be to leave what is below an editor that fills its page free: over the end of its text, which scrolls.
+fn below_editor(w: Window, p: Pressables) -> f64 needs { Kit } {
+    for e in p.editors { if e.fills && !e.full {
+        Kit.lay_out(w.page)
+        let at = Kit.in_view(e.slot, Kit.bounds(e.slot), .Some(w.page))
+        // And its own line with the count.
+        return std.num.max(Kit.bounds(w.page).height - at.y - at.height, 0.0) + 36.0
+    } }
+    20.0
 }
 
 /// Whether the page or the sheet that shows has it.
@@ -442,6 +480,7 @@ fn tend(mut w: Window, mut e: Editor, saved: Option<str>) -> Option<plasma.Msg> 
         if typed || e.fresh || stamped || now.from != e.from || now.to != e.to {
             if typed { news = e.draft }
             e.text = now.text.clone()
+            e.touched = true
             e.from = now.from
             e.to = now.to
             if typed || e.fresh { restyle(e) }

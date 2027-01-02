@@ -10,9 +10,9 @@ const HEIGHT: f64 = 44.0
 /// How long a done toast stays, in seconds.
 const DONE_FOR: f64 = 3.0
 
-/// Shows `t` floating over the bottom of `pane`, in Liquid Glass, in place of what was there.
+/// Shows `t` floating `above` points over the bottom of `pane`, in Liquid Glass, in place of what was there.
 /// Answers the view, to take it away later.
-fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) -> Option<Obj> needs { Kit } {
+fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, above: f64, queue: Obj) -> Option<Obj> needs { Kit } {
     if old is .Some(o) { Kit.remove_view(o) }
     let toast = t ?? return .None
     let row = make(c"NSStackView")
@@ -53,9 +53,18 @@ fn show_toast(pane: Obj, old: Option<Obj>, t: Option<plasma.Toast>, queue: Obj) 
     Kit.add_view(pane, glass)
     Kit.set_active(Kit.exactly(Kit.height(glass), HEIGHT), true)
     Kit.set_active(Kit.pin(Kit.middle_x(glass), Kit.middle_x(pane), 0.0), true)
-    Kit.set_active(Kit.pin(Kit.bottom(glass), Kit.bottom(pane), -20.0), true)
+    lift_toast(glass, pane, above)
     Kit.set_active(Kit.at_most(Kit.width(glass), 560.0), true)
     .Some(glass)
+}
+
+/// Puts a toast that shows that far above the bottom.
+fn lift_toast(glass: Obj, pane: Obj, above: f64) needs { Kit } {
+    let key = Kit.sel(c"plasmaLow")
+    if Kit.attached(glass, key) is .Some(old) { Kit.set_active(old, false) }
+    let low = Kit.pin(Kit.bottom(glass), Kit.bottom(pane), 0.0 - above)
+    Kit.set_active(low, true)
+    Kit.attach(glass, key, .Some(low), 1)
 }
 
 /// A symbol in a colour, said to VoiceOver as `spoken`.

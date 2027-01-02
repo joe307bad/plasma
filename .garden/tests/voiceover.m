@@ -9,11 +9,14 @@
 //   drag X Y<tab>X Y      the mouse pressed at one place, moved to another and let go: events of the app's own, so nobody's pointer moves
 // Whatever the app has VoiceOver announce is written as `ANNOUNCED ...`.
 //   scroll                the page, a screen down, as VoiceOver does when it goes on
+//   key CODE             a key of the keyboard by its number, for the app only; `key CODE<tab>control` with Control
 //   menus                 the menu bar's titles, with their menus' titles
 //   look dark|light       the app only
 // With PLASMA_CONTRAST=more the app finds Increase Contrast on in System Settings, which stay as they are.
+// With PLASMA_KEYS=all it finds Keyboard Navigation on in the same way, with which Tab goes to every control.
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <objc/runtime.h>
 
 extern bool _AXInterfaceGetIncreaseContrastEnabled(void);
 extern AXError _AXUIElementGetWindow(AXUIElementRef, CGWindowID *);
@@ -133,6 +136,22 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
     else for (NSUInteger i = 0; i < name.length; i++) key([name substringWithRange:NSMakeRange(i, 1)], 0, 0);
     return YES;
   }
+  // The window as somebody drags it bigger or smaller, from its top left corner.
+  if ([what isEqual:@"size"]) {
+    NSSize z = NSSizeFromString([NSString stringWithFormat:@"{%@}", [name stringByReplacingOccurrencesOfString:@"x" withString:@","]]);
+    for (NSWindow *w in NSApp.orderedWindows) if (w.visible && w.toolbar) { NSRect r = w.frame; r.origin.y += r.size.height - z.height; r.size = z; [w setFrame:r display:YES]; return YES; }
+    return NO;
+  }
+  // A key, by its code, as the window gets it from a keyboard. The answer also says what has the keyboard after it.
+  if ([what isEqual:@"code"]) {
+    for (NSWindow *w in NSApp.orderedWindows) if (w.visible && w.toolbar) {
+      unsigned short code = name.intValue; NSString *c = code == 48 ? @"\t" : code == 49 ? @" " : [NSString stringWithFormat:@"%C", (unichar)(code == 124 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)];
+      for (int up = 0; up < 2; up++) [w sendEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:[value isEqual:@"control"] ? NSEventModifierFlagControl : 0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:c charactersIgnoringModifiers:c isARepeat:NO keyCode:code]];
+      fprintf(stderr, "HAS %s\n", NSStringFromClass(w.firstResponder.class).UTF8String);
+      return YES;
+    }
+    return NO;
+  }
   if ([what isEqual:@"menus"]) { titles(NSApp.mainMenu, 0); return YES; }
   if ([what isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[name isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return YES; }
   if ([what isEqual:@"more"]) return act(name, @"AXIncrement");
@@ -151,6 +170,10 @@ static BOOL obey(NSString *what, NSString *name, NSString *value) {
   return NO;
 }
 __attribute__((constructor)) static void begin(void) {
+  const char *keys = getenv("PLASMA_KEYS");
+  // What AppKit asks each control then: whether it takes the keyboard at all.
+  if (keys && !strcmp(keys, "all")) for (Class c in @[NSButton.class, NSSegmentedControl.class])
+    class_replaceMethod(c, @selector(canBecomeKeyView), imp_implementationWithBlock(^(NSControl *it) { return (BOOL)(it.enabled && it.acceptsFirstResponder && !it.hiddenOrHasHiddenAncestor); }), "c@:");
   dispatch_async(dispatch_get_global_queue(0, 0), ^{
     char *typed = NULL; size_t room = 0; ssize_t n;
     while ((n = getline(&typed, &room, stdin)) > 0) {

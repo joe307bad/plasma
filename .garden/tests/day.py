@@ -6,9 +6,9 @@
 The app is used as somebody would who leaves it open: three times an hour it goes round its pages, ticks and copies the
 shopping list, edits a thing, changes one and takes that back, which it keeps on the disk. In between it looks each minute
 what day it is. That is some 2,000 presses, as in steady.robot, here at the pace of a day. `start` copies the app, so that builds and other tests leave it alone. A recorder beside it notes every
-five minutes whether the app is there, its memory and the processor time it took, in target/day/record.jsonl. Times are from
+five minutes whether the app is there, and at once when it ends and why: a window closed by hand is no fault. It also notes its memory and the processor time it took, in target/day/record.jsonl. Times are from
 a clock that also counts while the Mac sleeps, and from one that doesn't: only time awake counts as running."""
-import glob, hashlib, json, os, shutil, subprocess, sys, time
+import datetime, glob, hashlib, json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -23,6 +23,7 @@ MADE_OF = ['core', 'mac', 'examples/sparebook/core', 'examples/sparebook/mac', '
 MOST_MB = 10
 # A day of processor time has 86,400 seconds: one in a hundred is hardly any.
 MOST_CPU = 864
+CLOSED = 'its window was closed by a click'
 # As the messages in examples/sparebook/core. What it changes it changes back, so each round finds the book as the first did.
 ROUND = '1:0 2:1 12:1 14 1:1 40:2 40:2 41 60 1:2 50:3 50:2 1:0 5:1 5:0 6:2 6:2 4 11:3 14 2:5 24:5 24:5 2:4 20:4 60 23:4 3'
 
@@ -42,6 +43,32 @@ def note(**what):
 
 def crashes(since):
     return [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/Sparebook Day*')) if os.path.getmtime(f) >= since]
+
+
+def system_log(pid, since, until):
+    """What the Mac's own log has of this process, one line each. Later its number may be another's, so it has an end."""
+    at = lambda t: time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t))
+    try:
+        return subprocess.run(['/usr/bin/log', 'show', '--style', 'compact', '--start', at(since), '--end', at(until), '--predicate', 'processID == %d' % pid],
+                              capture_output=True, text=True, errors='replace', timeout=120).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+
+
+def how_it_ended(code, crashed, log):
+    """Why the app is gone, in words for the record. Only a click right before a normal exit says that somebody closed it."""
+    if crashed:
+        return 'it crashed'
+    if code < 0:
+        return 'signal %d stopped it' % -code
+    if code > 0:
+        return 'it gave up with code %d' % code
+    when = lambda l: datetime.datetime.strptime(l[:23], '%Y-%m-%d %H:%M:%S.%f')
+    clicks = [when(l) for l in log if 'trackMouse send action on mouseUp' in l]
+    exits = [when(l) for l in log if 'Entering exit handler' in l]
+    if clicks and exits and 0 <= (exits[-1] - clicks[-1]).total_seconds() < 1:
+        return CLOSED
+    return 'it ended normally, and the log shows no click that closed its window'
 
 
 def start():
@@ -94,9 +121,16 @@ def record():
     first = time.time()
     while time.clock_gettime(time.CLOCK_UPTIME_RAW) - began < minutes * 60:
         # The first looks come sooner, to have its memory from early on.
-        time.sleep(60 if time.time() - first < 600 else EVERY)
-        if app.poll() is not None:
-            note(event='ended', code=app.returncode, crashes=crashes(first))
+        try:
+            app.wait(60 if time.time() - first < 600 else EVERY)
+        except subprocess.TimeoutExpired:
+            pass
+        else:
+            over = time.time()
+            # A crash report and the log's last lines take a moment to be there.
+            time.sleep(5)
+            found = crashes(first)
+            note(event='ended', code=app.returncode, crashes=found, why=how_it_ended(app.returncode, found, system_log(app.pid, over - 10, over + 2)))
             return
         ps = subprocess.run(['ps', '-o', 'rss=,time=', '-p', str(app.pid)], capture_output=True, text=True).stdout.split()
         foot = subprocess.run(['footprint', '-p', str(app.pid), '-f', 'bytes'], capture_output=True, text=True).stdout
@@ -127,7 +161,10 @@ def check():
         print('day: %.1f s of processor time; %.0f MB in memory at first, %.0f at last, %.0f at most' % (looks[-1]['cpu_s'], looks[0]['rss_kb'] / 1024, looks[-1]['rss_kb'] / 1024, max(n['rss_kb'] for n in looks) / 1024))
     wrong = []
     if any(n['event'] == 'ended' for n in all_):
-        wrong.append('the app ended by itself: %s' % last)
+        if last.get('why') == CLOSED:
+            wrong.append('%s at %s, which is no fault of the app: begin another day and leave the window open' % (CLOSED, last['at']))
+        else:
+            wrong.append('the app ended by itself: %s' % last)
     found = crashes(first['clock'])
     if found:
         wrong.append('crash reports: %s' % found)

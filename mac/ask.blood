@@ -78,7 +78,7 @@ fn go_to(mut w: Window, s: plasma.Screen, body: Obj, label: str, mut p: Pressabl
 }
 
 /// Puts the menus of a page there once it shows: see `run`.
-fn late_menus(mut w: Window, s: plasma.Screen) needs { Kit } { w.menus_late = false; fill_menus(mut w, s) }
+fn late_menus(mut w: Window, s: plasma.Screen, p: Pressables, q: Pressables) needs { Kit } { w.menus_late = false; fill_menus(mut w, s, p, q) }
 
 /// Whether `e` is a press of the mouse in the window. It can't open a menu of the bar, nor be one's key.
 fn is_press(e: Obj, window: Obj) -> bool needs { Kit } {
@@ -91,33 +91,37 @@ fn press_waits(app: Obj, window: Obj, mode: Obj) -> bool needs { Kit } {
 }
 
 /// Puts the menus for `s` between Edit and Window, when they aren't what is there already.
-fn fill_menus(mut w: Window, s: plasma.Screen) needs { Kit } {
+fn fill_menus(mut w: Window, s: plasma.Screen, p: Pressables, q: Pressables) needs { Kit } {
     let all = plasma.commands(s)
     let wanted = "$all"
     if wanted == w.menus { return }
     w.menus = wanted
     for _i in 0..w.own { Kit.remove_item(w.bar, Kit.item_at(w.bar, 2)) }
     w.acts.clear()
+    w.menu_waits.clear()
     w.own = all.len().to_i64()
     for i in 0..all.len() {
         let holder = make(c"NSMenuItem")
-        Kit.set_submenu(holder, menu_for(all[i].title, all[i].inside, w.queue, mut w.acts))
+        Kit.set_submenu(holder, menu_for(all[i].title, all[i].inside, w.queue, mut w.acts, mut w.menu_waits))
         Kit.insert_item(w.bar, holder, 2 + i.to_i64())
     }
+    // What is typed already counts.
+    for e in if w.sheet is .Some(_) { q.editors } else { p.editors } { let_press(mut w.menu_waits, e.name, text_of(e)) }
 }
-fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<plasma.Does>) -> Obj needs { Kit } {
+fn menu_for(title: str, items: Vec<plasma.Command>, queue: Obj, mut acts: Vec<plasma.Does>, mut waits: Vec<Waits>) -> Obj needs { Kit } {
     let menu = ours(Kit.init_titled(Kit.alloc(class(c"NSMenu")), str_of(title)))
     Kit.set_autoenables(menu, false)
     for c in items {
         let i = Kit.add_command(menu, str_of(c.title), .None, str_of(c.key))
-        if c.act is .Opens { Kit.set_submenu(i, menu_for(c.title, c.inside, queue, mut acts)) } else {
+        if c.act is .Opens { Kit.set_submenu(i, menu_for(c.title, c.inside, queue, mut acts, mut waits)) } else {
             Kit.set_tag(i, COMMAND + acts.len().to_i64())
             Kit.set_target(i, .Some(queue))
             Kit.set_action(i, Kit.sel(c"addObject:"))
             acts.push(c.act.clone())
         }
         Kit.set_state(i, if c.on { 1 } else { 0 })
-        Kit.set_enabled(i, c.enabled)
+        Kit.set_enabled(i, c.enabled && c.waits is .None)
+        if c.enabled { if c.waits is .Some((editor, was)) { waits.push(Waits { control: i, editor: editor.clone(), was: was.clone() }) } }
     }
     menu
 }
@@ -155,6 +159,7 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
     q.fields = make(c"NSMutableDictionary")
     q.buttons.clear()
     q.named.clear()
+    q.waits.clear()
     q.later = []
     q.more = []
     q.covers = []

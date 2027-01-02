@@ -103,6 +103,7 @@ fn go(this: plasma.phone.Obj, place: u64, animated: bool) needs { std.sys.Env, s
             if plasma.phone.is_deep(this) { plasma.phone.update(this, at(m.place), shown(m)) }
             return
         }
+        if msg.kind == tour.OVER { std.sys.write_text(notes_at(), tour.sample(tour.language(plasma.phone.wanted_language()))) ?? () }
         if msg.kind == tour.DRAFT { std.sys.write_text(notes_at(), plasma.phone.typed(this)) ?? (); plasma.phone.autosaved(this); return }
         // The system's own sheets, which leave the page as it is until something was chosen in them.
         if msg.kind == tour.CHOOSE { plasma.phone.ask_which(this, said("Add Files"), [(said("Photos"), plasma.Msg { kind: tour.PHOTOS }), (said("Files"), plasma.Msg { kind: tour.BROWSE })]); return }
@@ -151,6 +152,8 @@ fn audit(this: plasma.phone.Obj, arg: u64) needs { std.sys.Env, std.sys.Fs, std.
         std.sys.Stdio.eprintln("audit: the window is ${l.width.to_i64()} by ${l.height.to_i64()} points, its sidebar ${l.sidebar.to_i64()}")
     }
     if i >= all.len() { std.sys.Stdio.eprintln("audit: finished, ${all.len()} screens, $found problems"); return }
+    // If it gets stuck, its log says where.
+    std.sys.Stdio.eprintln("audit: at screen $i, ${if all[i].kind == tour.GO { "place ${all[i].arg}" } else { "no place of its own" }}")
     plasma.phone.home(this)
     let problems: Vec<str> = []
     if all[i].kind == tour.TAB {
