@@ -124,6 +124,11 @@ pub fn start(c: Callbacks) -> i32 needs { Kit } {
         let _ = Kit.add_act(v, Kit.sel(c"drawRect:"), Kit.draw_cb(), c"v@:{CGRect={CGPoint=dd}{CGSize=dd}}")
         Kit.register(v)
     }
+    if Kit.new_class(class(c"UISlider"), c"PlasmaLimit", 0) is .Some(l) {
+        let _ = Kit.add_act(l, Kit.sel(c"accessibilityIncrement"), Kit.more_cb(), c"v@:")
+        let _ = Kit.add_act(l, Kit.sel(c"accessibilityDecrement"), Kit.less_cb(), c"v@:")
+        Kit.register(l)
+    }
     if Kit.new_class(class(c"UIScrollView"), c"PlasmaSlide", 0) is .Some(l) {
         let _ = Kit.add_yes(l, Kit.sel(c"touchesShouldCancelInContentView:"), Kit.yes_cb(), c"B@:@")
         Kit.register(l)
@@ -215,6 +220,8 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
     if Kit.is_kind(control, class(c"UIDatePicker")) { m.arg = plasma.Day.from_seconds(Kit.seconds_of(Kit.date(control))).number() }
     if Kit.is_kind(control, class(c"UISwitch")) { m.arg = if Kit.is_on(control) { 1 } else { 0 } }
     if Kit.is_kind(control, class(c"UISlider")) { m.arg = std.num.max(Kit.slider_value(control) + 0.5, 0.0).to_u64() }
+    // A limit is where the app has it. If the app keeps it there, nothing is drawn again, so its thumb goes back now.
+    if Kit.attached(control, Kit.sel(c"plasmaLimit")) is .Some(n) { Kit.set_slider(control, Kit.value(n).to_f64().to_f32(), false) }
     if Kit.is_kind(control, class(c"UIStepper")) { m.arg = std.num.max(Kit.step_value(control) + 0.5, 0.0).to_u64() }
     .Some(m)
 }
@@ -644,6 +651,8 @@ pub fn app_folder() -> str needs { Kit } { Kit.utf8(Kit.bundle_path(Kit.bundle(c
 
 /// Back to the first screen, or beside a sidebar to the place that is open.
 pub fn home(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { let _ = Kit.pop_all(nav, false) } }
+/// Goes back one page, as its Back button does: a page with a line to type is done with once that was saved.
+pub fn back(this: Obj) needs { Kit } { if Kit.attached(this, Kit.sel(c"plasmaNavigation")) is .Some(nav) { let _ = Kit.go_back(nav, false) } }
 
 /// What to open at once, for tests and screenshots: `-PlasmaOpen WHAT` when launching.
 pub fn asked_for() -> Option<str> needs { Kit } { .Some((Kit.utf8(Kit.get(Kit.defaults(class(c"NSUserDefaults")), str_of("PlasmaOpen")) ?? return .None).to_str() ?? return .None).clone()) }

@@ -110,7 +110,7 @@ pub enum View {
     Links { label: str, items: Vec<Toggle> }
     Fold { title: str, note: str, open: bool, message: Msg, items: Vec<View> }
     List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
-    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    Drawing { shapes: Vec<Shape>, spoken: Spoken, limits: Vec<Limit> = [] }
     Progress { label: str, part: Option<f64>, reads: str }
     Divider
     Gap
@@ -169,7 +169,11 @@ pub struct Line { pub title: str, pub note: str = "", pub cells: Vec<Cell>, pub 
 pub struct Act { pub title: str, pub message: Msg, pub on: bool = false }
 pub struct Item { pub title: str, pub note: str = "", pub message: Msg }
 pub struct Point { pub x: f64, pub y: f64 }
-pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color }, Words { text: str, at: Point, color: Color } }
+pub enum Shape { Line { points: Vec<Point>, thick: f64, color: Color }, Area { points: Vec<Point>, color: Color }, Box { at: Point, wide: f64, high: f64, color: Color }, Dot { at: Point, size: f64, color: Color, fill: Fill = .Full, form: Form = .Round }, Words { text: str, at: Point, color: Color } }
+pub struct Limit { pub label: str, pub value: u64, pub most: u64, pub reads: str, pub message: Msg, pub side: Side = .Trailing }
+pub enum Side { Leading, Trailing }
+pub enum Fill { Full, Crossed, Hollow }
+pub enum Form { Round, Square, Half }
 pub struct Step { pub title: str, pub symbol: Symbol, pub color: Color, pub state: str }
 ```
 

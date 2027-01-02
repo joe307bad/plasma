@@ -13,7 +13,7 @@ No. Every control is AppKit's or UIKit's own. There is no HTML, no JavaScript en
 
 ## Can I draw something of my own?
 
-Yes, such as a chart: a [`Drawing`](/views/#drawings) is lines, areas, boxes, dots and words in the system's colours, with words for VoiceOver. It can't be pressed or animated, and there are no controls of your own: standard ones are what Plasma can check. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
+Yes, such as a chart: a [`Drawing`](/views/#drawings) is lines, areas, boxes, dots and words in the system's colours, with words for VoiceOver. It can't be pressed or animated, but [limits](/views/#limits-beside-a-drawing) can be dragged beside it. There are no controls of your own: standard ones are what Plasma can check. A new kind of content is added as a new `View` case, drawn by both renderers and covered by the audit.
 
 ## Does it work on iPad, watchOS or visionOS?
 

@@ -6,6 +6,8 @@
 //   press NAME              taps the element with this name
 //   set NAME<tab>VALUE      types in the field with this name
 //   swipe NAME<tab>WAY      swipes over it: left, right or up
+//   drag X Y<tab>X Y        a finger put down at one place, moved to another and lifted, in points
+//   flick X Y<tab>X Y       the same, moved at once and fast
 //   picture PATH            the whole screen
 //   audit                   Apple's own accessibility audit of this screen: a line for each fault
 import XCTest
@@ -49,6 +51,15 @@ final class Reader: XCTestCase {
             guard let e = named(said[0], fields: true) else { return "no" }
             e.tap()
             e.typeText(said[1])
+            return "yes"
+        case "drag", "flick":
+            let places = said.map { s -> XCUICoordinate in
+                let n = s.split(separator: " ").compactMap { Double($0) }
+                return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: n[0], dy: n[1]))
+            }
+            // Held at its end, so that nothing goes on by itself.
+            let quick = what == "flick"
+            places[0].press(forDuration: quick ? 0 : 0.15, thenDragTo: places[1], withVelocity: quick ? .fast : .slow, thenHoldForDuration: 0.3)
             return "yes"
         case "picture":
             return (try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: said[0]))) == nil ? "no" : "yes"

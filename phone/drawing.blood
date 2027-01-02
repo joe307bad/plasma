@@ -22,7 +22,12 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
             .Line { points, thick, color } => (0.0f64, color, thick, points.clone())
             .Area { points, color } => (1.0f64, color, 0.0f64, points.clone())
             .Box { at, wide, high, color } => (2.0f64, color, 0.0f64, [at, plasma.Point { x: wide, y: high }])
-            .Dot { at, size, color } => (3.0f64, color, size, [at])
+            .Dot { at, size, color, fill, form } => {
+                let all: Vec<plasma.Point> = [at]
+                // One that isn't round and full is made of outlines, each ended by a place no point has.
+                if fill != .Full || form != .Round { for part in plasma.drawn_dot(form, fill) { for p in part { all.push(p) }; all.push(plasma.Point { x: -1.0, y: -1.0 }) } }
+                (3.0f64, color, size, all)
+            }
             .Words { at, color, .. } => (4.0f64, color, 0.0f64, [at])
         }
         let number = class(c"NSNumber")
@@ -50,6 +55,60 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
     Kit.set_spoken(v, .Some(str_of(said)))
     Kit.set_active(Kit.exactly(Kit.height(v), DRAWING_HEIGHT), true)
     v
+}
+
+/// How much room a limit's slider has beside the drawing, which a finger has to hit, and how far its thumb's middle stays
+/// from its ends.
+const LIMIT: f64 = 44.0
+const THUMB: f64 = 18.0
+
+/// A drawing with the limits that a person moves beside it. UIKit has no upright slider, so each is turned, with its least
+/// at the bottom.
+fn with_limits(drawing: Obj, limits: Vec<plasma.Limit>, p: Pressables) -> Obj needs { Kit } {
+    let all = make(c"UIView")
+    Kit.set_auto(drawing, false)
+    Kit.add_view(all, drawing)
+    let (left, right): (f64, f64) = (0.0, 0.0)
+    for l in limits {
+        let room = make(c"UIView")
+        let s = make(c"PlasmaLimit")
+        // UISemanticContentAttributeForceLeftToRight: one from right to left, turned, would have its least at the top.
+        Kit.set_way(s, 3)
+        Kit.attach(s, Kit.sel(c"plasmaLimit"), .Some(Kit.number(class(c"NSNumber"), l.value)), 1)
+        Kit.set_most_f(s, l.most.to_f64().to_f32())
+        Kit.set_slider(s, l.value.to_f64().to_f32(), false)
+        // Sent once it is let go, as any slider's.
+        Kit.set_continuous(s, false)
+        Kit.set_spoken(s, .Some(str_of("${l.label}: ${l.reads}")))
+        note_press(s, l.message, p)
+        Kit.on_press(s, p.target, Kit.sel(c"plasmaPress:"), CHANGED)
+        for v in [room, s] { Kit.set_auto(v, false) }
+        Kit.add_view(all, room)
+        Kit.add_view(room, s)
+        Kit.set_layer_value(Kit.layer(s), Kit.decimal(class(c"NSNumber"), -1.5707963267948966), str_of("transform.rotation.z"))
+        Kit.set_active(Kit.exactly(Kit.width(s), DRAWING_HEIGHT + 2.0 * THUMB), true)
+        Kit.set_active(Kit.exactly(Kit.height(s), LIMIT), true)
+        Kit.set_active(Kit.pin(Kit.middle_x(s), Kit.middle_x(room), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.middle(s), Kit.middle(room), 0.0), true)
+        Kit.set_active(Kit.exactly(Kit.width(room), LIMIT), true)
+        Kit.set_active(Kit.pin(Kit.top(room), Kit.top(all), 0.0), true)
+        Kit.set_active(Kit.pin(Kit.bottom(room), Kit.bottom(all), 0.0), true)
+        if l.side == .Leading { Kit.set_active(Kit.pin(Kit.leading(room), Kit.leading(all), left), true); left += LIMIT } else { Kit.set_active(Kit.pin(Kit.trailing(room), Kit.trailing(all), 0.0 - right), true); right += LIMIT }
+    }
+    Kit.set_active(Kit.pin(Kit.top(drawing), Kit.top(all), THUMB), true)
+    Kit.set_active(Kit.pin(Kit.bottom(drawing), Kit.bottom(all), 0.0 - THUMB), true)
+    Kit.set_active(Kit.pin(Kit.leading(drawing), Kit.leading(all), left), true)
+    Kit.set_active(Kit.pin(Kit.trailing(drawing), Kit.trailing(all), 0.0 - right), true)
+    all
+}
+
+/// VoiceOver turns a limit, by a whole step at the least. UIKit's own tenth of a small range would be none.
+@c_fn("plasma_phone_more") pub fn more(this: Obj, _cmd: Sel) needs { Calls } { turn_limit(this, true) }
+@c_fn("plasma_phone_less") pub fn less(this: Obj, _cmd: Sel) needs { Calls } { turn_limit(this, false) }
+fn turn_limit(s: Obj, up: bool) needs { Calls } {
+    let to = plasma.turned((Calls.slider_value(s) + 0.5).to_u64(), Calls.slider_most(s).to_u64(), up)
+    Calls.set_slider(s, to.to_f64().to_f32(), false)
+    Calls.send(s, CHANGED)
 }
 
 /// UIKit wants the view drawn: at first, at another size, or in another appearance.
@@ -80,6 +139,21 @@ fn draw_shapes(shapes: Vec<plasma.Shape>, spoken: plasma.Spoken) -> Obj needs { 
         }
         if kind == 3.0 {
             Calls.use_color(tone)
+            if n > 5 {
+                let dot = Calls.new_path(path)
+                let (at, begins): (u64, bool) = (5, true)
+                while at + 1 < n {
+                    let (px, py) = (Calls.decimal_of(Calls.at(s, at)), Calls.decimal_of(Calls.at(s, at + 1)))
+                    at += 2
+                    if px < 0.0 { begins = true; continue }
+                    let to = Size { width: x + (px - 0.5) * size, height: y + (py - 0.5) * size }
+                    if begins { Calls.move_to(dot, to); begins = false } else { Calls.line_to(dot, to) }
+                }
+                // Even and odd, so there are holes.
+                Calls.set_holes(dot, true)
+                Calls.fill(dot)
+                continue
+            }
             Calls.fill(Calls.oval(path, Rect { x: x - size / 2.0, y: y - size / 2.0, width: size, height: size }))
             continue
         }

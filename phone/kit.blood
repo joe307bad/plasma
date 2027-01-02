@@ -71,6 +71,11 @@ pub extern service Calls {
     @objc("localizedStandardContainsString:") fn has_text(s: Obj, part: Obj) -> bool
     @objc("stringByAppendingString:") fn and_text(s: Obj, more: Obj) -> Obj
     @objc("localizedStringFromNumber:numberStyle:") fn localized(c: Obj, n: Obj, style: u64) -> Obj
+    // A limit beside a drawing.
+    @objc("value") fn slider_value(s: Obj) -> f32
+    @objc("maximumValue") fn slider_most(s: Obj) -> f32
+    @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)
+    @objc("sendActionsForControlEvents:") fn send(c: Obj, events: u64)
     // A drawing's shapes.
     @objc("bounds") fn bounds(v: Obj) -> Rect
     @objc("doubleValue") fn decimal_of(n: Obj) -> f64
@@ -86,6 +91,7 @@ pub extern service Calls {
     @objc("setLineWidth:") fn set_thick(p: Obj, points: f64)
     @objc("setLineJoinStyle:") fn set_join(p: Obj, style: i32)
     @objc("setLineCapStyle:") fn set_ends(p: Obj, style: i32)
+    @objc("setUsesEvenOddFillRule:") fn set_holes(p: Obj, yes: bool)
     @objc("fill") fn fill(p: Obj)
     @objc("stroke") fn stroke(p: Obj)
     // A line that slides.
@@ -469,6 +475,7 @@ pub extern service Kit {
     @objc("setValue:animated:") fn set_slider(s: Obj, v: f32, animated: bool)
     @objc("value") fn slider_value(s: Obj) -> f32
     @objc("setContinuous:") fn set_continuous(s: Obj, yes: bool)
+    @objc("setValue:forKeyPath:") fn set_layer_value(l: Obj, v: Obj, path: Obj)
     @objc("setMinimumValue:") fn set_least_d(s: Obj, v: f64)
     @objc("setMaximumValue:") fn set_most_d(s: Obj, v: f64)
     @objc("setValue:") fn set_step(s: Obj, v: f64)
@@ -482,6 +489,8 @@ pub extern service Kit {
     @c_symbol("plasma_phone_list_chosen") fn list_chosen_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj, Obj)>
     @c_symbol("plasma_phone_list_search") fn list_search_cb() -> std.ffi.CFn<fn(Obj, Sel, Obj)>
     @c_symbol("plasma_phone_draw") fn draw_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_phone_more") fn more_cb() -> std.ffi.CFn<fn(Obj, Sel)>
+    @c_symbol("plasma_phone_less") fn less_cb() -> std.ffi.CFn<fn(Obj, Sel)>
     fn add_parts(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj) -> i64>, types: std.ffi.CStr) -> bool = "class_addMethod"
     fn add_title(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel, Obj, i64) -> Option<Obj>>, types: std.ffi.CStr) -> bool = "class_addMethod"
     fn add_act(c: Obj, s: Sel, f: std.ffi.CFn<fn(Obj, Sel)>, types: std.ffi.CStr) -> bool = "class_addMethod"

@@ -116,7 +116,8 @@ fn view(v: View, depth: u64, l: Language, mut out: Vec<Finding>) {
             for i in items { if i.title == "" { out.push(Finding { rule: "every line of a list has a name", about: label.clone() }); break } }
             if chosen is .Some(c) { if c >= items.len() { out.push(Finding { rule: "a list's chosen line is one of its lines", about: label.clone() }) } }
         }
-        .Drawing { shapes, spoken } => {
+        .Drawing { shapes, spoken, limits } => {
+            for x in limits { scale("Limit", x.label, x.value, 0, x.most, x.reads, mut out) }
             shown(spoken, mut out)
             if shapes.is_empty() { out.push(Finding { rule: "no empty drawings", about: "Drawing" }) }
             for s in shapes { if !s.fits() { out.push(Finding { rule: "a drawing's shapes are whole, and inside it", about: "$s" }) } }

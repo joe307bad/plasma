@@ -119,6 +119,13 @@ setup = ["blood build tour.mac.main -o target/tour-mac"]
 verify = ["blood test core passes", "The tour's Drawing shows a bar chart and a climb, on a Mac and an iPhone"]
 
 [[scenario.case]]
+id = "limits"
+name = "A person sets a range beside a chart, by dragging its limits"
+about = "The system's own sliders, upright beside a drawing. Dots differ in shape as well as colour, so nobody has to tell colours apart."
+setup = ["blood build tour.mac.main -o target/tour-mac"]
+verify = ["blood test core passes", "The tour's Drawing has two limits that are dragged, and that VoiceOver reads with their values, on a Mac and an iPhone"]
+
+[[scenario.case]]
 id = "waiting"
 name = "Slow work shows progress and never freezes the screen"
 about = "The work runs on another thread, and tells the app how far it is."

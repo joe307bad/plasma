@@ -985,7 +985,7 @@ fn draw(v: plasma.View, p: Pressables) -> Obj needs { Kit } {
         }
         // `fill` shows a list as the page itself. The audit refuses one anywhere else, where it couldn't scroll.
         .List { label, items, .. } => words("$label: ${counted(items.len())}", .Callout, .Secondary)
-        .Drawing { shapes, spoken } => draw_shapes(shapes, spoken)
+        .Drawing { shapes, spoken, limits } => if limits.is_empty() { draw_shapes(shapes, spoken) } else { with_limits(draw_shapes(shapes, spoken), limits, p) }
         .Progress { label, part, reads } => {
             let all = line(true, 8.0)
             let head = line(false, 8.0)

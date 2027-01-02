@@ -128,8 +128,8 @@ pub enum View {
     /// there is no search. Choosing a line sends its message, and `chosen` is the line that stands out.
     List { label: str, hint: str, items: Vec<Item>, chosen: Option<u64> }
     /// Something of the app's own, such as a chart, as wide as the page. `spoken` says what it shows,
-    /// with its values: VoiceOver can't see the shapes.
-    Drawing { shapes: Vec<Shape>, spoken: Spoken }
+    /// with its values: VoiceOver can't see the shapes. `limits` are what a person can move beside it.
+    Drawing { shapes: Vec<Shape>, spoken: Spoken, limits: Vec<Limit> = [] }
     /// How far slow work has come: `part` is from 0 to 1, or nothing while that isn't known, which
     /// shows a spinner. `reads` is the same in words. See `Screen.work`.
     Progress { label: str, part: Option<f64>, reads: str }

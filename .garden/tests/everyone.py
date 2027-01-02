@@ -41,6 +41,8 @@ IN_ARABIC = {
     'Written': 'مكتوبة',
     'Checked': 'مفحوصة',
     'State': 'الحالة',
+    'At Most': 'على الأكثر',
+    'At Most: 12 km': 'على الأكثر: 12 كم',
 }
 PLACES = ['Welcome', 'Controls', 'Table', 'Sections', 'Pictures', 'Drawing', 'Waiting', 'Form', 'Writing', 'Files']
 # What stays as it is in every language: names of things, and what isn't a word.
@@ -362,6 +364,56 @@ class everyone:
         for n in self._called(names):
             assert self.app.does('press ' + n), 'VoiceOver finds no %r to press. It finds: %s' % (n, sorted({e.name for e in self.app.tree() if e.name}))
             time.sleep(0.5)
+
+    @keyword
+    def a_limit_is_dragged(self, name, start, to, most, how='slowly'):
+        """By its knob, from one value to another of `most`, as a mouse or a finger does it, and let go."""
+        phone = self.phone is not None
+        name, = self._called((name,))
+        for _ in range(8):
+            all = self.app.tree()
+            page, _ = self.app.page(all)
+            found = [e for e in page if e.kind == 'Slider' and e.name.startswith(name + ':')]
+            if found:
+                break
+            # It is further down the page.
+            if phone:
+                wide, high = all[0].box[2:]
+                assert self.app.does('drag %d %d\t%d %d' % (wide / 2, high * 0.65, wide / 2, high * 0.35))
+            else:
+                self.app.ask('scroll')
+            time.sleep(0.5)
+        assert found, 'there is no limit %r in sight, but %s' % (name, [(e.kind, e.name, e.box) for e in all if e.kind == 'Slider'])
+        x, y, wide, high = found[0].box
+        assert high > wide, '%r lies on its side: %s' % (name, found[0].box)
+        # The knob's middle stays half a knob from either end.
+        knob = 18 if phone else 10
+        at = lambda n: y + high - knob - (high - 2 * knob) * float(n) / float(most)
+        logger.info('%s: %s, from %d to %d' % (name, found[0].box, at(start), at(to)))
+        assert self.app.does('%s %d %d\t%d %d' % ('flick' if phone and how == 'fast' else 'drag', x + wide / 2, at(start), x + wide / 2, at(to)))
+        time.sleep(0.5)
+
+    @keyword
+    def the_knob_of_a_limit_is_at(self, name, value, most):
+        """Where the system has it, which isn't what the page says if it stayed where it was let go."""
+        name, = self._called((name,))
+        found = [e for e in self.app.tree() if e.kind == 'Slider' and e.name.startswith(name + ':')]
+        assert found, 'there is no limit %r' % name
+        said = str(found[0].value)
+        n = float(re.sub(r'[^0-9.]', '', said))
+        # An iPhone says it as a part of a hundred.
+        is_at = n / 100 * float(most) if '%' in said else n
+        assert abs(is_at - float(value)) < 0.1, 'the knob of %s is at %s, not at %s' % (found[0].name, said, value)
+
+    @keyword
+    def voiceover_turns(self, name, way):
+        """A slider, `up` or `down`, as VoiceOver does it on a Mac."""
+        for e in self.app.tree():
+            if e.kind == 'Slider' and e.name.startswith(name + ':'):
+                assert self.app.does('%s %s' % ({'up': 'more', 'down': 'less'}[way], e.name)), 'VoiceOver can\'t turn %r %s' % (e.name, way)
+                time.sleep(0.5)
+                return
+        raise AssertionError('VoiceOver finds no %r to turn' % name)
 
     @keyword
     def voiceover_types(self, name, text):

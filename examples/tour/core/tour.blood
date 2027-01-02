@@ -22,6 +22,9 @@ pub struct Model {
     pub filter: u64 = 0
     /// What the counter counts towards.
     pub goal: u64 = 10
+    /// The kilometres between which a day's walk is fine.
+    pub low: u64 = 4
+    pub far: u64 = 9
     pub remind: bool = true
     /// Hours between reminders.
     pub every: u64 = 3
@@ -98,6 +101,8 @@ pub const TOGGLE: u32 = 6
 pub const TAB: u32 = 7
 pub const FILTER: u32 = 8
 pub const GOAL: u32 = 9
+pub const LOW: u32 = 50
+pub const FAR: u32 = 51
 pub const REMIND: u32 = 10
 pub const EVERY: u32 = 11
 pub const SOUND: u32 = 12
@@ -187,10 +192,10 @@ pub fn Model.go(mut m: Model, path: str) {
 pub fn Model.saved(m: Model) -> str {
     let done: str = ""
     for d in m.done { done.push(if d { "1" } else { "0" }) }
-    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.given_saved()} ${m.name}"
+    "${m.place} ${m.count} ${m.part} $done ${m.tab} ${m.filter} ${m.goal} ${if m.remind { "1" } else { "0" }} ${m.every} ${if m.sound { "1" } else { "0" }} ${m.toast} ${m.syncs} ${if m.turned { "1" } else { "0" }} ${if m.folded { "1" } else { "0" }} ${m.plant} ${if m.working { "1" } else { "0" }} ${m.runs} ${m.parts} ${m.primes} ${m.form_saved()} ${m.given_saved()} ${m.low} ${m.far} ${m.name}"
 }
 
-const SAVED_WORDS: u64 = 33
+const SAVED_WORDS: u64 = 35
 
 /// The form as thirteen words. Text that people typed is written without spaces or new lines.
 fn Model.form_saved(m: Model) -> str {
@@ -238,6 +243,8 @@ pub fn Model.from_saved(line: str) -> Model {
     m.saved_event = words[30] == "1"
     m.draft = std.num.parse_u64(words[31]) ?? 0
     for f in words[32].split("/") { if f != "" { m.given.push(as_typed(f)) } }
+    m.far = std.num.min(std.num.parse_u64(words[34]) ?? 9, MOST)
+    m.low = std.num.min(std.num.parse_u64(words[33]) ?? 4, m.far)
     m.count = std.num.min(m.count, m.goal)
     let used: u64 = SAVED_WORDS
     for i in 0..SAVED_WORDS { used += words[i].len() }
@@ -263,6 +270,8 @@ pub fn on(mut m: Model, msg: plasma.Msg) {
         // Tour, pressed while it shows, leads back to its first page.
         TAB => if msg.arg < 2 { if msg.arg == 0 && m.tab == 0 { m.place = 0 }; m.tab = msg.arg }
         FILTER => if msg.arg < FILTERS.len() { m.filter = msg.arg }
+        LOW => m.low = std.num.min(msg.arg, m.far)
+        FAR => m.far = std.num.max(std.num.min(msg.arg, MOST), m.low)
         GOAL => { m.goal = std.num.max(std.num.min(msg.arg, 20), 5); m.count = std.num.min(m.count, m.goal) }
         REMIND => m.remind = msg.arg == 1
         EVERY => m.every = std.num.max(std.num.min(msg.arg, 12), 1)
@@ -364,7 +373,7 @@ fn screen(m: Model) -> plasma.Screen {
         3 => sections(m, mut s)
         4 => list(m, mut s)
         5 => pictures(m, mut s)
-        6 => drawing(t, mut s)
+        6 => drawing(m, t, mut s)
         7 => waiting(m, mut s)
         FORM => form(m, mut s)
         FILES => files(m, mut s)
@@ -658,7 +667,7 @@ test "the model is the same after it is saved and read back" {
     on(mut m, plasma.Msg { kind: START })
     on(mut m, plasma.Msg { kind: COUNTED, arg: 3 << 24 | 21336 })
     assert Model.from_saved(m.saved()) == m && m.parts == 3 && m.primes == 21336
-    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0 /").place == 10
+    assert Model.from_saved("") == Model {} && Model.from_saved("10 x 7 11 0 0 10 1 3 0 0 0 0 0 0 0 0 0 0    0 x 0 9  0 7 0 0 0 / 4 9").place == 10
 }
 
 test "a sync shows a working toast, then done or failed, until it is taken away" {
