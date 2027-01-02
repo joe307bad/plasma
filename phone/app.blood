@@ -273,7 +273,7 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     if keeps { begin_editors(c) } else { change_editors(c, told(Kit.attached(c, Kit.sel(c"plasmaDraft"))).ends_with(" ${s.draft}")) }
     let fields = make(c"NSMutableDictionary")
     Kit.attach(c, Kit.sel(c"plasmaWaits"), .Some(make(c"NSMutableArray")), 1)
-    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c, waits: s.typed_names().is_empty() && s.list_at() is .None }
+    let p = Pressables { target: this, messages, moving, later, fields, old: if keeps { before } else { .None }, asks: make(c"NSMutableDictionary"), screen: c, waits: s.typed_names().is_empty() && s.list_at() is .None, whole: s.filled_at() is .Some(_) }
     Kit.attach(c, Kit.sel(c"plasmaChoices"), .Some(p.asks), 1)
     Kit.attach(c, Kit.sel(c"plasmaDraft"), .Some(draft), 1)
     let item = Kit.item(c)
@@ -507,6 +507,7 @@ fn bar_button(b: plasma.Button, main: bool, p: Pressables) -> Obj needs { Kit } 
     note_press(i, b.message(), p)
     note_question(i, b, p)
     Kit.set_enabled(i, b.is_enabled())
+    if b.is_enabled() { if b.waits_for() is .Some((editor, was)) { wait_for(i, editor, was, p) } }
     i
 }
 

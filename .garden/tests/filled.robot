@@ -36,3 +36,12 @@ An ordinary editor is as high as before
 On a Mac a button waits for the first change in the editor
     [Tags]    AC-8
     Start Over Waits For The First Key
+    Its Menu Item Waits With It
+
+The same editor on two pages is as high as each of them asks
+    [Tags]    AC-1    AC-7
+    Each Page Gives The Editor Its Own Height
+
+On a Mac a toast leaves the buttons below the editor free
+    [Tags]    AC-2
+    A Toast Leaves The Buttons Free

@@ -113,7 +113,7 @@ The whole tour is in Arabic on a Mac
     [Tags]    case:plasma/production/languages
     Open The Tour    Arabic
     The Menus Are In Arabic
-    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Table    Tabs
+    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Tabs    Table
     Runs From Right To Left    Table    All    Left    Done
     Runs From Right To Left    Task    Written    Checked    State
     Keep A Picture    arabic-table

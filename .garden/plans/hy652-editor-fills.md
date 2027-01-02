@@ -20,3 +20,12 @@ Plasma's part of Garden's b9eg7, so every app gets it.
 ## How it is tested
 
 `filled.robot` and `filled-iphone.robot` read where everything is from the system's own tree of elements, change the window's size, type, and turn the iPhone. Nobody's screen, pointer or keyboard is taken.
+
+## What a review found
+
+- The same editor on two pages took the height of the first one along.
+- A button in the toolbar, in the menu bar or of a sheet on an iPhone waits as well now.
+- What was typed and taken back counts as typed, so a late answer of a server can't bring it back.
+- A waiting button keeps the keyboard when its page is drawn again.
+- A toast no longer lies over the buttons: it floats over the end of the text, which scrolls.
+- The audit names an editor that would fill a group, a fold or a column, and a button that waits for an editor that is folded away. In a sheet on a Mac an editor has its ordinary height.

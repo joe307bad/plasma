@@ -7,13 +7,14 @@ namespace plasma
 @derive(Eq, Show)
 pub enum Does { Sends { message: Msg, confirm: Option<Confirmation> }, Goes { label: str }, Opens, Browses { address: str } }
 
-/// One menu item, or a menu with those `inside` it. `key` is pressed with Command; `on` shows a check mark.
+/// One menu item, or a menu with those `inside` it. `key` is pressed with Command; `on` shows a check mark. `waits` is
+/// the editor it waits for, and what that held: see `Button.once_typed`.
 @derive(Eq, Show)
-pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [] }
+pub struct Command { pub title: str, pub act: Does, pub key: str = "", pub on: bool = false, pub enabled: bool = true, pub inside: Vec<Command> = [], pub waits: Option<(str, str)> = .None }
 
 fn sends(title: str, message: Msg) -> Command { Command { title: title.clone(), act: .Sends { message, confirm: .None } } }
 fn opens(title: str, move inside: Vec<Command>) -> Command { let any = !inside.is_empty(); Command { title: title.clone(), act: .Opens, inside, enabled: any } }
-fn presses(b: Button) -> Command { Command { title: b.title.clone(), act: .Sends { message: b.message, confirm: b.confirm.clone() }, enabled: b.enabled } }
+fn presses(b: Button) -> Command { Command { title: b.title.clone(), act: .Sends { message: b.message, confirm: b.confirm.clone() }, enabled: b.enabled, waits: b.typed.clone() } }
 fn with(m: Msg, arg: u64) -> Msg { Msg { kind: m.kind, arg } }
 
 fn one_of(label: str, options: Vec<str>, chosen: u64, message: Msg) -> Command {

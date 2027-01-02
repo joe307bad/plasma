@@ -228,3 +228,58 @@ class filled(everyone):
             self._apart(now)
         finally:
             self.app.does('turn upright')
+
+    @keyword
+    def each_page_gives_the_editor_its_own_height(self):
+        """Two pages have an editor called notes, which is kept from one to the other, with its text."""
+        self._at('tabs')
+        before = self._fills('before-writing')
+        for _ in range(2):
+            assert self.app.does('press Writing')
+            until('the other page', lambda: not any(e.name == BUTTON for e in self.app.tree()), 10)
+            time.sleep(0.5)
+            self._keep('filled-writing')
+            all = self.app.tree()
+            i = [i for i, e in enumerate(all) if e.kind == 'TextArea' and e.name == 'Notes'][0]
+            text = [o for o in all[:i] if o.kind == 'ScrollArea' and o.depth < all[i].depth][-1].box
+            assert 300 <= text[3] <= 400, 'on a page of its own height the text is %s high' % text[3]
+            assert self.app.does('press Tabs')
+            until('the page it fills', lambda: any(e.name == BUTTON for e in self.app.tree()), 10)
+            now = self._fills('after-writing')
+            assert now == before, 'it was %s, and now is %s' % (before, now)
+
+    @keyword
+    def its_menu_item_waits_with_it(self):
+        """What VoiceOver and the keyboard reach in the menu bar is as on the page."""
+        from device import SHOTS
+        first, last = (os.path.join(SHOTS, 'filled-menu-%s.txt' % n) for n in ('first', 'last'))
+        for f in (first, last):
+            if os.path.exists(f): os.remove(f)
+        self._at('tabs', PLASMA_DO='say %s.0; say %s; type Notes=Mine; say %s.0; say %s' % (first, first, last, last))
+        until('the menus', lambda: os.path.exists(last) and os.path.getsize(last), 20)
+        item = lambda f: [l for l in open(f).read().splitlines() if 'Start Over' in l]
+        logger.info('%s, then %s' % (item(first), item(last)))
+        assert len(item(first)) == 1 and item(first)[0].endswith('(dimmed)'), 'before anything was typed: %s' % item(first)
+        assert len(item(last)) == 1 and 'dimmed' not in item(last)[0], 'once something was typed: %s' % item(last)
+
+    @keyword
+    def a_toast_leaves_the_buttons_free(self):
+        """The one that stays until somebody dismisses it: the tour's second Sync fails."""
+        if self.phone:
+            self.open_the_tour()
+            self.app.go('Tabs')
+        else:
+            self._at('tabs')
+        free = self._fills(self.app.where + '-no-toast')
+        there = lambda name: [e.box for e in self.app.tree() if e.kind == 'Button' and e.name == name]
+        for n in range(2):
+            until('Sync', lambda: self.app.does('press Sync'), 15)
+            if n == 0: time.sleep(5)
+        dismiss = until('the toast', lambda: there('Dismiss'), 15)[0]
+        now = self._fills(self.app.where + '-toast')
+        assert now == free, 'the toast moves the page: %s, %s' % (free, now)
+        # Its button is in the middle of a toast of 44 points.
+        end = dismiss[1] + dismiss[3] / 2 + 22
+        assert end <= min(now['button'][1], now['words'][1]), 'the toast, which ends at %s, lies over the buttons: %s' % (end, now)
+        assert self.app.does('press ' + BUTTON)
+        until('nothing left', lambda: '0' + LEFT in ' '.join(e.value or e.name or '' for e in self.app.tree()), 10)

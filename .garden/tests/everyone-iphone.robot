@@ -110,7 +110,7 @@ The whole tour is in Arabic on an iPhone
     ...                app runs from right to left: choices, links and what slides sideways begin at the right.
     [Tags]    case:plasma/production/languages
     Open The Tour    Arabic
-    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Settings    Table    Tabs
+    Nothing Is Left In English    Welcome    Controls    Sections    Drawing    Waiting    Files    Writing    Form    Settings    Tabs    Table
     Runs From Right To Left    All    Left    Done
     Runs From Right To Left    Sort by    Tasks: Number, going up    Tasks: Hide Tasks, off
     Keep A Picture    arabic-table

@@ -102,8 +102,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
             let read = if Kit.attached(view, Kit.sel(c"plasmaRead")) is .Some(t) { told(.Some(t)) == has } else { false }
             if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) != value || read { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) }
         }
-        // One that nobody has typed in since goes on showing what the app has.
-        if name != "" && value != has { if told(Kit.attached(view, Kit.sel(c"plasmaGiven"))) == has { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)) } }
+        // One that nobody has typed in since goes on showing what the app has. What was typed and taken back counts as typed.
+        let same = value == has
+        if name != "" && !same && !is_on(e, "touched") && told(Kit.get(e, str_of("text"))) == has { put_in(e, plasma.Written { text: value.clone(), from: 0, to: 0 }); put_by(e, "text", str_of(value)); same = true }
+        if same { turn_on(e, "touched", false) }
+        if is_on(e, "fills") != fills { turn_on(e, "fills", fills); set_height(e, fills) }
         known_as(view, label, value, p)
         return thing(e, "outer")
     }
@@ -169,13 +172,11 @@ fn editor(label: str, name: str, value: str, draft: Option<plasma.Msg>, pictures
     Kit.set_hug(status, 1000.0, 1)
     Kit.set_resist(status, 1000.0, 1)
     let slot = make(c"UIView")
-    let tall = Kit.exactly(Kit.height(slot), if fills { 4000.0 } else { EDITOR_HEIGHT })
-    if fills {
-        // As high as it gets, and weaker than what holds the rest together and the page on its screen.
-        Kit.set_priority(tall, 100.0)
-        Kit.set_active(Kit.at_least(Kit.height(slot), EDITOR_LEAST), true)
-    }
-    Kit.set_active(tall, true)
+    for x in [("height", Kit.exactly(Kit.height(slot), EDITOR_HEIGHT)), ("most", Kit.exactly(Kit.height(slot), 4000.0)), ("least", Kit.at_least(Kit.height(slot), EDITOR_LEAST))] { put_by(e, x.0, x.1) }
+    // As high as it gets, and weaker than what holds the rest together and the page on its screen.
+    Kit.set_priority(thing(e, "most"), 100.0)
+    turn_on(e, "fills", fills)
+    set_height(e, fills)
     Kit.set_auto(body, false)
     Kit.add_view(slot, body)
     edges(body, slot)
@@ -322,6 +323,23 @@ fn wait_for(b: Obj, editor: str, was: str, p: Pressables) needs { Kit } {
     for x in [b, str_of(editor), str_of(was)] { Kit.push(all, x) }
     for e in editors_of(p.screen) { let_wait(e, told(Kit.text(thing(e, "view")))) }
 }
+fn set_height(e: Obj, fills: bool) needs { Kit } {
+    // The one that has to go first: together they can't be met.
+    if fills { Kit.set_active(thing(e, "height"), false) }
+    for c in ["most", "least"] { Kit.set_active(thing(e, c), fills) }
+    if !fills { Kit.set_active(thing(e, "height"), true) }
+}
+/// How far up a toast has to be to leave what is below an editor that fills its page free: over the end of its text, which scrolls.
+fn below_editor(this: Obj) -> f64 needs { Kit } {
+    let e = editor_here(this) ?? return 12.0
+    if !is_on(e, "fills") || is_on(e, "full") { return 12.0 }
+    let c = Kit.attached(e, Kit.sel(c"plasmaScreen")) ?? return 12.0
+    let (body, slot) = (Kit.attached(c, Kit.sel(c"plasmaStack")) ?? return 12.0, thing(e, "slot"))
+    Kit.lay_out(view_of(c))
+    let at = Kit.in_view(slot, Kit.bounds(slot), .Some(body))
+    // And its own line with the count.
+    std.num.max(Kit.bounds(body).height - at.y - at.height, 0.0) + 36.0
+}
 fn let_wait(e: Obj, text: str) needs { Kit } {
     let all = Kit.attached(Kit.attached(e, Kit.sel(c"plasmaScreen")) ?? return, Kit.sel(c"plasmaWaits")) ?? return
     let name = told(Kit.get(e, str_of("name")))
@@ -345,6 +363,7 @@ fn look_after(e: Obj) -> bool needs { Kit } {
     put_by(e, "at", str_of(at))
     if typed || is_on(e, "fresh") { turn_on(e, "busy", true); restyle(view, now.text); turn_on(e, "busy", false) }
     put_by(e, "text", str_of(now.text))
+    if typed { turn_on(e, "touched", true) }
     turn_on(e, "fresh", false)
     let (on, buttons, previewing) = (plasma.acts_on(now), thing(e, "buttons"), is_on(e, "previewing"))
     let alone = previewing || Kit.is_hidden(view)

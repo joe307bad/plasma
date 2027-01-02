@@ -26,3 +26,7 @@ On an iPhone what was typed stays over another tab
 On an iPhone a button waits for the first change in the editor
     [Tags]    AC-8
     Start Over Waits For The First Key
+
+On an iPhone a toast leaves the buttons below the editor free
+    [Tags]    AC-2
+    A Toast Leaves The Buttons Free
