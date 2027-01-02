@@ -383,8 +383,9 @@ fn stack(items: Vec<plasma.View>, vertical: bool, space: f64, inset: f64, mut p:
     s
 }
 
-/// How wide the field in a line of links is.
+/// How wide the field in a line of links is, and how narrow it gets where the window leaves it no more.
 const FIND: f64 = 190.0
+const LEAST_FIND: f64 = 90.0
 /// How high a chosen link's pill is.
 const PILL: f64 = 24.0
 
@@ -674,7 +675,12 @@ pub fn draw(v: plasma.View, mut p: Pressables) -> Obj needs { Kit } {
                 hint_in(box, f.label)
                 typable(box, f.label, f.value, mut p)
                 if f.reads != "" { Kit.set_help(box, str_of(f.reads)) }
-                Kit.set_active(Kit.exactly(Kit.width(box), FIND), true)
+                // Less than the window's own size weighs, so the line never makes a window wider.
+                let wide = Kit.exactly(Kit.width(box), FIND)
+                Kit.set_priority(wide, 490.0)
+                Kit.set_active(wide, true)
+                Kit.set_active(Kit.at_least(Kit.width(box), LEAST_FIND), true)
+                Kit.set_resist(box, 1.0, 0)
                 // What the app last heard of, which a letter that was being put together when the page was drawn again isn't yet.
                 let had = text_in(box)
                 if p.old is .Some(_) { for o in p.found { if o.label == f.label { had = o.had.clone(); break } } }

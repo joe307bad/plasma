@@ -1,6 +1,7 @@
 // Puts the keyboard in the first text field of the page that shows, for long.robot, and says where the page's scroll
 // view and the keyboard are then. Loaded into the app in a simulator, as nothing outside it can tap. $TYPE_AFTER is how
-// many seconds after the app's start.
+// many seconds after the app's start. With $TYPE_WORDS the field gets them, with the cursor after the first letter, and
+// $TYPE_REPORT seconds after that it says what has the keyboard then.
 #import <UIKit/UIKit.h>
 
 static UIView *find(UIView *v, Class c) {
@@ -32,5 +33,15 @@ __attribute__((constructor)) static void begin(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, after * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         say(@"without", CGRectMake(0, window().bounds.size.height, 0, 0));
         fprintf(stderr, "typing: %s\n", [find(page(), UITextField.class) becomeFirstResponder] ? "a field has the keyboard" : "no field");
+        if (!getenv("TYPE_WORDS")) return;
+        UITextField *f = (id)find(page(), UITextField.class);
+        [f insertText:@(getenv("TYPE_WORDS"))];
+        UITextPosition *p = [f positionFromPosition:f.beginningOfDocument offset:1];
+        f.selectedTextRange = [f textRangeFromPosition:p toPosition:p];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, atof(getenv("TYPE_REPORT") ?: "4") * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            UITextField *g = (id)find(page(), UITextField.class);
+            fprintf(stderr, "typing: %s field, hint %s, words %s, keyboard %s, cursor %ld\n", g == f ? "the same" : "another", g.placeholder.UTF8String, g.text.UTF8String, g.isFirstResponder ? "yes" : "no",
+                    (long)[g offsetFromPosition:g.beginningOfDocument toPosition:g.selectedTextRange.start ?: g.beginningOfDocument]);
+        });
     });
 }

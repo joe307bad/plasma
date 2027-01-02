@@ -43,6 +43,11 @@ A page with something to type in ends where the keyboard begins
     [Tags]    case:plasma/production/pages-phone
     What Is Typed Stays Above The Keyboard
 
+Somebody types on in a field above a list while the page is drawn again
+    [Documentation]    The keyboard, the words and the cursor stay, as on a page without a list.
+    [Tags]    case:plasma/production/filter
+    Typing Goes On Above A List
+
 UIKit takes each page to appear once
     [Documentation]    A page is laid out before UIKit shows it. If that counts as appearing, UIKit says that its calls are
     ...                unbalanced.

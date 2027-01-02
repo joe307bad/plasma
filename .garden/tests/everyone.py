@@ -7,7 +7,7 @@ from collections import namedtuple
 from robot.api import logger
 from robot.api.deco import keyword, library
 
-from device import HERE, SHOTS, TARGET, Mac, Phone, run, until
+from device import HERE, SHOTS, TARGET, Mac, Phone, helper, run, until
 
 BUNDLE = 'com.joebad.plasmatour'
 ARABIC = ['-AppleLanguages', '(ar)', '-AppleTextDirection', 'YES']  # as System Settings has it once Arabic is chosen
@@ -420,6 +420,17 @@ class everyone:
         name, text = self._called((name, text))
         assert self.app.does('set %s\t%s' % (name, text)), 'VoiceOver finds no field %r' % name
         time.sleep(0.2)
+
+    @keyword
+    def a_press_while_a_letter_is_put_together_keeps_both(self, letter, button, shows, without):
+        """Half a letter in the filter field of the tour's tasks, then `button`: the page is drawn again for it, the letter stays
+        as it stood, and the tasks are narrowed by it."""
+        self.phone.start(BUNDLE, '-PlasmaOpen', 'table', helper=helper('letter.m', True), LETTER=letter, PRESS=button)
+        self.phone.says('letter: after')
+        said = [l for l in self.phone.said().splitlines() if l.startswith('letter: ')]
+        print(said)
+        assert said == ['letter: before, words %s, put together yes, keyboard yes' % letter, 'letter: after, words %s, put together no, keyboard yes' % letter], said
+        self.phone.shows('everyone-iphone-letter', shows, without=[without])
 
     @keyword
     def voiceover_says(self, *all):

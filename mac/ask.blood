@@ -139,6 +139,9 @@ fn show_sheet(mut w: Window, was: Option<plasma.Sheet>, next: Option<plasma.Shee
             Kit.hide(old, .None)
             w.sheet = .None
             forget_editors(mut w, mut q)
+            // Its fields go with it, and nobody may ask them anything afterwards.
+            q.finds.clear()
+            q.found.clear()
             for key in [c"plasmaSheetFields", c"plasmaOldSheetFields", c"plasmaSheet"] { Kit.attach(app, Kit.sel(key), .None, 1) }
         }
         return

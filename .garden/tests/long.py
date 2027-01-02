@@ -6,7 +6,7 @@ from robot.api.deco import keyword, library
 from device import ROOT, SHOTS, TARGET, Phone, helper, run, until
 
 BEFORE = 'v0.0.16'
-READ, TYPE, TEXT, LIST = 1, 2, 3, 4  # bench/long/main.blood
+READ, TYPE, TEXT, LIST, ASK, AGAIN = 1, 2, 3, 4, 5, 6  # bench/long/main.blood
 TURNS, OPENINGS = 4, 16
 NOW, THEN = 'com.joebad.long', 'com.joebad.longbefore'
 
@@ -167,6 +167,16 @@ class long:
             if kind == TYPE:
                 assert ends[1][0] == ends[1][1] < ends[1][2], 'the page goes on under the keyboard: %s' % (ends,)
             self.phone.shows('iphone-long-%s' % ('keyboard' if kind == TYPE else 'whole'), name)
+
+    @keyword
+    def typing_goes_on_above_a_list(self):
+        self.phone.start(NOW, '-PlasmaClicks', '1000 %d 1, 6000 %d 0' % (ASK, AGAIN), helper=helper('typing.m', True), TYPE_AFTER='4', TYPE_WORDS='fern', TYPE_REPORT='6')
+        self.phone.says('cursor')
+        said = [l for l in self.phone.said().splitlines() if 'cursor' in l][-1]
+        print(said)
+        assert 'another field, hint Something else' in said, 'the page was not drawn again: ' + said
+        assert 'words fern, keyboard yes, cursor 1' in said, 'typing ended when the page was drawn again: ' + said
+        self.phone.shows('iphone-long-ask', 'To Ask')
 
     @keyword
     def each_page_appears_once_to_uikit(self):

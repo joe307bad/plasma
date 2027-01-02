@@ -197,6 +197,7 @@ pub fn message_of(this: Obj, control: Obj) -> Option<plasma.Msg> needs { Kit } {
         if (Kit.attached(c, Kit.sel(c"plasmaBody")) ?? return .None).raw == control.raw && has_moved(c, control) { while nears_end(c, 2.0) && grow(this, c, MORE_LINES) {}; tidy_bunches(c, FAR) }
         return .None
     }
+    if !Kit.is_kind(control, class(c"UISearchTextField")) { end_letter(this) }
     if Kit.attached(control, Kit.sel(c"plasmaAct")) is .Some(m) { return .Some(unpacked(m)) }
     // A letter that is still being put together, as in Japanese, isn't there yet: drawn again, the screen would end it.
     if Kit.is_kind(control, class(c"UISearchTextField")) { if Kit.composing(control) is .Some(_) { return .None } }
@@ -239,7 +240,7 @@ fn view_of(c: Obj) -> Obj needs { Kit } { Kit.attached(c, Kit.sel(c"plasmaPage")
 fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     speak(s.language)
     // A letter is being put together in a field that narrows the page, which a new one would end. What is new is drawn
-    // with the letter's own message.
+    // with the letter's own message. Something that is pressed ends the letter first: see `end_letter`.
     if told(Kit.attached(c, Kit.sel(c"plasmaDraft"))) == "${s.title} ${s.draft}" {
         if Kit.attached(c, Kit.sel(c"plasmaFields")) is .Some(f) { if composes(f) { return } }
     }
@@ -300,11 +301,19 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     }
     Kit.set_buttons(item, buttons)
     let page = view_of(c)
-    if s.list_at() is .Some(i) { Kit.set_background(page, Kit.color_page(class(c"UIColor"))); fill_list(this, c, s, i, p); Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1); end_editors(c); return }
-    // Drawn again, it stays where the reader had scrolled to.
-    let at: Option<Spot> = .None
     let typing = if before is .Some(all) { label_in_use(all) } else { "" }
     let typed_at = if before is .Some(all) { caret_of(all, typing) } else { -1 }
+    if s.list_at() is .Some(i) {
+        Kit.set_background(page, Kit.color_page(class(c"UIColor")))
+        fill_list(this, c, s, i, p)
+        Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
+        end_editors(c)
+        // What is above the list is on the page only once the table is laid out.
+        if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) { Kit.lay_out(page); type_on(this, c, before, typing, box, typed_at) } }
+        return
+    }
+    // Drawn again, it stays where the reader had scrolled to.
+    let at: Option<Spot> = .None
     if Kit.attached(c, Kit.sel(c"plasmaBody")) is .Some(old) { at = spot_of(old); Kit.remove_view(old) }
     let scroll = make(c"UIScrollView")
     Kit.attach(c, Kit.sel(c"plasmaBody"), .Some(scroll), 1)
@@ -365,17 +374,37 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     if Kit.attached(c, Kit.sel(c"plasmaSlides")) is .Some(_) { Kit.lay_out(page); slide_back(c, aside) }
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
-        if !Kit.has_focus(box) {
-            while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) }
-            let _ = Kit.take_focus(box)
-            put_caret_at(box, typed_at)
-        }
-        // VoiceOver says how much was found.
-        if before is .Some(all) { if Kit.attached(box, Kit.sel(c"plasmaReads")) is .Some(now) { if Kit.get(all, str_of(typing)) is .Some(was) {
-            if told(Kit.attached(was, Kit.sel(c"plasmaReads"))) != told(.Some(now)) { Kit.post_spoken(1008, now) }
-        } } }
+        if !Kit.has_focus(box) { while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) } }
+        type_on(this, c, before, typing, box, typed_at)
     } }
     if more { grow_soon(this, c) }
+}
+
+/// The field somebody types in was drawn again as `box`: the keyboard and the cursor go on there, and VoiceOver says how
+/// much was found. `before` has the fields as they were.
+fn type_on(this: Obj, c: Obj, before: Option<Obj>, typing: str, box: Obj, typed_at: i64) needs { Kit } {
+    if !Kit.has_focus(box) {
+        let _ = Kit.take_focus(box)
+        put_caret_at(box, typed_at)
+    }
+    if before is .Some(all) { if Kit.attached(box, Kit.sel(c"plasmaReads")) is .Some(now) { if Kit.get(all, str_of(typing)) is .Some(was) {
+        if told(Kit.attached(was, Kit.sel(c"plasmaReads"))) != told(.Some(now)) { Kit.post_spoken(1008, now) }
+    } } }
+    // The app hasn't heard yet of the letter that a press ended.
+    if Kit.attached(c, Kit.sel(c"plasmaUntold")) is .Some(_) {
+        Kit.attach(c, Kit.sel(c"plasmaUntold"), .None, 1)
+        Kit.later(this, Kit.sel(c"plasmaPress:"), box, 0.0)
+    }
+}
+
+/// Something else was pressed while a letter was being put together: it is there as it stands, so that the page can be
+/// drawn again for what was pressed.
+fn end_letter(this: Obj) needs { Kit } {
+    let c = on_top(this) ?? return
+    let fields = Kit.attached(c, Kit.sel(c"plasmaFields")) ?? return
+    if !composes(fields) { return }
+    Kit.end_composing(Kit.get(fields, str_of(label_in_use(fields))) ?? return)
+    Kit.attach(c, Kit.sel(c"plasmaUntold"), .Some(str_of("yes")), 1)
 }
 
 /// Whether what is still to be added belongs less than so many screens below the top of what shows. The rest

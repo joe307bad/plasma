@@ -436,6 +436,7 @@ pub extern service Kit {
     @objc("setSelectedRange:") fn select_text(t: Obj, move at: Stretch)
     @objc("scrollRangeToVisible:") fn reveal(t: Obj, move at: Stretch)
     @objc("markedTextRange") fn composing(t: Obj) -> Option<Obj>
+    @objc("unmarkText") fn end_composing(t: Obj)
     @objc("beginningOfDocument") fn first_place(t: Obj) -> Obj
     @objc("offsetFromPosition:toPosition:") fn letters_between(t: Obj, a: Obj, z: Obj) -> i64
     @objc("selectedTextRange") fn chosen_text(t: Obj) -> Option<Obj>

@@ -1,5 +1,5 @@
 /// A first page that leads to long ones, for long.robot: one to read, one with a field at its top and another at its end,
-/// one that is a long text on one card, and one with a card above a list. It uses only what Plasma 0.0.16 has too, as the test builds it with both.
+/// one that is a long text on one card, one with a card above a list, and one with a field above a list, which can be drawn again. It uses only what Plasma 0.0.16 has too, as the test builds it with both.
 namespace long.phone
 
 @target(os: "macos")
@@ -14,6 +14,8 @@ const READ: u32 = 1
 const TYPE: u32 = 2
 const TEXT: u32 = 3
 const LIST: u32 = 4
+const ASK: u32 = 5
+const AGAIN: u32 = 6
 
 fn lines(name: str) -> plasma.View {
     let all: Vec<plasma.Line> = []
@@ -51,7 +53,18 @@ fn list_page() -> plasma.Screen {
     s
 }
 
+/// A field above a list that is the page.
+fn ask_page(hint: str) -> plasma.Screen {
+    let s = plasma.Screen.new("To Ask", plasma.Primary.none())
+    s.body.push(.Field { label: "Name", value: "", hint: hint.clone() })
+    let plants: Vec<plasma.Item> = []
+    for i in 1..30 { plants.push(plasma.Item { title: "Plant $i", message: plasma.Msg { kind: READ } }) }
+    s.body.push(.List { label: "Plants", hint: "", items: plants, chosen: .None })
+    s
+}
+
 fn page(m: plasma.Msg) -> plasma.Screen {
+    if m.kind == ASK { return ask_page("Anything") }
     if m.kind == TEXT { return text_page() }
     if m.kind == LIST { return list_page() }
     let s = plasma.Screen.new(if m.kind == TYPE { "To Type In" } else { "To Read" }, plasma.Primary.none())
@@ -71,6 +84,7 @@ fn page(m: plasma.Msg) -> plasma.Screen {
 @c_fn("long_pressed") pub fn pressed(this: plasma.phone.Obj, _cmd: plasma.phone.Sel, control: plasma.phone.Obj) {
     provide { std.sys.Host, plasma.phone.Kit } {
         let m = plasma.phone.message_of(this, control) ?? return
+        if m.kind == AGAIN { plasma.phone.update(this, plasma.Msg { kind: ASK }, ask_page("Something else")); return }
         plasma.phone.enter(this, m, page(m), true)
     }
 }

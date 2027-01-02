@@ -82,6 +82,11 @@ A small field in a line of links narrows what is below it while somebody types o
     VoiceOver Presses    Clear text
     VoiceOver Says    Write the screen    Draw it on a Mac    Draw it on an iPhone
 
+Something pressed while a letter is being put together counts, and so does the letter
+    [Documentation]    As a Japanese keyboard does it. The page waits for the letter when nothing was pressed, and no longer than that.
+    [Tags]    case:plasma/production/filter
+    A Press While A Letter Is Put Together Keeps Both    iph    Number    Draw it on an iPhone    Write the screen
+
 Text is easy to read on an iPhone, light and dark
     [Documentation]    Measured in pictures of the screen: every text stands out from what is behind it by 4.5 to 1.
     [Tags]    case:plasma/production/contrast
