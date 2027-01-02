@@ -308,13 +308,15 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     let page = view_of(c)
     let typing = if before is .Some(all) { label_in_use(all) } else { "" }
     let typed_at = if before is .Some(all) { caret_of(all, typing) } else { -1 }
+    // Read now: the fields as they were are gone once the page has new ones.
+    let found = if before is .Some(all) { if Kit.get(all, str_of(typing)) is .Some(was) { told(Kit.attached(was, Kit.sel(c"plasmaReads"))) } else { "" } } else { "" }
     if s.list_at() is .Some(i) {
         Kit.set_background(page, Kit.color_page(class(c"UIColor")))
         fill_list(this, c, s, i, p)
         Kit.attach(c, Kit.sel(c"plasmaFields"), .Some(fields), 1)
         end_editors(c)
         // What is above the list is on the page only once the table is laid out.
-        if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) { Kit.lay_out(page); type_on(this, c, before, typing, box, typed_at) } }
+        if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) { Kit.lay_out(page); type_on(this, c, typing, found, box, typed_at) } }
         return
     }
     // Drawn again, it stays where the reader had scrolled to.
@@ -380,21 +382,19 @@ fn fill(this: Obj, c: Obj, s: plasma.Screen) needs { Kit } {
     if typing != "" { if Kit.get(fields, str_of(typing)) is .Some(box) {
         // It takes the keyboard only once it is on the page. An editor that fills the screen never lost it.
         if !Kit.has_focus(box) { while more && !Kit.is_within(box, scroll) { more = grow(this, c, MORE_LINES) } }
-        type_on(this, c, before, typing, box, typed_at)
+        type_on(this, c, typing, found, box, typed_at)
     } }
     if more { grow_soon(this, c) }
 }
 
 /// The field somebody types in was drawn again as `box`: the keyboard and the cursor go on there, and VoiceOver says how
-/// much was found. `before` has the fields as they were.
-fn type_on(this: Obj, c: Obj, before: Option<Obj>, typing: str, box: Obj, typed_at: i64) needs { Kit } {
+/// much was found, if that is something else than `found`, which the field said before.
+fn type_on(this: Obj, c: Obj, typing: str, found: str, box: Obj, typed_at: i64) needs { Kit } {
     if !Kit.has_focus(box) {
         let _ = Kit.take_focus(box)
         put_caret_at(box, typed_at)
     }
-    if before is .Some(all) { if Kit.attached(box, Kit.sel(c"plasmaReads")) is .Some(now) { if Kit.get(all, str_of(typing)) is .Some(was) {
-        if told(Kit.attached(was, Kit.sel(c"plasmaReads"))) != told(.Some(now)) { Kit.post_spoken(1008, now) }
-    } } }
+    if typing != "" { if Kit.attached(box, Kit.sel(c"plasmaReads")) is .Some(now) { if found != told(.Some(now)) { Kit.post_spoken(1008, now) } } }
     // The app hasn't heard yet of the letter that a press ended.
     if Kit.attached(c, Kit.sel(c"plasmaUntold")) is .Some(_) {
         Kit.attach(c, Kit.sel(c"plasmaUntold"), .None, 1)

@@ -73,7 +73,8 @@ class OnMac:
         self.app.p.stdin.flush()
         until('an answer to ' + what, lambda: self.app.said().count('\nEND ') > n, 20)
         said = self.app.said()
-        return said[said.rindex('BEGIN '):]
+        # Without what the app says by itself right after it.
+        return re.match(r'(?s).*?\nEND[^\n]*', said[said.rindex('BEGIN '):]).group(0)
 
     def tree(self):
         out = []
@@ -135,7 +136,9 @@ class OnIPhone:
 
     def tree(self):
         out = []
-        for l in self.reader.ask('tree').split('\n'):
+        said = self.reader.ask('tree')
+        assert said != 'no', 'the app is gone, or shows nothing: %s' % self.phone.said()[-600:]
+        for l in said.split('\n'):
             depth, kind, name, value, hint, chosen, at, on = l.split('\t')
             out.append(One(int(depth), kind, name, value, hint, box(at), on == '1', chosen))
         return out

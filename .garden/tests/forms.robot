@@ -201,7 +201,8 @@ A small field in a line of links narrows what is below it while somebody types
     Should Contain    ${filtered}    keyboard: Find Tasks
     Should Contain    ${filtered}    title: Draw it on an iPhone
     Should Not Contain    ${filtered}    title: Draw it on a Mac
-    Should Contain    ${said}    reads: 2 found
+    # "Write the screen" has it too.
+    Should Contain    ${said}    reads: 3 found
     Should Contain    ${said}    typed Find Tasks: it
 
 Everything on a Mac has a menu item or a key
